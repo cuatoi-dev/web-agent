@@ -7,10 +7,13 @@ import {
   ERR_INSTRUCTIONS,
   ERR_SKILLS,
   ERR_TOOLS,
+  errMcpChoice,
 } from "./agent-edit-rules";
 import type { AgentBrand, BrandAgent } from "./types";
 import type { AgentStorage } from "./agent-store.types";
+import type { McpConnectFn, McpStore } from "./mcp-store.types";
 import { AGENT_EDITS_KEY, USER_AGENTS_KEY } from "./agent-store";
+import { mapMcpToolToCustomToolDef } from "@cuatoi/web-agent-mcp";
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -97,6 +100,8 @@ async function setupEditor(overrides?: {
   modelStore?: any;
   memoryEnabled?: Record<string, boolean>;
   onMemoryToggle?: (agentId: string, on: boolean) => void;
+  getMcpStore?: () => McpStore;
+  mcpConnect?: McpConnectFn;
 }) {
   const el = document.createElement("div");
   const addButton = document.createElement("button");
@@ -107,7 +112,7 @@ async function setupEditor(overrides?: {
   const b = brand(overrides?.brandOptions);
   const deleteDatabase = vi.fn();
   const onAgentDeleted = vi.fn(() => Promise.resolve());
-  await mountAgentEditor({
+  const handle = await mountAgentEditor({
     container: el,
     brand: b,
     storage,
@@ -117,6 +122,8 @@ async function setupEditor(overrides?: {
     modelStore: overrides?.modelStore,
     memoryEnabled: overrides?.memoryEnabled,
     onMemoryToggle: overrides?.onMemoryToggle,
+    getMcpStore: overrides?.getMcpStore,
+    mcpConnect: overrides?.mcpConnect,
   });
   const card = (id: string) => el.querySelector<HTMLElement>(`[data-agent-id="${id}"]`)!;
   const byId = (id: string) => document.getElementById(id);
@@ -127,7 +134,7 @@ async function setupEditor(overrides?: {
     input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true }));
   };
-  return { el, store, calls, storage, get, set, remove, brand: b, card, byId, chips, type, addButton, deleteDatabase, onAgentDeleted };
+  return { el, store, calls, storage, get, set, remove, brand: b, card, byId, chips, type, addButton, deleteDatabase, onAgentDeleted, handle };
 }
 
 describe("agent-editor", () => {
@@ -708,6 +715,84 @@ describe("agent-editor", () => {
       expect(store[AGENT_EDITS_KEY]).toBeTruthy();
       expect(toggle("chromagent").checked).toBe(true);
       expect(toggle("tesagent").checked).toBe(true);
+    });
+  });
+
+  describe("MCP section in editor", () => {
+    const mcpConnect: McpConnectFn = (name: string, url: string) =>
+      Promise.resolve({
+        serverName: name,
+        serverUrl: url,
+        client: {},
+        transport: {},
+        close: () => Promise.resolve(),
+        tools: ["place_order", "get_order"].map((t) =>
+          mapMcpToolToCustomToolDef(name, { name: t }, () => Promise.resolve({ content: [] }))),
+      });
+
+    const userServerStore = (): McpStore => ({
+      servers: [{ id: "u1", name: "my-orders", description: "", url: "http://localhost:20030/mcp", apiKey: "", headers: {} }],
+      brandKeys: {},
+    });
+
+    it("E26 .edit-mcp is the last field block before .actions", async () => {
+      const { card } = await setupEditor();
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      const body = card("tesagent").querySelector(".edit-body")!;
+      const children = [...body.children];
+      const mcpIdx = children.findIndex((c) => c.classList.contains("edit-mcp"));
+      const actionsIdx = children.findIndex((c) => c.classList.contains("actions"));
+      expect(mcpIdx).toBeGreaterThan(0);
+      expect(actionsIdx).toBe(mcpIdx + 1);
+      expect(children[mcpIdx - 1].querySelector("#edit-tesagent-exclude-tools-box")).not.toBeNull();
+    });
+
+    it("E27 ticking a user server and saving stores mcp in agentEdits", async () => {
+      const { card, store } = await setupEditor({ getMcpStore: userServerStore, mcpConnect });
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      const check = card("tesagent").querySelector<HTMLInputElement>('[data-mcp-name="my-orders"] .mcp-srv-check')!;
+      check.checked = true;
+      check.dispatchEvent(new Event("change"));
+      await flush();
+      card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+      await flush();
+      const edits = store[AGENT_EDITS_KEY] as Record<string, { mcp: unknown }>;
+      expect(edits.tesagent.mcp).toEqual({ "my-orders": { tools: "*", excludeTools: [] } });
+    });
+
+    it("E28 empty tool list for a ticked server shows mcp error and does not save", async () => {
+      const { card, set, byId } = await setupEditor({ getMcpStore: userServerStore, mcpConnect });
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      const check = card("tesagent").querySelector<HTMLInputElement>('[data-mcp-name="my-orders"] .mcp-srv-check')!;
+      check.checked = true;
+      check.dispatchEvent(new Event("change"));
+      await flush();
+      const all = card("tesagent").querySelector<HTMLInputElement>(".mcp-all")!;
+      all.checked = false;
+      all.dispatchEvent(new Event("change"));
+      for (const box of card("tesagent").querySelectorAll<HTMLInputElement>("input[data-tool]")) {
+        box.checked = false;
+        box.dispatchEvent(new Event("change"));
+      }
+      card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+      await flush();
+      const err = byId("edit-tesagent-mcp-error")!;
+      expect(err.hidden).toBe(false);
+      expect(err.textContent).toBe(errMcpChoice("my-orders"));
+      expect(set).not.toHaveBeenCalled();
+    });
+
+    it("E29 reload() repaints a closed editor and does nothing while a card is open", async () => {
+      const { card, store, handle } = await setupEditor({
+        initialStore: { [AGENT_EDITS_KEY]: { tesagent: { description: "First", instructions: "I", model: null, tools: "*", excludeTools: [], skills: "*", excludeSkills: [] } } },
+      });
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      (store[AGENT_EDITS_KEY] as Record<string, { description: string }>).tesagent.description = "Updated";
+      await handle.reload();
+      expect(card("tesagent").querySelector(".edit-body")).not.toBeNull();
+      card("tesagent").querySelector<HTMLButtonElement>(".cancel-btn")!.click();
+      await handle.reload();
+      expect(card("tesagent").textContent).toContain("Updated");
     });
   });
 });

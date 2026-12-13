@@ -78,6 +78,8 @@ export function listAgents(
         excludeTools: e.excludeTools,
         skills: e.skills,
         excludeSkills: e.excludeSkills,
+        // An edit written before this field existed means "the brand's choice".
+        mcp: e.mcp ?? a.mcp ?? {},
         origin: "brand",
         edited: true,
       });
@@ -87,6 +89,7 @@ export function listAgents(
         // brand.json names a model.yml id; every reader of the
         // merged list works in ModelRefs.
         ...(a.model ? { model: brandRef(a.model) } : {}),
+        mcp: a.mcp ?? {},
         origin: "brand",
         edited: false,
       });
@@ -99,8 +102,8 @@ export function listAgents(
     out.push({
       ...u,
       model: u.model ?? undefined,
-      // A user agent has no MCP choice in this version.
-      mcp: {},
+      // A user agent's own choice, never the brand's.
+      mcp: u.mcp ?? {},
       origin: "user",
       edited: false,
     });

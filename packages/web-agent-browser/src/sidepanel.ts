@@ -55,7 +55,8 @@ import { toPublicModels } from "./lib/public-models";
 import { createModelSwitch } from "./lib/model-switch";
 import { sidePanelTools } from "./lib/sidepanel-tool-filter";
 import { brandMcpProviders } from "./lib/brand-mcp";
-import { readMcpStore } from "./lib/mcp-store";
+import { readMcpStore, userServersAsBrand } from "./lib/mcp-store";
+import type { McpStore } from "./lib/mcp-store.types";
 import { pageAgentTools } from "./lib/page-agent-tools";
 import { panelPageTools } from "./lib/panel-page-tools";
 import { createDebuggerSession } from "./lib/debugger-session";
@@ -111,7 +112,7 @@ function buildAgentPanel(
   agent: BrandAgent,
   brand: AgentBrand,
   models: ModelContext,
-  mcpBrandKeys: Readonly<Record<string, string>>,
+  mcpStore: McpStore,
   refreshTabState: () => Promise<void>,
   getMemoryEnabled: () => Record<string, boolean>,
   registerSync: (id: string, sync: PanelMemorySync) => void,
@@ -245,7 +246,10 @@ function buildAgentPanel(
       // first. A failed seed resolves, so the session still starts.
       { ...vfs, load: async () => { await seedHome; return vfs.load(); } },
     ].map(filterProvider),
-    ...brandMcpProviders(brand, agent, { brandKeys: mcpBrandKeys }),
+    ...brandMcpProviders(brand, agent, {
+      brandKeys: mcpStore.brandKeys,
+      userServers: userServersAsBrand(mcpStore.servers),
+    }),
   ];
   // Path, type, model, imageInput, the kebab list (enabled models)
   // and the tool providers, before the element is connected. A pick in the
@@ -425,7 +429,7 @@ async function main(): Promise<void> {
           a,
           merged,
           models,
-          mcpStore.brandKeys,
+          mcpStore,
           refreshTabState,
           () => memoryEnabled,
           (id, sync) => {

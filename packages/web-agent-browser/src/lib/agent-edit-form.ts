@@ -10,8 +10,10 @@ import type {
 } from "./agent-editor.types";
 import type { MultiSelect } from "./multi-select.types";
 import { mountMultiSelect } from "./multi-select";
+import { mountAgentMcpSection } from "./agent-mcp-section";
+import type { AgentMcpDeps } from "./agent-editor.types";
 
-export const FIELD_ORDER: AgentDraftField[] = ["displayName", "description", "instructions", "skills", "tools"];
+export const FIELD_ORDER: AgentDraftField[] = ["displayName", "description", "instructions", "skills", "tools", "mcp"];
 export const MODEL_DEFAULT_LABEL = "Use the options page model";
 export const MODEL_HINT = "\"Use the options page model\" follows the Models tab.";
 export const EXCLUDE_SKILLS_HINT = "Used only when All skills (*) is selected.";
@@ -46,6 +48,7 @@ export function buildEditForm(
   brand: AgentBrand,
   lists: AgentEditLists,
   h: EditFormHandlers,
+  mcp: AgentMcpDeps,
 ): EditForm {
   const p = `edit-${agent.id}`;
   const root = div("edit-body");
@@ -213,6 +216,21 @@ export function buildEditForm(
   tools.root.append(errorP("tools"));
   excludedTools.root.append(hint(EXCLUDE_TOOLS_HINT));
   root.append(tools.root, excludedTools.root);
+
+  // MCP servers, last: the plan's "after Skills" with the Tools fields still
+  // between them, so the existing tab order does not move (e2e ED8).
+  const mcpSection = mountAgentMcpSection({
+    id: p,
+    draft,
+    brand,
+    store: mcp.store,
+    ...(mcp.connect !== undefined ? { connect: mcp.connect } : {}),
+    cache: mcp.cache,
+    ...(h.onOpenMcpTab !== undefined ? { onOpenMcpTab: h.onOpenMcpTab } : {}),
+  });
+  mcpSection.root.append(errorP("mcp"));
+  controls.mcp = mcpSection.box;
+  root.append(mcpSection.root);
 
   // Actions: Reset (brand agents) or Delete agent (saved user agents) on the
   // left, Cancel and Save on the right.

@@ -31,4 +31,7 @@ export interface BrandMcpProviderOptions {
   connect?: (name: string, url: string, options?: ConnectMcpOptions) => Promise<McpClientSession>;
   /** Opened user key overrides per brand server name (`mcpBrandKeys`). */
   brandKeys?: Readonly<Record<string, string>>;
+  /** The user's own servers, already key-opened (`userServersAsBrand`). A
+   *  server whose name a brand server already uses is ignored: the brand wins. */
+  userServers?: readonly BrandMcpServer[];
 }

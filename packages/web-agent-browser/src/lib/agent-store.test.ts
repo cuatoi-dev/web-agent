@@ -197,6 +197,42 @@ describe("listAgents", () => {
     expect(edited.find((a) => a.id === "tesagent")?.memory).toBe(true);
     expect(edited.find((a) => a.id === "analyst")?.memory).toBeUndefined();
   });
+
+  it("U13: effective mcp per origin and legacy edit fallback", () => {
+    const b = brand();
+    const withMcp = {
+      ...b,
+      agents: [
+        { ...b.agents[0], mcp: { orders: { tools: "*" as const, excludeTools: [] } } },
+        b.agents[1],
+      ],
+    };
+    // No stored edit -> brand's mcp
+    expect(listAgents(withMcp, {}, [])[0].mcp).toEqual({ orders: { tools: "*", excludeTools: [] } });
+    // Stored edit without mcp -> brand's mcp
+    expect(listAgents(withMcp, { chromagent: TESAGENT_EDIT }, [])[0].mcp).toEqual({
+      orders: { tools: "*", excludeTools: [] },
+    });
+    // Stored edit with mcp: {} -> suppresses brand's mcp
+    expect(listAgents(withMcp, { chromagent: { ...TESAGENT_EDIT, mcp: {} } }, [])[0].mcp).toEqual({});
+    // User agent with mcp vs without mcp
+    const userWithMcp: UserAgent = {
+      ...USER_AGENT,
+      mcp: { "my-notes": { tools: ["a"], excludeTools: [] } },
+    };
+    const withUsers = listAgents(b, {}, [userWithMcp, { ...USER_AGENT, id: "u2" }]);
+    expect(withUsers.find((a) => a.id === "analyst")?.mcp).toEqual({
+      "my-notes": { tools: ["a"], excludeTools: [] },
+    });
+    expect(withUsers.find((a) => a.id === "u2")?.mcp).toEqual({});
+    // Brand fixture without an mcp key returns {}, not undefined
+    const noMcpBrand = {
+      ...b,
+      agents: [{ ...b.agents[0] }],
+    };
+    delete (noMcpBrand.agents[0] as unknown as Record<string, unknown>).mcp;
+    expect(listAgents(noMcpBrand, {}, [])[0].mcp).toEqual({});
+  });
 });
 
 describe("mergedBrand", () => {

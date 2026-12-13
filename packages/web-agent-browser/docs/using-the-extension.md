@@ -218,8 +218,9 @@ shows the URL, the key state, and the agents that use the server.
 - **Edit** and **Delete** change or remove your own server.
 
 The extension encrypts stored keys. A change applies when the side panel next
-loads. A brand server reaches an agent when the brand's agent file names it.
-Your own servers are stored and tested here, but no agent uses them yet.
+loads. Each agent chooses its servers and tools in its own editor on the
+**Agents** tab; the **Used by** line names the agents that chose a server.
+Deleting your own server also removes it from every agent's choice.
 
 When the brand sets `lockMcp: true`, you cannot add a server. **Test** and
 **Key** still work.
@@ -268,6 +269,15 @@ You can change these fields:
 - **Excluded skills** and **Excluded tools**. These fields work only when the
   field above them is set to **All**. When you select single names instead,
   the excluded field is cleared and turned off.
+- **MCP servers**. One row per server: the brand's first, marked **Brand**, then
+  yours, marked **Mine**. Tick a row to let this agent use that server. The row
+  then lists the server's tools: tick **All tools (*)**, or turn it off and tick
+  the tools you want. A brand agent starts from the choice in its brand file;
+  **Reset to brand default** returns to it. A new agent starts with no servers.
+  When the section shows `No MCP servers. Add one on the MCP tab.`, select that
+  link to add one. When a server cannot be reached, the row shows
+  `Could not list tools: <reason>. Your choice is kept.` and **Save agent**
+  keeps the stored choice.
 
 A provided agent's display name and id cannot be changed.
 

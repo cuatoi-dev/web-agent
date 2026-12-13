@@ -2,6 +2,7 @@ import type { AgentBrand, BrandAgent } from "./types";
 import type { AgentEdit, AgentStorage, AgentStore, ListedAgent, UserAgent } from "./agent-store.types";
 import type { AgentDraft, AgentDraftErrors } from "./agent-editor.types";
 import type { MultiSelectValue } from "./multi-select.types";
+import type { McpToolChoice } from "./brand-mcp.types";
 import { AGENT_EDITS_KEY, USER_AGENTS_KEY, isRecord, readAgentStore } from "./agent-store";
 import { brandRef } from "./model-store";
 
@@ -11,7 +12,26 @@ export const ERR_INSTRUCTIONS = "Enter the system instructions.";
 export const ERR_SKILLS = "Choose at least one skill or All skills (*)";
 export const ERR_TOOLS = "Choose at least one tool or All tools (*)";
 
+/** The message the MCP section shows for one server with no tool and no All tools. */
+export const errMcpChoice = (serverName: string): string =>
+  `Choose at least one tool or All tools (*) for ${serverName}.`;
+
 const copy = (v: MultiSelectValue): MultiSelectValue => (v === "*" ? "*" : [...v]);
+
+/** One tool choice, copied so a draft never shares an array with the store. */
+export function copyChoice(c: McpToolChoice): McpToolChoice {
+  return {
+    tools: c.tools === "*" ? "*" : [...(c.tools ?? [])],
+    excludeTools: [...(c.excludeTools ?? [])],
+  };
+}
+
+/** The whole `mcp` map, copied one choice at a time. */
+export function copyMcp(m: Record<string, McpToolChoice>): Record<string, McpToolChoice> {
+  const out: Record<string, McpToolChoice> = {};
+  for (const [name, choice] of Object.entries(m)) out[name] = copyChoice(choice);
+  return out;
+}
 
 /** The design's onEdit draft. Copies every list so typing never changes the store. */
 export function draftFromAgent(a: ListedAgent): AgentDraft {
@@ -24,6 +44,7 @@ export function draftFromAgent(a: ListedAgent): AgentDraft {
     excludeTools: [...(a.excludeTools ?? [])],
     skills: copy(a.skills),
     excludeSkills: [...(a.excludeSkills ?? [])],
+    mcp: copyMcp(a.mcp ?? {}),
   };
 }
 
@@ -35,6 +56,14 @@ export function validateDraft(d: AgentDraft, origin: "brand" | "user"): AgentDra
   if (d.instructions.trim() === "") errs.instructions = ERR_INSTRUCTIONS;
   if (d.skills !== "*" && d.skills.length === 0) errs.skills = ERR_SKILLS;
   if (d.tools !== "*" && d.tools.length === 0) errs.tools = ERR_TOOLS;
+  // The first server with neither a tool nor All tools. One message is enough:
+  // the section shows it once, under the whole block.
+  for (const [name, choice] of Object.entries(d.mcp)) {
+    if (choice.tools !== "*" && choice.tools.length === 0) {
+      errs.mcp = errMcpChoice(name);
+      break;
+    }
+  }
   return errs;
 }
 
@@ -45,6 +74,21 @@ export function sameSet(x: string[], y: string[]): boolean {
 export function sameList(x: MultiSelectValue, y: MultiSelectValue): boolean {
   if (x === "*" || y === "*") return x === y;
   return sameSet(x, y);
+}
+
+/** Same servers, same tool choice per server. Order-insensitive. */
+export function sameMcp(
+  x: Record<string, McpToolChoice>,
+  y: Record<string, McpToolChoice>,
+): boolean {
+  const names = Object.keys(x);
+  if (names.length !== Object.keys(y).length) return false;
+  return names.every((name) => {
+    const b = y[name];
+    if (b === undefined) return false;
+    const a = x[name];
+    return sameList(a.tools, b.tools) && sameSet(a.excludeTools ?? [], b.excludeTools ?? []);
+  });
 }
 
 /** b = the agent as brand.json holds it, never the merged one. */
@@ -59,7 +103,8 @@ export function equalsBrand(edit: AgentEdit, b: BrandAgent): boolean {
     sameList(edit.tools, b.tools) &&
     sameSet(edit.excludeTools, b.excludeTools ?? []) &&
     sameList(edit.skills, b.skills) &&
-    sameSet(edit.excludeSkills, b.excludeSkills ?? [])
+    sameSet(edit.excludeSkills, b.excludeSkills ?? []) &&
+    sameMcp(edit.mcp ?? {}, b.mcp ?? {})
   );
 }
 
@@ -72,6 +117,7 @@ export function editFromDraft(d: AgentDraft): AgentEdit {
     excludeTools: d.excludeTools,
     skills: d.skills,
     excludeSkills: d.excludeSkills,
+    mcp: copyMcp(d.mcp),
   };
 }
 
@@ -134,6 +180,8 @@ export function emptyDraft(): AgentDraft {
     excludeTools: [],
     skills: "*",
     excludeSkills: [],
+    // A new agent starts with no MCP servers (plan, "Decisions").
+    mcp: {},
   };
 }
 

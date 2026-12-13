@@ -4,6 +4,7 @@
 // 500-line eslint cap.
 
 import type { BrandAgent, AgentBrand } from "./types";
+import type { McpToolChoice } from "./brand-mcp.types";
 
 export type { AgentBrand };
 
@@ -21,6 +22,8 @@ export interface AgentEdit {
   skills: "*" | string[];
   /** Meaningful only when skills == "*". */
   excludeSkills: string[];
+  /** server name → tool choice. Absent = "use the brand agent's `mcp`". */
+  mcp?: Record<string, McpToolChoice>;
 }
 
 /** A full agent record the user added (`userAgents` in
@@ -36,6 +39,8 @@ export interface UserAgent {
   excludeTools: string[];
   skills: "*" | string[];
   excludeSkills: string[];
+  /** server name → tool choice. Absent = `{}`, no MCP servers. */
+  mcp?: Record<string, McpToolChoice>;
 }
 
 /** A brand agent merged with any stored edit, or a stored user agent, in the

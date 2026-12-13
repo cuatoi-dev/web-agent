@@ -1,5 +1,7 @@
 import type { ListedAgent } from "./agent-store.types";
-import type { AgentDraft, AgentEditorDeps, EditForm } from "./agent-editor.types";
+import type { AgentDraft, AgentEditorDeps, AgentEditorHandle, EditForm } from "./agent-editor.types";
+import type { McpToolListResult, McpStore } from "./mcp-store.types";
+import { EMPTY_MCP_STORE } from "./mcp-store";
 import { readAgentStore } from "./agent-store";
 import { NEW_AGENT_ID, renderAgents } from "./agent-cards";
 import { buildEditForm } from "./agent-edit-form";
@@ -21,7 +23,7 @@ import { modelOptions, skillNames, toolGroups } from "./agent-options";
 
 /** The Agents tab state machine: one card open at a time, the new card
  *  included. Resolves after the first paint. */
-export async function mountAgentEditor(deps: AgentEditorDeps): Promise<void> {
+export async function mountAgentEditor(deps: AgentEditorDeps): Promise<AgentEditorHandle> {
   const { container, brand, storage, addButton, deleteDatabase, onAgentDeleted } = deps;
   // The model list as the options page has it now. A model turned
   // on or off on the Models tab shows here after the page is reopened.
@@ -33,6 +35,9 @@ export async function mountAgentEditor(deps: AgentEditorDeps): Promise<void> {
   let editingId: string | null = null;
   let draft: AgentDraft | null = null;
   let form: EditForm | null = null;
+  // The MCP tool lists are fetched once per server per editor open: a
+  // tick/untick/tick cycle must not connect three times.
+  let mcpCache = new Map<string, Promise<McpToolListResult>>();
 
   const onMemoryToggle = (agentId: string, on: boolean): void => {
     memoryEnabled[agentId] = on;
@@ -62,6 +67,7 @@ export async function mountAgentEditor(deps: AgentEditorDeps): Promise<void> {
   function onEdit(agent: ListedAgent): void {
     if (editingId !== null) return;
     editingId = agent.id;
+    mcpCache = new Map();
     draft = draftFromAgent(agent);
     paint();
   }
@@ -69,6 +75,7 @@ export async function mountAgentEditor(deps: AgentEditorDeps): Promise<void> {
   function onAdd(): void {
     if (editingId !== null) return;
     editingId = NEW_AGENT_ID;
+    mcpCache = new Map();
     draft = emptyDraft();
     paint();
   }
@@ -88,6 +95,7 @@ export async function mountAgentEditor(deps: AgentEditorDeps): Promise<void> {
     // or onAdd set draft.
     const d = draft as AgentDraft;
     const isNew = agent.id === NEW_AGENT_ID;
+    const mcpStore: McpStore = deps.getMcpStore?.() ?? EMPTY_MCP_STORE;
     form = buildEditForm(agent, d, brand, lists, {
       onCancel: () => {
         editingId = null; // nothing written; a new card disappears
@@ -112,10 +120,24 @@ export async function mountAgentEditor(deps: AgentEditorDeps): Promise<void> {
       },
       onDelete: agent.origin === "user" && !isNew ? () => void onDelete(agent) : null,
       idHint: isNew ? (name) => makeId(name.trim(), takenIds(brand, store)) : null,
+      ...(deps.onOpenMcpTab !== undefined ? { onOpenMcpTab: deps.onOpenMcpTab } : {}),
+    }, {
+      store: mcpStore,
+      ...(deps.mcpConnect !== undefined ? { connect: deps.mcpConnect } : {}),
+      cache: mcpCache,
     });
     return form.root;
   }
 
   addButton.addEventListener("click", onAdd);
   paint();
+  return {
+    reload: async (): Promise<void> => {
+      // A card that is open holds a draft the user is editing; a reload would
+      // throw it away. The MCP tab's Delete only repaints a closed editor.
+      if (editingId !== null) return;
+      store = await readAgentStore(storage);
+      paint();
+    },
+  };
 }

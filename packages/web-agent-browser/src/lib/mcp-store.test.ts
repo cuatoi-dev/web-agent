@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
-import { skipOutputValidation } from "@cuatoi/web-agent-mcp";
+import { mapMcpToolToCustomToolDef, skipOutputValidation } from "@cuatoi/web-agent-mcp";
 import { createIdbKeyVault } from "./key-vault";
+import { AGENT_EDITS_KEY, USER_AGENTS_KEY } from "./agent-store";
 import {
   EMPTY_MCP_STORE,
   MCP_NAME_DUPLICATE_ERROR,
@@ -10,17 +11,20 @@ import {
   brandKeyStateText,
   buildUserMcpServer,
   deleteUserMcpServer,
+  deleteUserMcpServerAndDetach,
+  listMcpServerTools,
   readMcpStore,
   saveUserMcpServer,
   setMcpBrandKey,
   testMcpServer,
   usedByText,
   userKeyStateText,
+  userServersAsBrand,
   validateMcpServerDraft,
   writeMcpStore,
 } from "./mcp-store";
 import type { BrandAgent } from "./types";
-import type { McpServerDraft, McpStorage, UserMcpServer } from "./mcp-store.types";
+import type { McpConnectFn, McpServerDraft, McpStorage, UserMcpServer } from "./mcp-store.types";
 
 function fakeStorage(data: Record<string, unknown> = {}): McpStorage & { data: Record<string, unknown> } {
   return {
@@ -219,5 +223,98 @@ describe("row texts", () => {
     const agents = [agent("A", { orders: choice }), agent("B", { orders: choice }), agent("C", {})];
     expect(usedByText("orders", agents)).toBe("Used by: A, B");
     expect(usedByText("other", agents)).toBe("Used by: no agent yet");
+  });
+});
+
+describe("listMcpServerTools, userServersAsBrand, deleteUserMcpServerAndDetach", () => {
+  it("listMcpServerTools strips sanitized prefix, closes session, and handles errors and empty lists", async () => {
+    const close = vi.fn(() => Promise.resolve());
+    const connect = vi.fn((name: string, url: string) =>
+      Promise.resolve({
+        serverName: name,
+        serverUrl: url,
+        client: {},
+        transport: {},
+        close,
+        tools: ["place_order", "get_order"].map((t) =>
+          mapMcpToolToCustomToolDef(name, { name: t }, () => Promise.resolve({ content: [] }))),
+      }));
+    const ok = await listMcpServerTools(
+      { name: "cat-store", url: "http://localhost:20030/mcp", apiKey: "k", headers: { "X-H": "1" } },
+      connect,
+    );
+    expect(ok).toEqual({ ok: true, tools: ["place_order", "get_order"] });
+    expect(connect).toHaveBeenCalledWith("cat-store", "http://localhost:20030/mcp", {
+      apiKey: "k",
+      headers: { "X-H": "1" },
+      jsonSchemaValidator: skipOutputValidation,
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+
+    const emptyConnect = vi.fn(() =>
+      Promise.resolve({
+        serverName: "a",
+        serverUrl: "http://a",
+        client: {},
+        transport: {},
+        close: () => Promise.resolve(),
+        tools: [],
+      }));
+    expect(await listMcpServerTools({ name: "a", url: "http://a" }, emptyConnect))
+      .toEqual({ ok: true, tools: [] });
+
+    const failConnect: McpConnectFn = () => Promise.reject(new Error("HTTP 401"));
+    expect(await listMcpServerTools({ name: "a", url: "http://a" }, failConnect))
+      .toEqual({ ok: false, reason: "HTTP 401" });
+  });
+
+  it("userServersAsBrand maps id away and forces required: false", () => {
+    const mapped = userServersAsBrand([server({ id: "u1", name: "notes", description: "D", url: "http://u", apiKey: "k", headers: { A: "1" } })]);
+    expect(mapped).toEqual([
+      { name: "notes", description: "D", url: "http://u", required: false, apiKey: "k", headers: { A: "1" } },
+    ]);
+    expect("id" in mapped[0]).toBe(false);
+  });
+
+  it("deleteUserMcpServerAndDetach updates all four keys in one set and keeps untouched records intact", async () => {
+    const vault = createIdbKeyVault();
+    const s1 = server({ id: "1", name: "drop-me", apiKey: "k1" });
+    const s2 = server({ id: "2", name: "keep-me", apiKey: "k2" });
+    const store: { servers: UserMcpServer[]; brandKeys: Record<string, string> } = {
+      servers: [s1, s2],
+      brandKeys: {},
+    };
+    const storage = fakeStorage({
+      [AGENT_EDITS_KEY]: {
+        chromagent: { mcp: { "drop-me": { tools: "*", excludeTools: [] } } },
+        tesagent: { mcp: { "keep-me": { tools: "*", excludeTools: [] } } },
+      },
+      [USER_AGENTS_KEY]: [
+        { id: "u1", mcp: { "drop-me": { tools: ["a"], excludeTools: [] } } },
+        { id: "u2", mcp: { "keep-me": { tools: ["b"], excludeTools: [] } } },
+      ],
+    });
+    const setSpy = vi.spyOn(storage, "set");
+    const next = await deleteUserMcpServerAndDetach(store, "1", storage, vault);
+    expect(next.servers.map((s) => s.id)).toEqual(["2"]);
+    expect(setSpy).toHaveBeenCalledTimes(1);
+    const arg = setSpy.mock.calls[0][0];
+    expect(Object.keys(arg).sort()).toEqual(["agentEdits", "mcpBrandKeys", "mcpServers", "userAgents"]);
+    const sealed = arg.mcpServers as UserMcpServer[];
+    expect(sealed).toHaveLength(1);
+    expect(sealed[0].apiKey.startsWith("enc:v1:")).toBe(true);
+    expect((arg.agentEdits as Record<string, { mcp: unknown }>).chromagent.mcp).toEqual({});
+    expect((arg.agentEdits as Record<string, { mcp: unknown }>).tesagent.mcp).toEqual({
+      "keep-me": { tools: "*", excludeTools: [] },
+    });
+    const users = arg.userAgents as { id: string; mcp: unknown }[];
+    expect(users.find((u) => u.id === "u1")!.mcp).toEqual({});
+    expect(users.find((u) => u.id === "u2")!.mcp).toEqual({ "keep-me": { tools: ["b"], excludeTools: [] } });
+
+    // When storage has no agentEdits, it does not create an agentEdits key
+    const bareStorage = fakeStorage({});
+    const bareSpy = vi.spyOn(bareStorage, "set");
+    await deleteUserMcpServerAndDetach(store, "1", bareStorage, vault);
+    expect("agentEdits" in bareSpy.mock.calls[0][0]).toBe(false);
   });
 });

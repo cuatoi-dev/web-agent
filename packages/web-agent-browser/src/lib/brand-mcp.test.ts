@@ -155,4 +155,58 @@ describe("brandMcpProviders", () => {
       brandMcpProviders(brand, agent({ ghost: { tools: "*", excludeTools: [] } }), { connect }),
     ).toEqual([]);
   });
+
+  it("user servers reach an agent when named, after brand servers, with brand winning clashes", async () => {
+    const user1 = {
+      name: "my-notes",
+      description: "Notes",
+      url: "http://localhost:20032/mcp",
+      required: false,
+      apiKey: "uk1",
+      headers: { "X-U": "1" },
+    };
+    const user2 = {
+      name: "extra",
+      description: "Extra",
+      url: "http://localhost:20033/mcp",
+      required: false,
+    };
+    const clash = {
+      name: "cat-store",
+      description: "User clash",
+      url: "http://localhost:29999/mcp",
+      required: false,
+      apiKey: "user-clash-key",
+    };
+
+    const providers = brandMcpProviders(
+      brand,
+      agent({
+        "my-notes": { tools: "*", excludeTools: [] },
+        "cat-store": { tools: "*", excludeTools: [] },
+      }),
+      {
+        connect,
+        brandKeys: { "cat-store": "brand-override" },
+        userServers: [user1, user2, clash],
+      },
+    );
+
+    expect(providers.map((p) => p.name)).toEqual(["cat-store", "my-notes"]);
+    expect(providers.every((p) => !p.required)).toBe(true);
+    await providers[0].load();
+    await providers[1].load();
+    expect(connect).toHaveBeenNthCalledWith(
+      1,
+      "cat-store",
+      ORDERS.url,
+      expect.objectContaining({ apiKey: "brand-override" }),
+    );
+    expect(connect).toHaveBeenNthCalledWith(
+      2,
+      "my-notes",
+      user1.url,
+      expect.objectContaining({ apiKey: "uk1", headers: { "X-U": "1" } }),
+    );
+  });
 });

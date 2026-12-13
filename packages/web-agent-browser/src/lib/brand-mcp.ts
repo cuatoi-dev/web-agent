@@ -1,6 +1,7 @@
 import type { ToolProvider } from "@cuatoi/web-agent-core";
 import { mcpToolProviders, sanitizeServerName, skipOutputValidation } from "@cuatoi/web-agent-mcp";
 import { agentAllows } from "./brand-capabilities";
+import type { BrandMcpServer } from "./brand-mcp.types";
 import type { AgentBrand, BrandAgent, BrandMcpProviderOptions } from "./types";
 
 /**
@@ -21,7 +22,13 @@ export function brandMcpProviders(
   agent: BrandAgent,
   options: BrandMcpProviderOptions = {},
 ): ToolProvider[] {
-  return brand.mcp.flatMap((server) => {
+  const brandServers = brand.mcp ?? [];
+  const brandNames = new Set(brandServers.map((s) => s.name));
+  const servers: BrandMcpServer[] = [
+    ...brandServers,
+    ...(options.userServers ?? []).filter((s) => !brandNames.has(s.name)),
+  ];
+  return servers.flatMap((server) => {
     if (!Object.prototype.hasOwnProperty.call(agent.mcp, server.name)) return [];
     const { tools, excludeTools } = agent.mcp[server.name];
     const prefix = `${sanitizeServerName(server.name)}_`;

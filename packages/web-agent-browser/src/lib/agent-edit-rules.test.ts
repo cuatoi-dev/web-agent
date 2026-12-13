@@ -10,9 +10,11 @@ import {
   ERR_INSTRUCTIONS,
   ERR_SKILLS,
   ERR_TOOLS,
+  errMcpChoice,
   makeId,
   resetAgent,
   sameList,
+  sameMcp,
   sameSet,
   saveAgent,
   takenIds,
@@ -213,6 +215,7 @@ describe("agent-edit-rules", () => {
           excludeTools: [],
           skills: "*",
           excludeSkills: [],
+          mcp: {},
         },
       },
     });
@@ -285,6 +288,7 @@ describe("agent-edit-rules", () => {
       excludeTools: [],
       skills: "*",
       excludeSkills: [],
+      mcp: {},
     });
     expect(savedUsers[1]).toBe(other);
   });
@@ -319,6 +323,7 @@ describe("agent-edit-rules", () => {
           excludeTools: [],
           skills: "*",
           excludeSkills: [],
+          mcp: {},
         },
       },
     });
@@ -366,7 +371,7 @@ describe("agent-edit-rules", () => {
     expect(store.userAgents).toEqual([
       CT,
       { id: "checkout-tester-2", displayName: "Checkout tester", description: "D", instructions: "I", model: null,
-        tools: ["read_tabs", "page_eval"], excludeTools: [], skills: "*", excludeSkills: [] },
+        tools: ["read_tabs", "page_eval"], excludeTools: [], skills: "*", excludeSkills: [], mcp: {} },
     ]);
     const second = await addAgent(storage, b, { ...emptyDraft(), displayName: "Tesagent", description: "d", instructions: "i" });
     expect(second).toBe("tesagent-2");
@@ -374,6 +379,77 @@ describe("agent-edit-rules", () => {
 
   it("R14 emptyDraft defaults", () => {
     expect(emptyDraft()).toEqual({ displayName: "", description: "", instructions: "", model: null,
-      tools: "*", excludeTools: [], skills: "*", excludeSkills: [] });
+      tools: "*", excludeTools: [], skills: "*", excludeSkills: [], mcp: {} });
+  });
+
+  it("R15 draftFromAgent copies mcp deeply", () => {
+    const listed: ListedAgent = {
+      id: "tesagent",
+      displayName: "Tesagent",
+      description: "D",
+      instructions: "I",
+      tools: "*",
+      skills: "*",
+      mcp: { orders: { tools: ["place_order"], excludeTools: [] } },
+      origin: "brand",
+      edited: false,
+    };
+    const d = draftFromAgent(listed);
+    expect(d.mcp.orders.tools).not.toBe(listed.mcp.orders.tools);
+    (d.mcp.orders.tools as string[]).push("get_order");
+    expect(listed.mcp.orders.tools).toEqual(["place_order"]);
+  });
+
+  it("R16 editFromDraft copies mcp deeply", () => {
+    const d = { ...emptyDraft(), mcp: { orders: { tools: ["place_order"], excludeTools: [] } } };
+    const e = editFromDraft(d);
+    expect(e.mcp!.orders.tools).not.toBe(d.mcp.orders.tools);
+    (e.mcp!.orders.tools as string[]).push("get_order");
+    expect(d.mcp.orders.tools).toEqual(["place_order"]);
+  });
+
+  it("R17 validateDraft reports mcp when a server has empty tools list", () => {
+    const base = { ...emptyDraft(), description: "D", instructions: "I" };
+    expect(validateDraft({ ...base, mcp: { orders: { tools: [], excludeTools: [] } } }, "brand")).toEqual({
+      mcp: errMcpChoice("orders"),
+    });
+    expect(validateDraft({ ...base, mcp: { orders: { tools: "*", excludeTools: [] } } }, "brand")).toEqual({});
+    expect(validateDraft({ ...base, mcp: { orders: { tools: ["place_order"], excludeTools: [] } } }, "brand")).toEqual({});
+  });
+
+  it("R18 equalsBrand and sameMcp compare mcp", () => {
+    const b: BrandAgent = {
+      id: "tesagent",
+      displayName: "Tesagent",
+      description: "D",
+      instructions: "I",
+      tools: "*",
+      skills: "*",
+      mcp: { orders: { tools: "*", excludeTools: [] } },
+    };
+    const edit: AgentEdit = {
+      description: "D",
+      instructions: "I",
+      model: null,
+      tools: "*",
+      excludeTools: [],
+      skills: "*",
+      excludeSkills: [],
+      mcp: {},
+    };
+    expect(equalsBrand(edit, b)).toBe(false);
+    expect(equalsBrand({ ...edit, mcp: { orders: { tools: "*", excludeTools: [] } } }, b)).toBe(true);
+    expect(
+      sameMcp(
+        { a: { tools: "*", excludeTools: [] }, b: { tools: ["x"], excludeTools: [] } },
+        { b: { tools: ["x"], excludeTools: [] }, a: { tools: "*", excludeTools: [] } },
+      ),
+    ).toBe(true);
+    expect(
+      sameMcp(
+        { a: { tools: "*", excludeTools: ["x"] } },
+        { a: { tools: "*", excludeTools: [] } },
+      ),
+    ).toBe(false);
   });
 });

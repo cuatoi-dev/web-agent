@@ -4,6 +4,8 @@
 import type { AgentBrand, ModelStore } from "./types";
 import type { AgentStorage, ListedAgent } from "./agent-store.types";
 import type { MultiSelectGroup, MultiSelectValue } from "./multi-select.types";
+import type { McpToolChoice } from "./brand-mcp.types";
+import type { McpConnectFn, McpStore, McpToolListResult } from "./mcp-store.types";
 
 export interface AgentDraft {
   displayName: string;
@@ -15,10 +17,13 @@ export interface AgentDraft {
   excludeTools: string[];
   skills: MultiSelectValue;
   excludeSkills: string[];
+  /** server name → tool choice. Always present; `{}` = no MCP servers. */
+  mcp: Record<string, McpToolChoice>;
 }
 
 /** The fields validation can report on, in form order. */
-export type AgentDraftField = "displayName" | "description" | "instructions" | "skills" | "tools";
+export type AgentDraftField =
+  | "displayName" | "description" | "instructions" | "skills" | "tools" | "mcp";
 
 export type AgentDraftErrors = Partial<Record<AgentDraftField, string>>;
 
@@ -44,6 +49,8 @@ export interface EditFormHandlers {
   /** Non-null only for the new card; returns the id the hint shows
    *  for the display name typed so far. */
   idHint: ((displayName: string) => string) | null;
+  /** Switches the options page to the MCP tab; the empty-state link. */
+  onOpenMcpTab?: () => void;
 }
 
 export interface EditForm {
@@ -82,6 +89,12 @@ export interface AgentEditorDeps {
   memoryEnabled?: Record<string, boolean>;
   /** Persists `settings.memoryEnabled[agentId]`. */
   onMemoryToggle?: (agentId: string, on: boolean) => void;
+  /** The MCP tab's store, read each time a card opens. Defaults to the empty store. */
+  getMcpStore?: () => McpStore;
+  /** Test seam replacing `connectMcpClient` when the editor lists tools. */
+  mcpConnect?: McpConnectFn;
+  /** Switches the options page to the MCP tab. Wired to the empty-state link. */
+  onOpenMcpTab?: () => void;
 }
 
 /** The open Delete agent dialog, as `openDeleteDialog` resolves it. */
@@ -91,4 +104,38 @@ export interface DeleteDialogResult {
   /** Closes and removes the dialog. Safe to call more than once. On Cancel
    *  and Escape it has already been called. */
   close(): void;
+}
+
+/** The MCP server list state and test seams for the editor's MCP section. */
+export interface AgentMcpDeps {
+  /** The MCP tab's store: brand keys and the user's servers. */
+  store: McpStore;
+  /** Test seam replacing `connectMcpClient`. */
+  connect?: McpConnectFn;
+  /** One entry per server per editor open. */
+  cache: Map<string, Promise<McpToolListResult>>;
+}
+
+/** Options for `mountAgentMcpSection` (`agent-mcp-section.ts`). */
+export interface AgentMcpSectionOptions extends AgentMcpDeps {
+  /** Prefix for every element id, e.g. `edit-tesagent`. */
+  id: string;
+  /** Read and written in place: the section never copies the draft. */
+  draft: AgentDraft;
+  brand: AgentBrand;
+  /** The empty-state link. Without it the link is not rendered. */
+  onOpenMcpTab?: () => void;
+}
+
+/** What `mountAgentMcpSection` returns. */
+export interface AgentMcpSection {
+  root: HTMLElement;
+  /** The focusable block that carries the validation error. */
+  box: HTMLElement;
+}
+
+/** What `mountAgentEditor` resolves with. */
+export interface AgentEditorHandle {
+  /** Re-reads the stored agents and repaints. Does nothing while a card is open. */
+  reload(): Promise<void>;
 }

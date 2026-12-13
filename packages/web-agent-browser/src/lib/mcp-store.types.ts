@@ -62,6 +62,11 @@ export interface McpTestParams {
   headers?: Record<string, string>;
 }
 
+/** Outcome of `listMcpServerTools`: bare tool names, or why they could not be read. */
+export type McpToolListResult =
+  | { ok: true; tools: string[] }
+  | { ok: false; reason: string };
+
 /** Options for `openMcpServerDialog`. */
 export interface McpServerDialogOptions {
   server?: UserMcpServer;

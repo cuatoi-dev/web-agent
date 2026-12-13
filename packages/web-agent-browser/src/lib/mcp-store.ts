@@ -1,6 +1,7 @@
 import { connectMcpClient, sanitizeServerName, skipOutputValidation } from "@cuatoi/web-agent-mcp";
 import { defaultKeyVault } from "./key-vault";
 import { originPattern } from "./origin";
+import { AGENT_EDITS_KEY, USER_AGENTS_KEY } from "./agent-store";
 import type { AgentBrand, BrandAgent, BrandMcpServer, KeyVault } from "./types";
 import type {
   McpConnectFn,
@@ -10,6 +11,7 @@ import type {
   McpStore,
   McpTestParams,
   McpTestResult,
+  McpToolListResult,
   UserMcpServer,
 } from "./mcp-store.types";
 
@@ -93,15 +95,11 @@ export async function readMcpStore(
   return { servers, brandKeys };
 }
 
-/** Seals all non-empty API keys via `vault` and writes both keys in one `storage.set`. */
-export async function writeMcpStore(
+/** The two stored records, with every non-empty key sealed. */
+async function sealStore(
   store: McpStore,
-  storage: McpStorage = chromeMcpStorage,
-  vault: KeyVault | null = defaultKeyVault(),
-): Promise<void> {
-  if (vault === null) {
-    throw new Error("writeMcpStore must run in an extension page");
-  }
+  vault: KeyVault,
+): Promise<{ servers: UserMcpServer[]; brandKeys: Record<string, string> }> {
   const servers: UserMcpServer[] = [];
   for (const s of store.servers) {
     servers.push({
@@ -120,9 +118,22 @@ export async function writeMcpStore(
       brandKeys[name] = await vault.seal(trimmed);
     }
   }
+  return { servers, brandKeys };
+}
+
+/** Seals all non-empty API keys via `vault` and writes both keys in one `storage.set`. */
+export async function writeMcpStore(
+  store: McpStore,
+  storage: McpStorage = chromeMcpStorage,
+  vault: KeyVault | null = defaultKeyVault(),
+): Promise<void> {
+  if (vault === null) {
+    throw new Error("writeMcpStore must run in an extension page");
+  }
+  const sealed = await sealStore(store, vault);
   await storage.set({
-    [MCP_SERVERS_KEY]: servers,
-    [MCP_BRAND_KEYS_KEY]: brandKeys,
+    [MCP_SERVERS_KEY]: sealed.servers,
+    [MCP_BRAND_KEYS_KEY]: sealed.brandKeys,
   });
 }
 
@@ -137,6 +148,112 @@ export function saveUserMcpServer(store: McpStore, server: UserMcpServer): McpSt
 
 export function deleteUserMcpServer(store: McpStore, id: string): McpStore {
   return { ...store, servers: store.servers.filter((s) => s.id !== id) };
+}
+
+/**
+ * Deletes one user server and removes its name from every stored agent choice,
+ * in ONE `chrome.storage.local.set`: `mcpServers`, `mcpBrandKeys`,
+ * `agentEdits` and `userAgents`. Returns the new store so the caller can repaint
+ * without a second write.
+ */
+export async function deleteUserMcpServerAndDetach(
+  store: McpStore,
+  id: string,
+  storage: McpStorage,
+  vault: KeyVault | null = defaultKeyVault(),
+): Promise<McpStore> {
+  if (vault === null) {
+    throw new Error("deleteUserMcpServerAndDetach must run in an extension page");
+  }
+  const removed = store.servers.find((s) => s.id === id);
+  const next = deleteUserMcpServer(store, id);
+  const sealed = await sealStore(next, vault);
+  const items: Record<string, unknown> = {
+    [MCP_SERVERS_KEY]: sealed.servers,
+    [MCP_BRAND_KEYS_KEY]: sealed.brandKeys,
+  };
+  const name = removed?.name;
+  if (name !== undefined) {
+    const got = await storage.get([AGENT_EDITS_KEY, USER_AGENTS_KEY]);
+    const rawEdits = got[AGENT_EDITS_KEY];
+    if (isRecord(rawEdits)) {
+      const edits: Record<string, unknown> = { ...rawEdits };
+      let changed = false;
+      for (const [agentId, entry] of Object.entries(edits)) {
+        if (!isRecord(entry) || !isRecord(entry.mcp)) continue;
+        if (!Object.prototype.hasOwnProperty.call(entry.mcp, name)) continue;
+        const mcp = { ...entry.mcp };
+        delete mcp[name];
+        edits[agentId] = { ...entry, mcp };
+        changed = true;
+      }
+      if (changed) items[AGENT_EDITS_KEY] = edits;
+    }
+    const rawUsers = got[USER_AGENTS_KEY];
+    if (Array.isArray(rawUsers)) {
+      let changed = false;
+      const users = rawUsers.map((entry: unknown) => {
+        if (!isRecord(entry) || !isRecord(entry.mcp)) return entry;
+        if (!Object.prototype.hasOwnProperty.call(entry.mcp, name)) return entry;
+        const mcp = { ...entry.mcp };
+        delete mcp[name];
+        changed = true;
+        return { ...entry, mcp };
+      });
+      if (changed) items[USER_AGENTS_KEY] = users;
+    }
+  }
+  await storage.set(items);
+  return next;
+}
+
+/**
+ * Connects to an MCP server, lists its BARE tool names (the
+ * `<sanitized server name>_` prefix stripped, the same way `testMcpServer`
+ * does), and closes the session. Never throws.
+ */
+export async function listMcpServerTools(
+  params: McpTestParams,
+  connect: McpConnectFn = connectMcpClient,
+): Promise<McpToolListResult> {
+  const effectiveName = params.name.trim() || "mcp";
+  const apiKey = params.apiKey?.trim() ?? "";
+  const headers = params.headers && Object.keys(params.headers).length > 0 ? params.headers : undefined;
+  try {
+    const session = await connect(effectiveName, params.url.trim(), {
+      ...(apiKey ? { apiKey } : {}),
+      ...(headers ? { headers } : {}),
+      jsonSchemaValidator: skipOutputValidation,
+    });
+    try {
+      const prefix = `${sanitizeServerName(effectiveName)}_`;
+      const tools = session.tools.map((t) =>
+        t.name.startsWith(prefix) ? t.name.slice(prefix.length) : t.name,
+      );
+      return { ok: true, tools };
+    } finally {
+      try {
+        await session.close();
+      } catch {
+        // Ignore close errors after the tools were already read.
+      }
+    }
+  } catch (err: unknown) {
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** The user's servers in the shape `brandMcpProviders` takes. A user server is
+ *  never `required`: a failure is a notice, not a startup error. */
+export function userServersAsBrand(servers: readonly UserMcpServer[]): BrandMcpServer[] {
+  return servers.map((s) => ({
+    name: s.name,
+    description: s.description,
+    url: s.url,
+    required: false,
+    apiKey: s.apiKey,
+    headers: s.headers,
+  }));
 }
 
 export function setMcpBrandKey(store: McpStore, serverName: string, key: string): McpStore {

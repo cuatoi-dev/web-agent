@@ -26,12 +26,13 @@ import { openModelDeleteDialog } from "./lib/model-delete-dialog";
 import { deleteDialogMessage, deleteDialogTitle } from "./lib/provider-form-rules";
 import {
   brandServerNames,
-  deleteUserMcpServer,
+  deleteUserMcpServerAndDetach,
   readMcpStore,
   saveUserMcpServer,
   setMcpBrandKey,
   writeMcpStore,
 } from "./lib/mcp-store";
+import type { AgentEditorHandle } from "./lib/agent-editor.types";
 import { renderMcpTab } from "./lib/mcp-tab";
 import { openMcpServerDialog } from "./lib/mcp-server-dialog";
 import { openMcpKeyDialog } from "./lib/mcp-key-dialog";
@@ -260,6 +261,19 @@ void (async () => {
   ]);
   let mergedAgents = listAgents(brand, store.edits, store.users);
   let currentMcpStore: McpStore = initialMcpStore;
+  // Set once the editor has mounted; the MCP tab's Delete repaints it.
+  let editor: AgentEditorHandle | null = null;
+  const readMergedAgents = async (): Promise<void> => {
+    const fresh = await readAgentStore(chromeAgentStorage);
+    mergedAgents = listAgents(brand, fresh.edits, fresh.users);
+  };
+  const deleteServer = async (id: string): Promise<void> => {
+    // ONE storage.set: the server gone and every agent choice detached.
+    const next = await deleteUserMcpServerAndDetach(currentMcpStore, id, chromeAgentStorage);
+    await readMergedAgents();
+    paintMcp(next);
+    void editor?.reload();
+  };
   const openServerDialog = async (server?: UserMcpServer): Promise<void> => {
     const saved = await openMcpServerDialog({
       server,
@@ -278,7 +292,7 @@ void (async () => {
         void openServerDialog(server);
       },
       onDelete: (server) => {
-        void commitMcp(deleteUserMcpServer(currentMcpStore, server.id));
+        void deleteServer(server.id);
       },
       onKey: (server) => {
         void openMcpKeyDialog({ name: server.name, url: server.url }).then((value) => {
@@ -294,12 +308,16 @@ void (async () => {
   };
   paintMcp(currentMcpStore);
   await renderSkills(skillList, chromeSkillStorage, mergedAgents);
-  await mountAgentEditor({
+  editor = await mountAgentEditor({
     container: agentCards,
     brand,
     storage: chromeAgentStorage,
     addButton: addAgentBtn,
     modelStore,
+    getMcpStore: () => currentMcpStore,
+    onOpenMcpTab: () => {
+      tabMcp.click();
+    },
     memoryEnabled: settings.memoryEnabled,
     onMemoryToggle: (agentId, on) => {
       void setMemoryEnabled(agentId, on);
@@ -311,8 +329,7 @@ void (async () => {
     },
     // The removed private skills must not linger on the Skills tab.
     onAgentDeleted: async () => {
-      const fresh = await readAgentStore(chromeAgentStorage);
-      mergedAgents = listAgents(brand, fresh.edits, fresh.users);
+      await readMergedAgents();
       await renderSkills(skillList, chromeSkillStorage, mergedAgents);
       paintMcp(currentMcpStore);
     },
