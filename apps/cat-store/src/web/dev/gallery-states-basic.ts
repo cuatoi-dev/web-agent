@@ -18,7 +18,7 @@ export const BASIC_STATES: GalleryState[] = [
     title: 'Open, empty',
     caption: 'Open & empty — a fresh session ready for the first question.',
     kind: 'panel',
-    state: makeState({ messages: [], running: false, contextWindow: { used: 0, total: 128000, percent: 0 } }),
+    state: makeState({ messages: [], running: false, contextWindow: { used: 0, total: 180000, percent: 0 } }),
   },
   {
     id: 'header-off',
@@ -31,7 +31,7 @@ export const BASIC_STATES: GalleryState[] = [
         { role: 'user', text: 'What cans do you stock?' },
         { role: 'assistant', text: 'We carry salmon, tuna, chicken and turkey cans.' },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -44,7 +44,7 @@ export const BASIC_STATES: GalleryState[] = [
         { role: 'user', text: 'What cans do you stock?' },
         { role: 'assistant', text: 'We carry salmon, tuna, chicken and turkey cans — all in 85 g tins.' },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {

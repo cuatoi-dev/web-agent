@@ -163,6 +163,16 @@ describe("GALLERY_STATES", () => {
     expect(gs.kind).toBe('panel');
     expect(gs.state!.messages.some(m => (m.trace?.length ?? 0) > 0)).toBe(true);
   });
+
+  it("every demo context gauge agrees with its own percent", () => {
+    for (const gs of GALLERY_STATES) {
+      const cw = gs.state?.contextWindow;
+      if (!cw) continue;
+      // `used` must stay the same fraction of `total` that `percent` states, so a
+      // half-applied window change (new total, old used) fails here.
+      expect(cw.used, `${gs.id} used`).toBe(Math.round((cw.percent / 100) * cw.total));
+    }
+  });
 });
 
 describe("makeState", () => {

@@ -146,7 +146,7 @@ yourself fills whatever container you put it in, so give that container a size.
 slows down.
 
 **Cause:** Compaction is triggered when the context exceeds
-`autoCompactPercent` of `contextLength` (default: 75% of 128k tokens). If the
+`autoCompactPercent` of `contextLength` (default: 75% of 180k tokens). If the
 conversation is short, compaction does not fire.
 
 **Checks:**

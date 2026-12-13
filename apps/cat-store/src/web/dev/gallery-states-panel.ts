@@ -50,7 +50,7 @@ export const PANEL_STATES: GalleryState[] = [
         { role: 'user', text: 'What cans do you stock?' },
         { role: 'assistant', text: 'We carry salmon, tuna, chicken and turkey cans.' },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -72,7 +72,7 @@ export const PANEL_STATES: GalleryState[] = [
           ],
         },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -103,7 +103,7 @@ export const PANEL_STATES: GalleryState[] = [
           trace: [{ ts: 0, name: 'add_to_cart', input: { productId: 'p01', qty: 2 }, outcomeSummary: 'Added 2 × Salmon Pâté.' }],
         },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -119,7 +119,7 @@ export const PANEL_STATES: GalleryState[] = [
         { role: 'assistant', text: 'We carry salmon, tuna, chicken and turkey cans.' },
       ],
       model: 'm',
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -138,7 +138,7 @@ export const PANEL_STATES: GalleryState[] = [
         },
         { role: 'assistant', text: "Salmon Pâté is $12.99 — I can't change prices, but I can look for a coupon." },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -159,7 +159,7 @@ export const PANEL_STATES: GalleryState[] = [
         { role: 'assistant', text: "I'll work through that in a few steps. Let me start by pulling the current order history." },
         { role: 'assistant', text: "The order history is in. Three products account for most of last month's volume, so I'll summarise those next." },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {

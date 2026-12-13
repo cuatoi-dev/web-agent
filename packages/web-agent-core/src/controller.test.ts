@@ -10,7 +10,7 @@ import { IdbSessionStore } from "./loop/session-store.js";
 import type { SessionMeta, SessionStore, SessionRecordRange, SessionRecordPage } from "./loop/session-store.js";
 import type { Message, MessageCreateParams } from "./transport/wire.types.js";
 import type { SessionStartPayload, TurnEndPayload } from "./hooks/types.js";
-import { DEFAULT_CONTEXT_CONFIG } from "./config.js";
+import { DEFAULT_CONFIG, DEFAULT_CONTEXT_CONFIG } from "./config.js";
 import { z } from "zod";
 import { attachmentChipsMeta } from "./attachments/types.js";
 import type { UserPromptPayload } from "./hooks/types.js";
@@ -353,6 +353,23 @@ describe("AgentSession Controller", () => {
     expect(state.messages).toEqual([]);
     expect(state.usage).toEqual({ input: 0, output: 0 });
     expect(state.contextWindow.used).toBe(0);
+  });
+
+  it("reports the default context window when the host passes no context config", () => {
+    const session = createAgentSession({
+      persist: false,
+      model: "test-model",
+    });
+
+    // `new ContextManager()` takes DEFAULT_CONTEXT_CONFIG, so its usage maximum
+    // IS the window core applies when the host sets none. Comparing the two
+    // values proves the default reaches the meter; asserting a pasted number
+    // would only ever be repaired by pasting the next one.
+    const defaultWindow = new ContextManager().getUsage().max;
+    const state = session.getState();
+    expect(state.contextWindow.total).toBe(defaultWindow);
+    expect(state.contextWindow.used).toBe(0);
+    expect(state.contextWindow.percent).toBe(0);
   });
 
   it("subscribe registers listeners and fires on state changes during send, and stops firing after unsubscribe", async () => {
@@ -3732,7 +3749,7 @@ describe("compaction UI signal", () => {
   });
 
   it("does not trigger compaction across >10 turns when usage stays below autoCompactPercent", async () => {
-    // The full default context (128k window, 75% threshold) means 12 short
+    // The full default context (180k window, 75% threshold) means 12 short
     // turns stay far below the budget — this is the exact regression the old
     // turn-count trigger would have failed (it compacted every 10 turns).
     const fetchMock = mkAnthropicFetch([mkTextResp("r" + Date.now() + "n")]);
@@ -3758,7 +3775,8 @@ describe("compaction UI signal", () => {
     expect(compactingSeen.some((c) => c === true)).toBe(false);
     const parts = state.messages.flatMap((m) => m.parts ?? []);
     expect(parts.some((p) => p.kind === "compaction")).toBe(false);
-    expect(state.contextWindow.used / state.contextWindow.total).toBeLessThan(0.75);
+    expect(state.contextWindow.used / state.contextWindow.total)
+      .toBeLessThan(DEFAULT_CONFIG.context?.autoCompactPercent ?? 0.75);
   });
 
   it("never schedules a compaction after commitTurn", async () => {

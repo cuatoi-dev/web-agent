@@ -31,7 +31,7 @@ export const RICH_OUTPUT_STATES: GalleryState[] = [
           ].join('\n'),
         },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -85,7 +85,7 @@ export const RICH_OUTPUT_STATES: GalleryState[] = [
           ],
         },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
 ];

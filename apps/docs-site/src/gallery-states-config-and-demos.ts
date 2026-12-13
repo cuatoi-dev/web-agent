@@ -20,7 +20,7 @@ export const CONFIG_AND_DEMO_GALLERY_STATES: GalleryState[] = [
         { role: 'user', text: 'What cans do you stock?' },
         { role: 'assistant', text: 'We carry salmon, tuna, chicken and turkey cans.' },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -42,7 +42,7 @@ export const CONFIG_AND_DEMO_GALLERY_STATES: GalleryState[] = [
           ],
         },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -73,7 +73,7 @@ export const CONFIG_AND_DEMO_GALLERY_STATES: GalleryState[] = [
           trace: [{ ts: 0, name: 'add_to_cart', input: { productId: 'p01', qty: 2 }, outcomeSummary: 'Added 2 × Salmon Pâté.' }],
         },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -89,7 +89,7 @@ export const CONFIG_AND_DEMO_GALLERY_STATES: GalleryState[] = [
         { role: 'assistant', text: 'We carry salmon, tuna, chicken and turkey cans.' },
       ],
       model: 'm',
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {
@@ -108,7 +108,7 @@ export const CONFIG_AND_DEMO_GALLERY_STATES: GalleryState[] = [
         },
         { role: 'assistant', text: "Salmon Pâté is $12.99 — I can't change prices, but I can look for a coupon." },
       ],
-      contextWindow: { used: 15360, total: 128000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 12 },
     }),
   },
   {

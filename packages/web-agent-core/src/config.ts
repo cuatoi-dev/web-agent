@@ -31,7 +31,7 @@ export function defaultBaseURLFor(type: "anthropic" | "openai" | "gemini"): stri
 
 export const DEFAULT_CONTEXT_CONFIG: ContextConfig = {
   kTurnsVerbatim: 3,
-  contextLength: 128_000,
+  contextLength: 180_000,
   autoCompactPercent: 0.75,
   charsPerToken: 4,
   jsonOverhead: 1.15,

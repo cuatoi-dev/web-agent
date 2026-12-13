@@ -28,7 +28,7 @@ export function makeState(partial: Partial<SessionState>): SessionState {
     compacting: false,
     canCompact: false,
     usage: { input: 0, output: 0 },
-    contextWindow: { used: 0, total: 128000, percent: 0 },
+    contextWindow: { used: 0, total: 180000, percent: 0 },
     queuedMessages: [],
     toolSourceFailures: [],
     model: "sonnet",

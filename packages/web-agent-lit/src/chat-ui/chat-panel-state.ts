@@ -186,7 +186,7 @@ export abstract class ChatPanelState extends ChatPanelProps {
   get usage() {
     return {
       tokens: this._state?.contextWindow?.used ?? 0,
-      max: this._state?.contextWindow?.total ?? 128_000,
+      max: this._state?.contextWindow?.total ?? 180_000,
       percent: this._state?.contextWindow?.percent ?? 0,
     };
   }
