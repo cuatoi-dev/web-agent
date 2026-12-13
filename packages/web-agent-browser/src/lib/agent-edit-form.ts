@@ -219,18 +219,23 @@ export function buildEditForm(
 
   // MCP servers, last: the plan's "after Skills" with the Tools fields still
   // between them, so the existing tab order does not move (e2e ED8).
-  const mcpSection = mountAgentMcpSection({
-    id: p,
-    draft,
-    brand,
-    store: mcp.store,
-    ...(mcp.connect !== undefined ? { connect: mcp.connect } : {}),
-    cache: mcp.cache,
-    ...(h.onOpenMcpTab !== undefined ? { onOpenMcpTab: h.onOpenMcpTab } : {}),
-  });
-  mcpSection.root.append(errorP("mcp"));
-  controls.mcp = mcpSection.box;
-  root.append(mcpSection.root);
+  const mcpError = errorP("mcp");
+  const mountMcp = (next: AgentMcpDeps): HTMLElement => {
+    const section = mountAgentMcpSection({
+      id: p,
+      draft,
+      brand,
+      store: next.store,
+      ...(next.connect !== undefined ? { connect: next.connect } : {}),
+      cache: next.cache,
+      ...(h.onOpenMcpTab !== undefined ? { onOpenMcpTab: h.onOpenMcpTab } : {}),
+    });
+    section.root.append(mcpError);
+    controls.mcp = section.box;
+    return section.root;
+  };
+  let mcpRoot = mountMcp(mcp);
+  root.append(mcpRoot);
 
   // Actions: Reset (brand agents) or Delete agent (saved user agents) on the
   // left, Cancel and Save on the right.
@@ -258,6 +263,11 @@ export function buildEditForm(
 
   return {
     root,
+    refreshMcp(next: AgentMcpDeps): void {
+      const nextRoot = mountMcp(next);
+      mcpRoot.replaceWith(nextRoot);
+      mcpRoot = nextRoot;
+    },
     showErrors(errors: AgentDraftErrors): void {
       let first: AgentDraftField | null = null;
       for (const field of FIELD_ORDER) {

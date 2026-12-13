@@ -305,6 +305,7 @@ void (async () => {
   const commitMcp = async (next: McpStore): Promise<void> => {
     await writeMcpStore(next);
     paintMcp(next);
+    void editor?.reload();
   };
   paintMcp(currentMcpStore);
   await renderSkills(skillList, chromeSkillStorage, mergedAgents);
@@ -331,6 +332,10 @@ void (async () => {
     onAgentDeleted: async () => {
       await readMergedAgents();
       await renderSkills(skillList, chromeSkillStorage, mergedAgents);
+      paintMcp(currentMcpStore);
+    },
+    onAgentChanged: async () => {
+      await readMergedAgents();
       paintMcp(currentMcpStore);
     },
   });

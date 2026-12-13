@@ -56,6 +56,8 @@ export interface EditFormHandlers {
 export interface EditForm {
   root: HTMLElement;
   showErrors(errors: AgentDraftErrors): void;
+  /** Repaints the MCP servers section in place from the current draft and store. */
+  refreshMcp(mcp: AgentMcpDeps): void;
 }
 
 /** Passed to renderAgents to switch a card into edit mode and wire per-card switches. */
@@ -82,6 +84,8 @@ export interface AgentEditorDeps {
   /** Called after a delete has been written and the cards repainted, so the
    *  options page can repaint the Skills tab list. */
   onAgentDeleted: () => Promise<void>;
+  /** Called after an agent edit, add, or reset is written so other tabs can refresh. */
+  onAgentChanged?: () => Promise<void>;
   /** The stored model store, read by the options page. Absent in
    *  unit tests that do not care; the empty store is used then. */
   modelStore?: ModelStore;

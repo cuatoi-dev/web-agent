@@ -290,4 +290,113 @@ test.describe("empty MCP state", () => {
     await page.locator(".edit-mcp-open").click();
     await expect(page.locator("#tab-btn-mcp")).toHaveAttribute("aria-selected", "true");
   });
+
+  test("AM11: adding a server after empty-state link populates the still-open card", async ({ extension }) => {
+    const page = await openAgentsTab(extension);
+    await page.locator('[data-agent-id="chromagent"] .card-edit-btn').click();
+    await expect(page.locator(".edit-mcp-empty")).toBeVisible();
+    await page.locator(".edit-mcp-open").click();
+    await page.locator("#add-mcp-btn").click();
+    const dialog = page.locator("#mcp-server-dialog");
+    await dialog.locator("#mcp-name").fill("my-notes");
+    await dialog.locator("#mcp-url").fill(ORDERS);
+    await dialog.locator(".mcp-save-btn").click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.locator("#tab-btn-agents").click();
+    await expect(page.locator('[data-agent-id="chromagent"] .edit-body')).toBeVisible();
+    await expect(page.locator('.edit-mcp [data-mcp-name="my-notes"]')).toBeVisible();
+  });
+});
+
+test("AM9: MCP server head and tool rows have flex layout and visible spacing", async ({ extension }) => {
+  const page = await openAgentsTab(extension);
+  await page.locator('[data-agent-id="chromagent"] .card-edit-btn').click();
+  const orders = page.locator('.edit-mcp [data-mcp-name="orders"]');
+  await expect(orders.locator(".mcp-all")).toBeVisible();
+  const metrics = await orders.evaluate((row) => {
+    const head = row.querySelector(".mcp-srv-head")!;
+    const check = row.querySelector(".mcp-srv-check")!.getBoundingClientRect();
+    const name = row.querySelector(".mcp-name")!.getBoundingClientRect();
+    const badge = row.querySelector(".mcp-badge")!.getBoundingClientRect();
+    const tool = row.querySelector(".mcp-tool")!;
+    return {
+      headDisplay: getComputedStyle(head).display,
+      toolDisplay: getComputedStyle(tool).display,
+      toolWeight: getComputedStyle(tool).fontWeight,
+      checkToName: name.left - check.right,
+      nameToBadge: badge.left - name.right,
+    };
+  });
+  expect(metrics.headDisplay).toBe("flex");
+  expect(metrics.toolDisplay).toBe("flex");
+  expect(metrics.toolWeight).toBe("400");
+  expect(metrics.checkToName).toBeGreaterThanOrEqual(6);
+  expect(metrics.nameToBadge).toBeGreaterThanOrEqual(6);
+});
+
+test("AM10: deleting a user server while an agent card is open removes it from the card and draft", async ({ extension }) => {
+  const page = await openAgentsTab(extension);
+  await page.locator("#tab-btn-mcp").click();
+  await page.locator("#add-mcp-btn").click();
+  const dialog = page.locator("#mcp-server-dialog");
+  await dialog.locator("#mcp-name").fill("my-notes");
+  await dialog.locator("#mcp-url").fill(ORDERS);
+  await dialog.locator(".mcp-save-btn").click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.locator("#tab-btn-agents").click();
+  await page.locator('[data-agent-id="tesagent"] .card-edit-btn').click();
+  await page.locator('.edit-mcp [data-mcp-name="my-notes"] .mcp-srv-check').check();
+  await expect(page.locator('.edit-mcp [data-mcp-name="my-notes"] input[data-tool="place_order"]')).toBeVisible();
+  await page.locator('[data-agent-id="tesagent"] .save-btn').click();
+  await expect(page.locator('[data-agent-id="tesagent"] .edit-body')).toHaveCount(0);
+
+  // Reopen Tesagent, then delete my-notes on the MCP tab while Tesagent is open
+  await page.locator('[data-agent-id="tesagent"] .card-edit-btn').click();
+  await expect(page.locator('.edit-mcp [data-mcp-name="my-notes"] .mcp-srv-check')).toBeChecked();
+  await page.locator("#tab-btn-mcp").click();
+  await page.locator('#tab-mcp [data-mcp-name="my-notes"] .mcp-delete-btn').click();
+  await expect(page.locator('#tab-mcp [data-mcp-name="my-notes"]')).toHaveCount(0);
+
+  await page.locator("#tab-btn-agents").click();
+  await expect(page.locator('[data-agent-id="tesagent"] .edit-body')).toBeVisible();
+  await expect(page.locator('.edit-mcp [data-mcp-name="my-notes"]')).toHaveCount(0);
+
+  await page.locator('[data-agent-id="tesagent"] .save-btn').click();
+  await expect(page.locator('[data-agent-id="tesagent"] .edit-body')).toHaveCount(0);
+  const got = await getStorage(page, ["agentEdits"]);
+  expect(got.agentEdits ?? {}).toEqual({});
+});
+
+test("AM12: Used by on MCP tab updates immediately after Save and Reset without reload", async ({ extension }) => {
+  const page = await openAgentsTab(extension);
+  await page.locator("#tab-btn-mcp").click();
+  await page.locator("#add-mcp-btn").click();
+  const dialog = page.locator("#mcp-server-dialog");
+  await dialog.locator("#mcp-name").fill("my-notes");
+  await dialog.locator("#mcp-url").fill(ORDERS);
+  await dialog.locator(".mcp-save-btn").click();
+  await expect(dialog).toHaveCount(0);
+  const row = page.locator('#tab-mcp [data-mcp-name="my-notes"]');
+  await expect(row).toContainText("Used by: no agent yet");
+
+  await page.locator("#tab-btn-agents").click();
+  await page.locator('[data-agent-id="tesagent"] .card-edit-btn').click();
+  await page.locator('.edit-mcp [data-mcp-name="my-notes"] .mcp-srv-check').check();
+  await expect(page.locator('.edit-mcp [data-mcp-name="my-notes"] input[data-tool="place_order"]')).toBeVisible();
+  await page.locator('[data-agent-id="tesagent"] .save-btn').click();
+  await expect(page.locator('[data-agent-id="tesagent"] .edit-body')).toHaveCount(0);
+
+  await page.locator("#tab-btn-mcp").click();
+  await expect(row).toContainText("Used by: Tesagent");
+
+  await page.locator("#tab-btn-agents").click();
+  await page.locator('[data-agent-id="tesagent"] .card-edit-btn').click();
+  await page.locator('.edit-mcp [data-mcp-name="my-notes"] .mcp-srv-check').uncheck();
+  await page.locator('[data-agent-id="tesagent"] .save-btn').click();
+  await expect(page.locator('[data-agent-id="tesagent"] .edit-body')).toHaveCount(0);
+
+  await page.locator("#tab-btn-mcp").click();
+  await expect(row).toContainText("Used by: no agent yet");
 });

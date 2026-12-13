@@ -62,6 +62,7 @@ export async function mountAgentEditor(deps: AgentEditorDeps): Promise<AgentEdit
     form = null;
     store = await readAgentStore(storage);
     paint();
+    await deps.onAgentChanged?.();
   };
 
   function onEdit(agent: ListedAgent): void {
@@ -133,11 +134,31 @@ export async function mountAgentEditor(deps: AgentEditorDeps): Promise<AgentEdit
   paint();
   return {
     reload: async (): Promise<void> => {
-      // A card that is open holds a draft the user is editing; a reload would
-      // throw it away. The MCP tab's Delete only repaints a closed editor.
-      if (editingId !== null) return;
       store = await readAgentStore(storage);
-      paint();
+      if (editingId === null) {
+        paint();
+        return;
+      }
+      // Keep the open card's draft in sync with MCP server additions/deletions
+      // without discarding the user's unsaved edits in other fields.
+      const mcpStore: McpStore = deps.getMcpStore?.() ?? EMPTY_MCP_STORE;
+      const validNames = new Set([
+        ...(brand.mcp ?? []).map((s) => s.name),
+        ...mcpStore.servers.map((s) => s.name),
+      ]);
+      if (draft !== null) {
+        for (const name of Object.keys(draft.mcp)) {
+          if (!validNames.has(name)) delete draft.mcp[name];
+        }
+      }
+      for (const name of [...mcpCache.keys()]) {
+        if (!validNames.has(name)) mcpCache.delete(name);
+      }
+      form?.refreshMcp({
+        store: mcpStore,
+        ...(deps.mcpConnect !== undefined ? { connect: deps.mcpConnect } : {}),
+        cache: mcpCache,
+      });
     },
   };
 }

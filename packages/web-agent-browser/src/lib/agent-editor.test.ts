@@ -112,6 +112,7 @@ async function setupEditor(overrides?: {
   const b = brand(overrides?.brandOptions);
   const deleteDatabase = vi.fn();
   const onAgentDeleted = vi.fn(() => Promise.resolve());
+  const onAgentChanged = vi.fn(() => Promise.resolve());
   const handle = await mountAgentEditor({
     container: el,
     brand: b,
@@ -119,6 +120,7 @@ async function setupEditor(overrides?: {
     addButton,
     deleteDatabase,
     onAgentDeleted,
+    onAgentChanged,
     modelStore: overrides?.modelStore,
     memoryEnabled: overrides?.memoryEnabled,
     onMemoryToggle: overrides?.onMemoryToggle,
@@ -134,7 +136,7 @@ async function setupEditor(overrides?: {
     input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true }));
   };
-  return { el, store, calls, storage, get, set, remove, brand: b, card, byId, chips, type, addButton, deleteDatabase, onAgentDeleted, handle };
+  return { el, store, calls, storage, get, set, remove, brand: b, card, byId, chips, type, addButton, deleteDatabase, onAgentDeleted, onAgentChanged, handle };
 }
 
 describe("agent-editor", () => {
@@ -782,15 +784,35 @@ describe("agent-editor", () => {
       expect(set).not.toHaveBeenCalled();
     });
 
-    it("E29 reload() repaints a closed editor and does nothing while a card is open", async () => {
-      const { card, store, handle } = await setupEditor({
+    it("E29 reload() repaints a closed editor, and while open refreshes MCP without discarding other edits", async () => {
+      let currentMcp: McpStore = userServerStore();
+      const { card, store, handle, type, onAgentChanged } = await setupEditor({
         initialStore: { [AGENT_EDITS_KEY]: { tesagent: { description: "First", instructions: "I", model: null, tools: "*", excludeTools: [], skills: "*", excludeSkills: [] } } },
+        getMcpStore: () => currentMcp,
+        mcpConnect,
       });
       card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
-      (store[AGENT_EDITS_KEY] as Record<string, { description: string }>).tesagent.description = "Updated";
+      type("edit-tesagent-description", "Unsaved");
+      const check = card("tesagent").querySelector<HTMLInputElement>('[data-mcp-name="my-orders"] .mcp-srv-check')!;
+      check.checked = true;
+      check.dispatchEvent(new Event("change"));
+      await flush();
+
+      // Deleting the server while the card is open removes it from the card and draft, keeping Unsaved
+      currentMcp = { servers: [], brandKeys: {} };
       await handle.reload();
       expect(card("tesagent").querySelector(".edit-body")).not.toBeNull();
-      card("tesagent").querySelector<HTMLButtonElement>(".cancel-btn")!.click();
+      expect((document.getElementById("edit-tesagent-description") as HTMLInputElement).value).toBe("Unsaved");
+      expect(card("tesagent").querySelector('[data-mcp-name="my-orders"]')).toBeNull();
+
+      // Saving keeps the pruned mcp ({}) and notifies onAgentChanged
+      card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+      await flush();
+      expect((store[AGENT_EDITS_KEY] as Record<string, { mcp: unknown }>).tesagent.mcp).toEqual({});
+      expect(onAgentChanged).toHaveBeenCalledTimes(1);
+
+      // Closed reload repaints
+      (store[AGENT_EDITS_KEY] as Record<string, { description: string }>).tesagent.description = "Updated";
       await handle.reload();
       expect(card("tesagent").textContent).toContain("Updated");
     });
