@@ -6,7 +6,7 @@ title: MCP server configuration
 
 ## `McpServerConfig`
 
-The first four fields are required (`src/types.ts:52-61`):
+The first four fields are required (`src/types.ts:60-73`):
 
 | Field | Type | Required | What it does |
 |---|---|---|---|
@@ -25,7 +25,7 @@ explicitly rather than inherit one.
 `sanitizeServerName(name)` replaces every character outside `[a-zA-Z0-9_]`
 with `_`, strips leading and trailing underscores, and falls back to `"mcp"`
 for an empty result. The final tool name is `` `${prefix}_${mcpTool.name}` ``.
-Worked rows, each covered by `src/client.test.ts:13-15`:
+Worked rows, each covered by `src/client.test.ts:83-86`:
 
 | `name` | prefix | a tool `place_order` becomes |
 |---|---|---|
@@ -33,7 +33,7 @@ Worked rows, each covered by `src/client.test.ts:13-15`:
 | `my.server!v1` | `my_server_v1` | `my_server_v1_place_order` |
 | `""` | `mcp` | `mcp_place_order` |
 
-Sources: `src/client.ts:20-22, 66-67`;
+Sources: `src/client.ts:24-26, 70-71`;
 `packages/web-agent-core/src/utils/sanitize-name.ts:5-7`.
 
 ## How `url` is resolved
@@ -43,16 +43,16 @@ Sources: `src/client.ts:20-22, 66-67`;
 `new URL(url, base)`, where `base` is `baseUrl`, else `window.location.href`,
 else `"http://localhost"` when there is no `window`.
 Source: `packages/web-agent-core/src/utils/resolve-url.ts:2-7`; test coverage
-`src/client.test.ts:20-32`.
+`src/client.test.ts:90-103`.
 
 **Note:** `connectMcpClient` calls `resolveMcpServerUrl(serverUrl)` with
-**no** base argument (`src/client.ts:99`), so in a browser the page URL is
+**no** base argument (`src/client.ts:134`), so in a browser the page URL is
 always the base. A relative `url` like `"mcp"` resolves against wherever the
 page is served, not against a fixed path.
 
 ## `ConnectMcpOptions`
 
-Quoting `src/types.ts:12-17`:
+Quoting `src/types.ts:13-24`:
 
 | Option | Type | Default | Effect |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Quoting `src/types.ts:12-17`:
 | `headers` | `Record<string, string>` | — | Extra HTTP headers attached to every request. |
 | `jsonSchemaValidator` | `jsonSchemaValidator` | the SDK's AJV validator | Validates tool `outputSchema`. Pass `skipOutputValidation` in pages whose Content Security Policy blocks code generation from strings. |
 
-Sources for the `timeoutMs` row: `src/types.ts:15` (declared), `src/client.ts:113-123`
+Sources for the `timeoutMs` row: `src/types.ts:16` (declared), `src/client.ts:148-165`
 (every place `options` is read).
 
 ## Passing options

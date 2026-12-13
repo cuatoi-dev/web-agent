@@ -195,4 +195,62 @@ describe("per-server apiKey, headers, and shared options", () => {
       }),
     );
   });
+
+  it("merges header names without regard to letter case, and the server value wins", async () => {
+    const session = makeSession(["t1"], "srv");
+    const mockConnect = vi.fn().mockResolvedValue(session);
+
+    const servers: McpServerConfig[] = [
+      {
+        name: "srv",
+        description: "my desc",
+        url: "http://x/srv",
+        required: true,
+        headers: { "x-tenant": "server" },
+      },
+    ];
+    const provider = mcpToolProviders(servers, {
+      connect: mockConnect,
+      headers: { "X-Tenant": "shared" },
+    })[0];
+
+    await provider.load();
+
+    const connectOptions = mockConnect.mock.calls[0][2] as {
+      headers?: Record<string, string>;
+    };
+    const tenantHeaders = Object.entries(connectOptions.headers ?? {}).filter(
+      ([name]) => name.toLowerCase() === "x-tenant",
+    );
+    expect(tenantHeaders).toEqual([["x-tenant", "server"]]);
+  });
+
+  it("merges an Authorization header without regard to letter case when no apiKey is set", async () => {
+    const session = makeSession(["t1"], "srv");
+    const mockConnect = vi.fn().mockResolvedValue(session);
+
+    const servers: McpServerConfig[] = [
+      {
+        name: "srv",
+        description: "my desc",
+        url: "http://x/srv",
+        required: true,
+        headers: { authorization: "Basic server" },
+      },
+    ];
+    const provider = mcpToolProviders(servers, {
+      connect: mockConnect,
+      headers: { Authorization: "Basic shared" },
+    })[0];
+
+    await provider.load();
+
+    const connectOptions = mockConnect.mock.calls[0][2] as {
+      headers?: Record<string, string>;
+    };
+    const authHeaders = Object.entries(connectOptions.headers ?? {}).filter(
+      ([name]) => name.toLowerCase() === "authorization",
+    );
+    expect(authHeaders).toEqual([["authorization", "Basic server"]]);
+  });
 });

@@ -9,6 +9,28 @@ import type {
 export type { McpServerConfig } from "./types.js";
 
 /**
+ * Merge server headers over shared headers. HTTP header names ignore letter
+ * case, so a server value replaces a shared value whose name differs only in
+ * case.
+ */
+function mergeHeaders(
+  shared?: Record<string, string>,
+  server?: Record<string, string>,
+): Record<string, string> {
+  const result: Record<string, string> = { ...(shared ?? {}) };
+  for (const [name, value] of Object.entries(server ?? {})) {
+    const lower = name.toLowerCase();
+    for (const key of Object.keys(result)) {
+      if (key.toLowerCase() === lower) {
+        delete result[key];
+      }
+    }
+    result[name] = value;
+  }
+  return result;
+}
+
+/**
  * Build one {@link ToolProvider} per configured MCP server, for
  * `SessionConfig.toolProviders`.
  *
@@ -43,10 +65,7 @@ export function mcpToolProviders(
                 ...(mergedApiKey !== undefined ? { apiKey: mergedApiKey } : {}),
                 ...(hasHeaders
                   ? {
-                      headers: {
-                        ...(options?.headers ?? {}),
-                        ...(server.headers ?? {}),
-                      },
+                      headers: mergeHeaders(options?.headers, server.headers),
                     }
                   : {}),
               }

@@ -8,7 +8,7 @@ title: MCP lifecycle and failures
 
 `mcpToolProviders` returns `servers.map(…)` — one `ToolProvider` per server,
 each carrying that server's `name` and `required`
-(`src/tool-providers.ts:28-32`; test `src/tool-providers.test.ts:23-34`).
+(`src/tool-providers.ts:50-54`; test `src/tool-providers.test.ts:23-34`).
 
 `openApiToolProviders` returns **one** provider for the whole source list
 (`packages/web-agent-openapi/src/tool-providers.ts:23-40`). The reason, from
@@ -77,7 +77,7 @@ rejects (`packages/web-agent-core/src/controller.ts:204-213`).
 ## `dispose()`
 
 `dispose()` closes the MCP client and clears the handle. It is a safe no-op
-before `load()` (`src/tool-providers.ts:42-46`; test
+before `load()` (`src/tool-providers.ts:81-85`; test
 `src/tool-providers.test.ts:72-90`). Core calls it from the session's
 `dispose()` for every provider that loaded. The session's `dispose()` does not
 wait for these calls to finish
@@ -90,7 +90,7 @@ every already-loaded provider when a required one fails
 Two servers whose prefixed names collide do not error. `buildTools` warns
 `` Tool "<name>" is already defined — skipping duplicate. `` and keeps the
 first (`packages/web-agent-core/src/tools/build-tools.ts:279`; test
-`src/client.test.ts:203-214`). Give distinct `name`s to avoid it.
+`src/client.test.ts:274-283`). Give distinct `name`s to avoid it.
 
 Core appends provider tools after the host's own tools
 (`packages/web-agent-core/src/controller-config.ts:238-243`). So when
@@ -101,13 +101,13 @@ tool stays and the MCP tool is skipped with the same warning.
 
 Only `text` content blocks survive. The package joins them with `\n` and trims
 the result. A thrown error becomes `{ content: <message>, isError: true }`
-rather than a rejection (`src/client.ts:30-58`; tests
-`src/client.test.ts:34-46, 191-202`).
+rather than a rejection (`src/client.ts:34-61`; tests
+`src/client.test.ts:105-122, 262-271`).
 
 ## Bundling
 
 This package reaches the MCP SDK through two dynamic `import()` calls with
-**literal** specifiers and `webpackChunkName` comments (`src/client.ts:104-111`).
+**literal** specifiers and `webpackChunkName` comments (`src/client.ts:139-146`).
 The literal specifier is required, because a variable one makes webpack emit
 `Critical dependency: the request of a dependency is an expression` and drop
 the module. Whether the SDK loads only on connect is the **host's** choice,

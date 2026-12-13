@@ -11,5 +11,14 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     include: ["src/**/*.test.ts"],
+    // Node 26 defines its own `globalThis.localStorage` (experimental Web
+    // Storage) as `undefined`, and Vitest's jsdom environment does not replace
+    // an existing global. Disable it in the workers so jsdom provides
+    // `localStorage`.
+    poolOptions: {
+      threads: {
+        execArgv: ["--no-experimental-webstorage"],
+      },
+    },
   },
 });

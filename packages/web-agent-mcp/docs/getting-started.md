@@ -85,11 +85,11 @@ required server failed. Await it, or read `state.error` (see
 ## What the agent sees
 
 On a server named `demomcp`, a tool called `place_order` becomes the tool
-`demomcp_place_order` (`src/client.ts:66-67`; e2e coverage at
+`demomcp_place_order` (`src/client.ts:70-71`; e2e coverage at
 `apps/cat-store/e2e/mcp-remote-tool.mock.spec.ts:15, 33`). The server also adds
 exactly one `# Tool guidelines` line, reading
 `- demomcp (MCP server) — Cat Store remote MCP endpoint`
-(`src/tool-providers.ts:39`; `packages/web-agent-core/src/prompt/system-prompt.ts:113, 186`).
+(`src/tool-providers.ts:78`; `packages/web-agent-core/src/prompt/system-prompt.ts:113, 186`).
 
 ## Set `toolProviders` before the session starts
 
@@ -103,4 +103,4 @@ providers and loads the new ones, and the conversation is kept. See
 This package fetches nothing at install or at build. The only network call it
 ever makes is to the MCP endpoint the host already runs. Prefer a relative
 `url` (like `"mcp"` above) so the request is same-origin and CORS does not
-apply (`src/types.ts:45-46`).
+apply (`src/types.ts:53-54`).
