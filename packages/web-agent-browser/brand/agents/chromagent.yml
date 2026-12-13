@@ -8,3 +8,10 @@ instructions: |
 tools: "*"
 skills: "*"
 memory: true
+# mcp: the MCP servers from plugin.yml this agent uses. "*" means every tool;
+# a mapping lists tools (without the server prefix) and may exclude some.
+# mcp:
+#   orders: "*"
+#   catalog:
+#     tools: "*"
+#     excludeTools: [delete_product]

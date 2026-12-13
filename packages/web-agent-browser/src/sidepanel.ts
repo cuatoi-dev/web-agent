@@ -54,6 +54,7 @@ import { listModels, modelForAgent, readModelStore, resolveRef } from "./lib/mod
 import { toPublicModels } from "./lib/public-models";
 import { createModelSwitch } from "./lib/model-switch";
 import { sidePanelTools } from "./lib/sidepanel-tool-filter";
+import { brandMcpProviders } from "./lib/brand-mcp";
 import { pageAgentTools } from "./lib/page-agent-tools";
 import { panelPageTools } from "./lib/panel-page-tools";
 import { createDebuggerSession } from "./lib/debugger-session";
@@ -209,35 +210,41 @@ function buildAgentPanel(
 
   const mockScript = window.__WA_MOCK_SCRIPT__;
   // Rebuilt by the model switch whenever the vision flag changes.
+  // The brand MCP servers this agent names come last and skip
+  // filterProvider: it filters by agent.tools, which lists built-in tool
+  // names only, so it would drop every MCP tool (lib/brand-mcp.ts).
   const buildProviders = (vision: boolean): ToolProvider[] => [
-    ...tabTools({
-      confirmInteraction: panel.confirmInteraction.bind(panel),
-    }),
-    ...pageAgentTools({
-      onToggle: refreshTabState,
-    }),
-    // The page tools, for any tab the agent started debugging.
-    // page_screenshot is offered only when the CURRENT
-    // model has `vision: true`; the explicit flag wins over the name guess.
-    ...panelPageTools({
-      vfs: vfs.vfs,
-      imageInput: vision,
-      confirmInteraction: panel.confirmInteraction.bind(panel),
-      debuggerSession,
-      helper,
-      recorder,
-      recording: recordingController,
-    }),
-    // The agent file system, on chrome.storage rather than this
-    // page's own Web Storage. /tmp and /home/agent are namespaced per agent,
-    // so two side panel agents never see each other's files; /home/shared is
-    // one namespace, so they do. vfsTools returns ONE ToolProvider
-    // (web-agent-vfs/src/index.ts:36), unlike the three helpers above, which
-    // return arrays.
-    // The same provider with a load() that awaits the starter seed
-    // first. A failed seed resolves, so the session still starts.
-    { ...vfs, load: async () => { await seedHome; return vfs.load(); } },
-  ].map(filterProvider);
+    ...[
+      ...tabTools({
+        confirmInteraction: panel.confirmInteraction.bind(panel),
+      }),
+      ...pageAgentTools({
+        onToggle: refreshTabState,
+      }),
+      // The page tools, for any tab the agent started debugging.
+      // page_screenshot is offered only when the CURRENT
+      // model has `vision: true`; the explicit flag wins over the name guess.
+      ...panelPageTools({
+        vfs: vfs.vfs,
+        imageInput: vision,
+        confirmInteraction: panel.confirmInteraction.bind(panel),
+        debuggerSession,
+        helper,
+        recorder,
+        recording: recordingController,
+      }),
+      // The agent file system, on chrome.storage rather than this
+      // page's own Web Storage. /tmp and /home/agent are namespaced per agent,
+      // so two side panel agents never see each other's files; /home/shared is
+      // one namespace, so they do. vfsTools returns ONE ToolProvider
+      // (web-agent-vfs/src/index.ts:36), unlike the three helpers above, which
+      // return arrays.
+      // The same provider with a load() that awaits the starter seed
+      // first. A failed seed resolves, so the session still starts.
+      { ...vfs, load: async () => { await seedHome; return vfs.load(); } },
+    ].map(filterProvider),
+    ...brandMcpProviders(brand, agent),
+  ];
   // Path, type, model, imageInput, the kebab list (enabled models)
   // and the tool providers, before the element is connected. A pick in the
   // kebab menu switches all of them for the next request and keeps the chat;

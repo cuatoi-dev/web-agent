@@ -99,6 +99,8 @@ export function listAgents(
     out.push({
       ...u,
       model: u.model ?? undefined,
+      // A user agent has no MCP choice in this version.
+      mcp: {},
       origin: "user",
       edited: false,
     });

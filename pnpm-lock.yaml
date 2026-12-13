@@ -265,6 +265,9 @@ importers:
       '@cuatoi/web-agent-lit':
         specifier: workspace:*
         version: link:../web-agent-lit
+      '@cuatoi/web-agent-mcp':
+        specifier: workspace:*
+        version: link:../web-agent-mcp
       '@cuatoi/web-agent-vfs':
         specifier: workspace:*
         version: link:../web-agent-vfs

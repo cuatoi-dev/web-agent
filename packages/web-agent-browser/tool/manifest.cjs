@@ -14,14 +14,15 @@ function isMatchPattern(p) {
 
 /**
  * The install-time origin list: every model endpoint's origin, plus everything
- * the brand asked for.
+ * the brand asked for, plus every MCP server's origin.
  *
  * @param {{endpoint: string}[]} models - the brand's models, or [] for none
  * @param {string[]} brandHosts - plugin.yml `hosts`
+ * @param {{url: string}[]} [mcpServers] - plugin.yml `mcp`, or [] for none
  * @returns {string[]} sorted, de-duplicated match patterns
  * @throws {Error} naming plugin.yml and the offending pattern
  */
-function deriveHosts(models, brandHosts) {
+function deriveHosts(models, brandHosts, mcpServers = []) {
   const hosts = new Set();
   const endpoints = models.length > 0 ? models.map((m) => m.endpoint) : FALLBACK_ENDPOINTS;
   for (const endpoint of endpoints) {
@@ -37,6 +38,12 @@ function deriveHosts(models, brandHosts) {
       );
     }
     hosts.add(p);
+  }
+  for (const server of mcpServers) {
+    // Already validated as an absolute http(s) URL by compileMcp. Portless,
+    // like a model endpoint: the pattern matches every port.
+    const u = new URL(server.url);
+    hosts.add(`${u.protocol}//${u.hostname}/*`);
   }
   return [...hosts].sort();
 }
@@ -89,7 +96,7 @@ function generateManifest(pkg, brand, template) {
   m.description = pkg.description;
   m.icons = { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" };
   m.action = { ...m.action, default_icon: { 16: "icons/16.png", 32: "icons/32.png" }, default_title: m.name };
-  m.host_permissions = deriveHosts(brand.models ?? [], brand.hosts ?? []);
+  m.host_permissions = deriveHosts(brand.models ?? [], brand.hosts ?? [], brand.mcp ?? []);
 
   if (Array.isArray(brand.themes) && brand.themes.length > 0) {
     const cssContentScript = m.content_scripts?.find((cs) => Array.isArray(cs.css));

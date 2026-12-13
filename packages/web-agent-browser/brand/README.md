@@ -19,7 +19,7 @@ links above do not work. Read the pages in the web-agent repository at
 
 | File | What it does |
 |---|---|
-| `plugin.yml` | The in-page bubble's prompt under `prompts`, the side panel's default agent under `defaultAgent`, installation options under `options`, extra hosts under `hosts`, and tool and skill group switches under `tools` and `skills`. The file is required, because `defaultAgent` is required. |
+| `plugin.yml` | The in-page bubble's prompt under `prompts`, the side panel's default agent under `defaultAgent`, installation options under `options`, extra hosts under `hosts`, remote MCP servers under `mcp`, and tool and skill group switches under `tools` and `skills`. The file is required, because `defaultAgent` is required. |
 | `agents/` | One YAML file per side panel agent. At least one is required. See [agents/](#agents). |
 | `model.yml` | The models the options page table and the chat switchers offer. |
 | `skills/` | One markdown file per skill the brand ships. See `skills/README.md`. |
@@ -80,6 +80,7 @@ skills: "*"
 | `skills` | Yes | `"*"`, or a list of side panel skill names. |
 | `excludeSkills` | No | A list of skill names removed from an otherwise-allowed set. |
 | `memory` | No | `true` or `false`. When `true`, the agent card on the options page shows a **Memory** switch (off by default). |
+| `mcp` | No | A mapping from a server `name` in `plugin.yml` `mcp` to `"*"` (every tool) or to `{ tools, excludeTools }`. `tools` is `"*"` or a list of tool names without the server prefix; `excludeTools` is a list. An agent without `mcp` gets no MCP servers. Tool names are not checked at build time; a listed tool the server does not offer is ignored. |
 
 At least one file is required. The default brand ships `chromagent.yml`, the
 default agent, and `tesagent.yml`. Chromagent has every tool and skill.
@@ -99,6 +100,9 @@ The build fails, and writes no `dist/`, when:
 - `excludeTools` or `excludeSkills` is set but is not a list of strings
 - `tools` or `excludeTools` names a tool that is not a real side panel tool
 - `skills` or `excludeSkills` names a skill that is not a real side panel skill
+- `mcp` is not a mapping, names a server that is not in `plugin.yml` `mcp`,
+  or gives a value that is not `"*"` or `{ tools, excludeTools }` with
+  `tools` `"*"` or a list of names
 
 The failure message names the file, the key, and — for an unknown name — the
 name and a sample of the accepted ones.
@@ -132,6 +136,9 @@ The keys in this section go in `plugin.yml`, not in an agent file.
   **Add model** first shows the nine built-in providers and **Custom**.
   Picking a provider fills in the endpoint, the format and, for Anthropic,
   OpenAI, DeepSeek and Google AI, its current models.
+- `lockMcp` (boolean, default `false`) — the build copies it to
+  `dist/brand.json` as `options.lockMcp`. A value that is not `true` or
+  `false` fails the build.
 
 ### Extra hosts
 
@@ -156,6 +163,45 @@ The build fails, and writes no `dist/`, when:
 - `hosts` is not a list
 - an entry is empty or is not a string
 - an entry is not a Chrome match pattern
+
+### MCP servers
+
+`mcp` lists remote MCP (Model Context Protocol) servers for the side panel
+agents. The in-page bubble does not use them.
+
+```yaml
+mcp:
+  - name: orders
+    description: Place and track customer orders
+    url: https://mcp.acme.example/orders
+    required: false
+    apiKey: acme-shared-key   # optional, sent as Authorization: Bearer
+    headers:                  # optional
+      X-Tenant: acme
+```
+
+| Key | Required | Accepted values |
+|---|---|---|
+| `name` | Yes | A non-empty string, used once. Agent files name the server by it. Its tools get it as a prefix: `orders_place_order`. |
+| `description` | Yes | A non-empty string. The model sees it as a tool guideline. |
+| `url` | Yes | An `http://` or `https://` Streamable HTTP endpoint. |
+| `required` | Yes | `true` or `false`. When `false` and the server cannot be reached, the side panel shows a notice and the agent runs without the server's tools. When `true`, a failure to connect is a startup error for that agent's chat. |
+| `apiKey` | No | A string, sent as `Authorization: Bearer <apiKey>`. It is copied into `dist/brand.json`. |
+| `headers` | No | A mapping of header names to string values, sent on every request. |
+
+An agent uses a server only when its own file names it under `mcp` (see
+[agents/](#agents)). The build adds each server's origin to the manifest's
+`host_permissions`, for example `https://mcp.acme.example/*`. The build does
+not connect to the servers.
+
+The build fails, and writes no `dist/`, when:
+
+- `mcp` is not a list, or an entry is not a mapping
+- `name` or `description` is missing or empty
+- two entries have the same `name`
+- `url` is missing or does not start with `http://` or `https://`
+- `required` is missing or is not `true` or `false`
+- `apiKey` is not a string, or `headers` does not map names to strings
 
 ### Tool groups
 

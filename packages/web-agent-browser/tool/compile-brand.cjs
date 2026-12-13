@@ -71,6 +71,7 @@ function emptyBrand() {
     skillDefs: [],
     hosts: [],
     themes: [],
+    mcp: [],
   };
 }
 
@@ -235,6 +236,67 @@ function compileHosts(block) {
     }
   });
   return block;
+}
+
+/**
+ * Compiles plugin.yml's `mcp` list: the brand's remote MCP servers.
+ *
+ * The build does not connect to a server, so tool names are not checked
+ * here. Each entry keeps only the keys below, so a misspelled key is not
+ * shipped to brand.json.
+ *
+ * @param {unknown} block - the raw value of plugin.yml's `mcp`
+ * @returns {{name: string, description: string, url: string, required: boolean, apiKey?: string, headers?: Record<string, string>}[]}
+ * @throws {Error} naming plugin.yml, the entry index and the offending key
+ */
+function compileMcp(block) {
+  if (block === undefined) return [];
+  if (!Array.isArray(block)) {
+    throw new Error("plugin.yml mcp must be a list of servers");
+  }
+  const names = new Set();
+  return block.map((entry, i) => {
+    const where = `plugin.yml mcp[${i}]`;
+    if (!isMapping(entry)) {
+      throw new Error(`${where} must be a mapping`);
+    }
+    const { name, description, url, required, apiKey, headers } = entry;
+    if (typeof name !== "string" || name.trim() === "") {
+      throw new Error(`${where}.name is missing`);
+    }
+    if (names.has(name)) {
+      throw new Error(`${where}.name "${name}" is used twice`);
+    }
+    if (typeof description !== "string" || description.trim() === "") {
+      throw new Error(`${where}.description is missing`);
+    }
+    let parsed = null;
+    try {
+      parsed = typeof url === "string" ? new URL(url) : null;
+    } catch {
+      parsed = null;
+    }
+    if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+      throw new Error(`${where}.url must start with http:// or https://`);
+    }
+    if (typeof required !== "boolean") {
+      throw new Error(`${where}.required must be true or false`);
+    }
+    if (apiKey !== undefined && typeof apiKey !== "string") {
+      throw new Error(`${where}.apiKey must be a string`);
+    }
+    if (
+      headers !== undefined
+      && (!isMapping(headers) || !Object.values(headers).every((v) => typeof v === "string"))
+    ) {
+      throw new Error(`${where}.headers must map header names to strings`);
+    }
+    names.add(name);
+    const server = { name, description, url, required };
+    if (apiKey !== undefined) server.apiKey = apiKey;
+    if (headers !== undefined) server.headers = { ...headers };
+    return server;
+  });
 }
 
 /**
@@ -415,6 +477,59 @@ function compileModels(brandDir) {
 }
 
 /**
+ * Compiles one agent file's `mcp` key: which brand MCP servers the agent
+ * uses, and which of their tools.
+ *
+ * `"*"` means every tool. A mapping gives `tools` (`"*"` or a list) and an
+ * optional `excludeTools` list. Tool names are without the server prefix
+ * and are not checked: the build does not connect to the server.
+ *
+ * @param {string} file - the agent file name, for example "chromagent.yml"
+ * @param {unknown} value - the raw value of the agent file's `mcp`
+ * @param {string[]} serverNames - every `name` in plugin.yml `mcp`
+ * @returns {Record<string, {tools: "*" | string[], excludeTools: string[]}>}
+ * @throws {Error} naming the agent file and the offending key
+ */
+function compileAgentMcp(file, value, serverNames) {
+  if (value === undefined) return {};
+  const where = `brand/agents/${file}`;
+  if (!isMapping(value)) {
+    throw new Error(`${where} mcp must map server names to "*" or { tools, excludeTools }`);
+  }
+  const out = {};
+  for (const key of Object.keys(value)) {
+    if (!serverNames.includes(key)) {
+      const detail = serverNames.length === 0
+        ? "plugin.yml declares no mcp servers"
+        : `expected ${orList(serverNames)}`;
+      throw new Error(`${where} mcp.${key} is not a server in plugin.yml mcp; ${detail}`);
+    }
+    const choice = value[key];
+    if (choice === "*") {
+      out[key] = { tools: "*", excludeTools: [] };
+      continue;
+    }
+    if (!isMapping(choice)) {
+      throw new Error(`${where} mcp.${key} must be "*" or { tools, excludeTools }`);
+    }
+    const isNameList = Array.isArray(choice.tools)
+      && choice.tools.every((n) => typeof n === "string" && n.trim() !== "");
+    if (choice.tools !== "*" && !isNameList) {
+      throw new Error(`${where} mcp.${key}.tools must be "*" or a list of tool names`);
+    }
+    const exclude = choice.excludeTools ?? [];
+    if (!Array.isArray(exclude) || !exclude.every((n) => typeof n === "string")) {
+      throw new Error(`${where} mcp.${key}.excludeTools must be a list of tool names`);
+    }
+    out[key] = {
+      tools: choice.tools === "*" ? "*" : [...choice.tools],
+      excludeTools: [...exclude],
+    };
+  }
+  return out;
+}
+
+/**
  * Compiles every `brand/agents/<id>.yml` file into the agent list
  * `dist/brand.json` carries.
  *
@@ -427,10 +542,11 @@ function compileModels(brandDir) {
  * @param {string[]} modelIds - every id in `brand/model.yml`, for validating `model`
  * @param {string[]} skillNames - every side panel skill name, for validating `skills` / `excludeSkills`
  * @param {string[]} toolNames - every side panel tool name, for validating `tools` / `excludeTools`
+ * @param {string[]} mcpServerNames - every `name` in plugin.yml `mcp`, for validating the agent's `mcp` keys
  * @returns {object[]}
  * @throws {Error} naming the offending file, key or name
  */
-function compileAgents(brandDir, modelIds, skillNames, toolNames) {
+function compileAgents(brandDir, modelIds, skillNames, toolNames, mcpServerNames) {
   const dir = path.resolve(brandDir, "agents");
   if (!fs.existsSync(dir)) {
     throw new Error("brand/agents/ has no agent files; add at least one <id>.yml, for example chromagent.yml");
@@ -545,6 +661,8 @@ function compileAgents(brandDir, modelIds, skillNames, toolNames) {
       instructions: doc.instructions,
       tools: doc.tools,
       skills: doc.skills,
+      // Always present: {} when the file has no mcp key.
+      mcp: compileAgentMcp(file, doc.mcp, mcpServerNames),
     };
     if (doc.model !== undefined) agent.model = doc.model;
     if (doc.memory !== undefined) agent.memory = doc.memory;
@@ -586,7 +704,7 @@ function compileAgents(brandDir, modelIds, skillNames, toolNames) {
  * silently ignored prompt is the failure mode this feature exists to prevent.
  *
  * @param {string} brandDir - the `brand/` folder
- * @returns {{agents: object[], defaultAgent: string, prompts: Record<string, string>, tools: object, skills: object, options: object, models: unknown[], skillDefs: unknown[], hosts: string[]}}
+ * @returns {{agents: object[], defaultAgent: string, prompts: Record<string, string>, tools: object, skills: object, options: object, models: unknown[], skillDefs: unknown[], hosts: string[], mcp: object[]}}
  * @throws {Error} naming `plugin.yml` or `brand/agents/`, the offending key, and the accepted values
  */
 function compileBrand(brandDir) {
@@ -596,7 +714,6 @@ function compileBrand(brandDir) {
   brand.skillDefs = compileSkills(brandDir);
   const modelIds = brand.models.map((m) => m.id);
   const skillNames = [...BUILTIN_SIDE_PANEL_SKILLS, ...brand.skillDefs.map((s) => s.name)];
-  brand.agents = compileAgents(brandDir, modelIds, skillNames, SIDE_PANEL_TOOL_NAMES);
 
   const pluginPath = path.resolve(brandDir, "plugin.yml");
   // The `filename` option puts "brand/plugin.yml" into a YAMLException's own
@@ -607,6 +724,16 @@ function compileBrand(brandDir) {
   if (!isMapping(plugin)) {
     throw new Error(`plugin.yml must contain a YAML mapping, got ${describe(plugin)}`);
   }
+
+  // The MCP servers come first: each agent file's `mcp` keys must name one.
+  brand.mcp = compileMcp(plugin.mcp);
+  brand.agents = compileAgents(
+    brandDir,
+    modelIds,
+    skillNames,
+    SIDE_PANEL_TOOL_NAMES,
+    brand.mcp.map((s) => s.name),
+  );
 
   const prompts = plugin.prompts ?? {};
   if (!isMapping(prompts)) {
@@ -645,9 +772,14 @@ function compileBrand(brandDir) {
 
   // Installation options are enabled only by the boolean true.
   const options = isMapping(plugin.options) ? plugin.options : {};
+  // lockMcp is strict: anything but true or false fails the build.
+  if (options.lockMcp !== undefined && typeof options.lockMcp !== "boolean") {
+    throw new Error("plugin.yml options.lockMcp must be true or false");
+  }
   brand.options = {
     lockModel: options.lockModel === true,
     builtInProviders: options.builtInProviders === true,
+    lockMcp: options.lockMcp === true,
   };
   brand.tools = compileFlags(plugin.tools, "tools", "tool", TOOL_GROUPS);
   brand.skills = compileFlags(plugin.skills, "skills", "skill", SKILL_GROUPS);
@@ -664,6 +796,8 @@ module.exports = {
   compileAgents,
   compileFlags,
   compileHosts,
+  compileMcp,
+  compileAgentMcp,
   compileThemes,
   emptyBrand,
   AGENT_PROMPT_KEYS,

@@ -17,6 +17,7 @@ export const EMPTY_BRAND: AgentBrand = {
   skillDefs: [],
   hosts: [],
   themes: [],
+  mcp: [],
 };
 
 /** Gives one agent its own system prompt.

@@ -10,11 +10,13 @@ import type { DebuggerToolsOptions } from "./debugger-tools.types";
 import type { DebuggerRecorder } from "./debugger-recorder.types";
 import type { HelperWorlds } from "./debugger-helper-world.types";
 import type { ModelRef, ModelEntry, PublicModel, WireFormat } from "./model-store.types";
+import type { BrandMcpServer, McpToolChoice } from "./brand-mcp.types";
 
 // --- constants.ts ----------------------------------------------------------
 
 // `WireFormat` moved to model-store.types.ts, re-exported below.
 export type * from "./model-store.types";
+export type * from "./brand-mcp.types";
 
 /** A registered theme identifier or "auto" to follow system preferences.
  *  `string & {}` keeps the literal `"auto"` for autocomplete while still
@@ -115,6 +117,8 @@ export interface BrandOptions {
   /** True makes "+ Add model" offer the seven built-in providers and Custom
    *  first; absent means the custom form opens directly. */
   builtInProviders?: boolean;
+  /** plugin.yml `options.lockMcp`. The build always writes a boolean. */
+  lockMcp?: boolean;
 }
 
 /** One flag in `plugin.yml`'s `tools` or `skills` block. The same shape core
@@ -167,6 +171,8 @@ export interface BrandAgent {
   excludeTools?: string[];
   skills: "*" | string[];
   excludeSkills?: string[];
+  /** The agent file's `mcp`: server name → tool choice. `{}` = no MCP. */
+  mcp: Record<string, McpToolChoice>;
 }
 
 /** The owner fields a saved-skill row needs. `BrandAgent` satisfies this
@@ -197,6 +203,8 @@ export interface AgentBrand {
   /** plugin.yml `themes`. Custom themes the runtime registers with the theme
    *  registry. An empty list means the brand adds no theme. */
   themes: BrandTheme[];
+  /** plugin.yml `mcp`. The side panel connects the servers an agent names. */
+  mcp: BrandMcpServer[];
 }
 
 /** The app-context fields this package reads or writes. Declared here rather

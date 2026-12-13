@@ -78,12 +78,13 @@ describe("compileBrand", () => {
     }
   }
 
-  it("the default brand compiles to all ten keys", () => {
+  it("the default brand compiles to all eleven keys", () => {
     const brand = compileBrand(BRAND_DIR);
     expect(Object.keys(brand).sort()).toEqual([
       "agents",
       "defaultAgent",
       "hosts",
+      "mcp",
       "models",
       "options",
       "prompts",
@@ -93,6 +94,10 @@ describe("compileBrand", () => {
       "tools",
     ]);
     expect((brand as { themes: unknown[] }).themes).toEqual([]);
+    expect((brand as { mcp: unknown[] }).mcp).toEqual([]);
+    for (const a of (brand as { agents: { mcp: unknown }[] }).agents) {
+      expect(a.mcp).toEqual({});
+    }
   });
 
   it("the default brand carries inPage agent prompt and no sidePanel prompt", () => {
@@ -527,6 +532,7 @@ describe("compileBrand", () => {
             "agents",
             "defaultAgent",
             "hosts",
+            "mcp",
             "models",
             "options",
             "prompts",
@@ -566,7 +572,7 @@ describe("compileBrand", () => {
     writeDefaultAgent(tempDir);
     writePlugin(tempDir, "defaultAgent: chromagent\noptions:\n  lockModel: true\n");
     const brand = compileBrand(tempDir);
-    expect(brand.options).toEqual({ lockModel: true, builtInProviders: false });
+    expect(brand.options).toEqual({ lockModel: true, builtInProviders: false, lockMcp: false });
   });
 
   it("a non-boolean lockModel leaves the fields editable", () => {
@@ -574,7 +580,7 @@ describe("compileBrand", () => {
     writeDefaultAgent(tempDir);
     writePlugin(tempDir, 'defaultAgent: chromagent\noptions:\n  lockModel: "yes"\n');
     const brand = compileBrand(tempDir);
-    expect(brand.options).toEqual({ lockModel: false, builtInProviders: false });
+    expect(brand.options).toEqual({ lockModel: false, builtInProviders: false, lockMcp: false });
   });
 
   it("an absent plugin.yml still requires a defaultAgent", () => {
@@ -1162,6 +1168,265 @@ describe("compileBrand", () => {
     });
   });
 
+  describe("mcp", () => {
+    const SERVERS =
+      "mcp:\n"
+      + "  - name: orders\n"
+      + "    description: Place and track customer orders\n"
+      + "    url: https://mcp.acme.example/orders\n"
+      + "    required: false\n"
+      + "    apiKey: acme-shared-key\n"
+      + "    headers:\n"
+      + "      X-Tenant: acme\n"
+      + "  - name: catalog\n"
+      + "    description: Search the product catalog\n"
+      + "    url: https://mcp.acme.example/catalog\n"
+      + "    required: false\n";
+
+    it("compiles servers and an agent's mcp key", () => {
+      const tempDir = makeTempDir();
+      writePlugin(tempDir, `defaultAgent: chromagent\n${SERVERS}`);
+      writeAgent(
+        tempDir,
+        "chromagent.yml",
+        `${VALID_AGENT_YAML}mcp:\n  orders: "*"\n  catalog:\n    tools: "*"\n    excludeTools: [delete_product]\n`,
+      );
+      const brand = compileBrand(tempDir) as {
+        mcp: unknown[];
+        agents: { mcp: unknown }[];
+      };
+      expect(brand.mcp).toEqual([
+        {
+          name: "orders",
+          description: "Place and track customer orders",
+          url: "https://mcp.acme.example/orders",
+          required: false,
+          apiKey: "acme-shared-key",
+          headers: { "X-Tenant": "acme" },
+        },
+        {
+          name: "catalog",
+          description: "Search the product catalog",
+          url: "https://mcp.acme.example/catalog",
+          required: false,
+        },
+      ]);
+      expect(brand.agents[0].mcp).toEqual({
+        orders: { tools: "*", excludeTools: [] },
+        catalog: { tools: "*", excludeTools: ["delete_product"] },
+      });
+    });
+
+    it("a tools list is kept", () => {
+      const tempDir = makeTempDir();
+      writePlugin(tempDir, `defaultAgent: chromagent\n${SERVERS}`);
+      writeAgent(
+        tempDir,
+        "chromagent.yml",
+        `${VALID_AGENT_YAML}mcp:\n  orders:\n    tools: [place_order]\n`,
+      );
+      const brand = compileBrand(tempDir) as { agents: { mcp: unknown }[] };
+      expect(brand.agents[0].mcp).toEqual({
+        orders: { tools: ["place_order"], excludeTools: [] },
+      });
+    });
+
+    it("no mcp block gives [] and {}", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(tempDir, "defaultAgent: chromagent\n");
+      const brand = compileBrand(tempDir) as {
+        mcp: unknown[];
+        agents: { mcp: unknown }[];
+        options: { lockMcp: boolean };
+      };
+      expect(brand.mcp).toEqual([]);
+      expect(brand.agents[0].mcp).toEqual({});
+      expect(brand.options.lockMcp).toBe(false);
+    });
+
+    it("lockMcp: true compiles to true", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(tempDir, "defaultAgent: chromagent\noptions:\n  lockMcp: true\n");
+      const brand = compileBrand(tempDir);
+      expect(brand.options).toEqual({ lockModel: false, builtInProviders: false, lockMcp: true });
+    });
+
+    it("extra keys on a server are dropped", () => {
+      const tempDir = makeTempDir();
+      const withExtra = SERVERS.replace(
+        "      X-Tenant: acme\n",
+        "      X-Tenant: acme\n    colour: red\n",
+      );
+      writeDefaultAgent(tempDir);
+      writePlugin(tempDir, `defaultAgent: chromagent\n${withExtra}`);
+      const brand = compileBrand(tempDir) as { mcp: Record<string, unknown>[] };
+      expect(Object.keys(brand.mcp[0]).sort()).toEqual([
+        "apiKey",
+        "description",
+        "headers",
+        "name",
+        "required",
+        "url",
+      ]);
+    });
+
+    it("rejects an agent mcp key naming an unknown server", () => {
+      const tempDir = makeTempDir();
+      writePlugin(tempDir, `defaultAgent: chromagent\n${SERVERS}`);
+      writeAgent(tempDir, "chromagent.yml", `${VALID_AGENT_YAML}mcp:\n  nope: "*"\n`);
+      expect(() => compileBrand(tempDir)).toThrow(
+        "brand/agents/chromagent.yml mcp.nope is not a server in plugin.yml mcp; expected orders or catalog",
+      );
+    });
+
+    it("rejects an agent mcp key when plugin.yml declares no mcp servers", () => {
+      const tempDir = makeTempDir();
+      writePlugin(tempDir, "defaultAgent: chromagent\n");
+      writeAgent(tempDir, "chromagent.yml", `${VALID_AGENT_YAML}mcp:\n  orders: "*"\n`);
+      expect(() => compileBrand(tempDir)).toThrow(
+        "brand/agents/chromagent.yml mcp.orders is not a server in plugin.yml mcp; plugin.yml declares no mcp servers",
+      );
+    });
+
+    it("rejects a server without url", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n  - name: orders\n    description: Orders\n    required: false\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow(
+        "plugin.yml mcp[0].url must start with http:// or https://",
+      );
+    });
+
+    it("rejects an ftp:// url", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n  - name: orders\n    description: Orders\n    url: ftp://localhost/mcp\n    required: false\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow(
+        "plugin.yml mcp[0].url must start with http:// or https://",
+      );
+    });
+
+    it("rejects a server without required", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n  - name: orders\n    description: Orders\n    url: https://mcp.acme.example/orders\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow(
+        "plugin.yml mcp[0].required must be true or false",
+      );
+    });
+
+    it("rejects duplicate server names", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n"
+        + "  - name: orders\n    description: A\n    url: https://mcp.acme.example/a\n    required: false\n"
+        + "  - name: orders\n    description: B\n    url: https://mcp.acme.example/b\n    required: false\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow(
+        'plugin.yml mcp[1].name "orders" is used twice',
+      );
+    });
+
+    it("rejects non-boolean options.lockMcp", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(tempDir, 'defaultAgent: chromagent\noptions:\n  lockMcp: "yes"\n');
+      expect(() => compileBrand(tempDir)).toThrow(
+        "plugin.yml options.lockMcp must be true or false",
+      );
+    });
+
+    it("rejects non-list mcp and non-mapping entry", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(tempDir, "defaultAgent: chromagent\nmcp: orders\n");
+      expect(() => compileBrand(tempDir)).toThrow("plugin.yml mcp must be a list of servers");
+
+      writePlugin(tempDir, "defaultAgent: chromagent\nmcp:\n  - orders\n");
+      expect(() => compileBrand(tempDir)).toThrow("plugin.yml mcp[0] must be a mapping");
+    });
+
+    it("rejects missing name or description", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n  - description: Orders\n    url: https://mcp.acme.example/o\n    required: false\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow("plugin.yml mcp[0].name is missing");
+
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n  - name: orders\n    url: https://mcp.acme.example/o\n    required: false\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow("plugin.yml mcp[0].description is missing");
+    });
+
+    it("rejects non-string apiKey or non-string-map headers", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n  - name: orders\n    description: Orders\n    url: https://mcp.acme.example/o\n    required: false\n    apiKey: 5\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow("plugin.yml mcp[0].apiKey must be a string");
+
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n  - name: orders\n    description: Orders\n    url: https://mcp.acme.example/o\n    required: false\n    headers: [a]\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow("plugin.yml mcp[0].headers must map header names to strings");
+
+      writePlugin(
+        tempDir,
+        "defaultAgent: chromagent\nmcp:\n  - name: orders\n    description: Orders\n    url: https://mcp.acme.example/o\n    required: false\n    headers:\n      X-Id: 5\n",
+      );
+      expect(() => compileBrand(tempDir)).toThrow("plugin.yml mcp[0].headers must map header names to strings");
+    });
+
+    it("rejects malformed agent mcp values", () => {
+      const tempDir = makeTempDir();
+      writePlugin(tempDir, `defaultAgent: chromagent\n${SERVERS}`);
+
+      writeAgent(tempDir, "chromagent.yml", `${VALID_AGENT_YAML}mcp: [orders]\n`);
+      expect(() => compileBrand(tempDir)).toThrow(
+        'brand/agents/chromagent.yml mcp must map server names to "*" or { tools, excludeTools }',
+      );
+
+      writeAgent(tempDir, "chromagent.yml", `${VALID_AGENT_YAML}mcp:\n  orders: all\n`);
+      expect(() => compileBrand(tempDir)).toThrow(
+        'brand/agents/chromagent.yml mcp.orders must be "*" or { tools, excludeTools }',
+      );
+
+      writeAgent(tempDir, "chromagent.yml", `${VALID_AGENT_YAML}mcp:\n  orders:\n    tools: place_order\n`);
+      expect(() => compileBrand(tempDir)).toThrow(
+        'brand/agents/chromagent.yml mcp.orders.tools must be "*" or a list of tool names',
+      );
+
+      writeAgent(
+        tempDir,
+        "chromagent.yml",
+        `${VALID_AGENT_YAML}mcp:\n  orders:\n    tools: "*"\n    excludeTools: place_order\n`,
+      );
+      expect(() => compileBrand(tempDir)).toThrow(
+        "brand/agents/chromagent.yml mcp.orders.excludeTools must be a list of tool names",
+      );
+    });
+  });
+
   describe("themes", () => {
     function writeTheme(dir: string, relPath: string, contents: string): void {
       const file = path.join(dir, relPath);
@@ -1277,7 +1542,7 @@ describe("compileBrand", () => {
     writeDefaultAgent(tempDir);
     writePlugin(tempDir, "defaultAgent: chromagent\noptions:\n  builtInProviders: true\n");
     const brand = compileBrand(tempDir);
-    expect(brand.options).toEqual({ lockModel: false, builtInProviders: true });
+    expect(brand.options).toEqual({ lockModel: false, builtInProviders: true, lockMcp: false });
   });
 
   it("a non-boolean builtInProviders leaves the custom form in place", () => {
@@ -1285,6 +1550,6 @@ describe("compileBrand", () => {
     writeDefaultAgent(tempDir);
     writePlugin(tempDir, 'defaultAgent: chromagent\noptions:\n  builtInProviders: "yes"\n');
     const brand = compileBrand(tempDir);
-    expect(brand.options).toEqual({ lockModel: false, builtInProviders: false });
+    expect(brand.options).toEqual({ lockModel: false, builtInProviders: false, lockMcp: false });
   });
 });

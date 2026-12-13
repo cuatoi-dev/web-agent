@@ -38,6 +38,7 @@ function newAgentPlaceholder(): ListedAgent {
     instructions: "",
     tools: "*",
     skills: "*",
+    mcp: {},
     origin: "user",
     edited: false,
   };

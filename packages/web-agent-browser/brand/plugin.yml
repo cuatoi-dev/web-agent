@@ -18,8 +18,10 @@ prompts:
 # the options page read-only, so a white-label install cannot be pointed
 # somewhere else. The theme and the API key stay editable — they are the
 # user's, not the brand's. Defaults to false.
+# lockMcp: true or false. Defaults to false.
 options:
   lockModel: false
+  # lockMcp: false
 
 # hosts: extra origins the extension may call, as Chrome match patterns. Every
 # model endpoint in model.yml is granted automatically; list here only what the
@@ -35,3 +37,17 @@ hosts:
 tools:
   todo:      { enabled: true }
   scheduler: { enabled: true }
+
+# mcp: remote MCP servers for the side panel agents. Each agent file picks
+# servers and tools with its own mcp key. The build adds each server's
+# origin to the extension's host permissions. name, description, url and
+# required are needed; apiKey (sent as Authorization: Bearer) and headers
+# are optional. apiKey is copied into dist/brand.json.
+# mcp:
+#   - name: orders
+#     description: Place and track customer orders
+#     url: https://mcp.acme.example/orders
+#     required: false
+#     apiKey: acme-shared-key
+#     headers:
+#       X-Tenant: acme

@@ -13,7 +13,7 @@ const {
 } = require("../../tool/manifest.cjs") as {
   toChromeVersion: (s: string) => { version: string; truncated: boolean };
   isMatchPattern: (p: string) => boolean;
-  deriveHosts: (models: { endpoint: string }[], brandHosts: string[]) => string[];
+  deriveHosts: (models: { endpoint: string }[], brandHosts: string[], mcpServers?: { url: string }[]) => string[];
   generateManifest: (pkg: Record<string, unknown>, brand: Record<string, unknown>, template: Record<string, unknown>) => { manifest: Record<string, unknown>; truncated: boolean };
   FALLBACK_ENDPOINTS: string[];
 };
@@ -133,6 +133,22 @@ describe("deriveHosts", () => {
       "http://localhost:10040/*",
     ]);
   });
+
+  it("adds each MCP server's origin, portless", () => {
+    expect(
+      deriveHosts(
+        [{ endpoint: "https://ai.acme.com/api/anthropic" }],
+        [],
+        [{ url: "https://mcp.acme.example/orders" }, { url: "http://localhost:20030/mcp" }],
+      ),
+    ).toEqual(["http://localhost/*", "https://ai.acme.com/*", "https://mcp.acme.example/*"]);
+  });
+
+  it("an MCP host that matches a model host is listed once", () => {
+    expect(
+      deriveHosts([{ endpoint: "https://a.com/x" }], [], [{ url: "https://a.com/mcp" }]),
+    ).toEqual(["https://a.com/*"]);
+  });
 });
 
 
@@ -209,5 +225,14 @@ describe("generateManifest", () => {
     const { manifest } = generateManifest(BASE_PKG, brand, template);
     expect(manifest.content_scripts).toEqual(template.content_scripts);
     expect(manifest.web_accessible_resources).toEqual(template.web_accessible_resources);
+  });
+
+  it("host_permissions include the brand's MCP servers", () => {
+    const { manifest } = generateManifest(
+      BASE_PKG,
+      { ...BASE_BRAND, mcp: [{ url: "https://mcp.acme.example/orders" }] },
+      template,
+    );
+    expect(manifest.host_permissions).toContain("https://mcp.acme.example/*");
   });
 });

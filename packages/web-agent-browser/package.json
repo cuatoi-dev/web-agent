@@ -42,6 +42,7 @@
     "@cuatoi/web-agent-core": "workspace:*",
     "@cuatoi/web-agent-dom": "workspace:*",
     "@cuatoi/web-agent-lit": "workspace:*",
+    "@cuatoi/web-agent-mcp": "workspace:*",
     "@cuatoi/web-agent-vfs": "workspace:*",
     "js-yaml": "4.3.0",
     "lit-html": "3.3.2",
