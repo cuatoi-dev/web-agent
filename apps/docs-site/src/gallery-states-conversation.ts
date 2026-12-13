@@ -30,7 +30,7 @@ export const CONVERSATION_GALLERY_STATES: GalleryState[] = [
           ].join('\n'),
         },
       ],
-      contextWindow: { used: 21600, total: 180000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 0.12 },
     }),
   },
   {
@@ -84,7 +84,7 @@ export const CONVERSATION_GALLERY_STATES: GalleryState[] = [
           ],
         },
       ],
-      contextWindow: { used: 21600, total: 180000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 0.12 },
     }),
   },
   {
@@ -133,7 +133,7 @@ export const CONVERSATION_GALLERY_STATES: GalleryState[] = [
       ],
       running: false,
       compacting: true,
-      contextWindow: { used: 135000, total: 180000, percent: 75 },
+      contextWindow: { used: 135000, total: 180000, percent: 0.75 },
     }),
   },
   {
@@ -146,7 +146,7 @@ export const CONVERSATION_GALLERY_STATES: GalleryState[] = [
         { role: 'user', text: 'What cans do you stock?' },
         { role: 'assistant', text: 'We carry salmon, tuna, chicken and turkey cans — all in 85 g tins.' },
       ],
-      contextWindow: { used: 21600, total: 180000, percent: 12 },
+      contextWindow: { used: 21600, total: 180000, percent: 0.12 },
     }),
     overlay: 'confirm',
     confirmDetail: {

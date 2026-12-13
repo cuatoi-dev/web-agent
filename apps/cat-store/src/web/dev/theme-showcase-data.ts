@@ -34,6 +34,6 @@ export function buildShowcaseState(): SessionState {
         ],
       },
     ],
-    contextWindow: { used: 21600, total: 180000, percent: 12 },
+    contextWindow: { used: 21600, total: 180000, percent: 0.12 },
   });
 }

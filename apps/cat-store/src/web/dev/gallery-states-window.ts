@@ -53,7 +53,7 @@ export const WINDOW_STATES: GalleryState[] = [
     kind: 'panel',
     state: makeState({
       messages: WINDOW_TRANSCRIPT,
-      contextWindow: { used: 135000, total: 180000, percent: 75 },
+      contextWindow: { used: 135000, total: 180000, percent: 0.75 },
     }),
   },
   {
@@ -63,7 +63,7 @@ export const WINDOW_STATES: GalleryState[] = [
     kind: 'panel',
     state: makeState({
       messages: WINDOW_TRANSCRIPT,
-      contextWindow: { used: 135000, total: 180000, percent: 75 },
+      contextWindow: { used: 135000, total: 180000, percent: 0.75 },
     }),
     // 400px: off the bottom, and well above TOP_THRESHOLD_PX (80), so no
     // scroll-up load starts under a static tile.
@@ -76,7 +76,7 @@ export const WINDOW_STATES: GalleryState[] = [
     kind: 'panel',
     state: makeState({
       messages: WINDOW_TRANSCRIPT,
-      contextWindow: { used: 135000, total: 180000, percent: 75 },
+      contextWindow: { used: 135000, total: 180000, percent: 0.75 },
     }),
     // `loadingOlder` renders the loader AND satisfies the `!this._loadingOlder`
     // guard at chat-panel-window.ts:317, so scrollTop 0 cannot start a real load that
@@ -90,7 +90,7 @@ export const WINDOW_STATES: GalleryState[] = [
     kind: 'panel',
     state: makeState({
       messages: WINDOW_TRANSCRIPT,
-      contextWindow: { used: 135000, total: 180000, percent: 75 },
+      contextWindow: { used: 135000, total: 180000, percent: 0.75 },
     }),
     // 24 is what `_loadWindow({ before: 92, limit: 200 })` returns for this
     // transcript — one window further back, not an arbitrary index.

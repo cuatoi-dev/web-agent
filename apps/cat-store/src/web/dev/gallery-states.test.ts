@@ -6,9 +6,12 @@ describe("GALLERY_STATES context gauges", () => {
     for (const gs of GALLERY_STATES) {
       const cw = gs.state?.contextWindow;
       if (!cw) continue;
-      // See the docs-site copy: `used` must stay the same fraction of `total`
-      // that `percent` states.
-      expect(cw.used, `${gs.id} used`).toBe(Math.round((cw.percent / 100) * cw.total));
+      // See the docs-site copy: `percent` is the 0-1 fraction core sends, `used`
+      // must be that fraction of `total`, and a whole-number percent fails the
+      // range check.
+      expect(cw.percent, `${gs.id} percent >= 0`).toBeGreaterThanOrEqual(0);
+      expect(cw.percent, `${gs.id} percent <= 1`).toBeLessThanOrEqual(1);
+      expect(cw.used, `${gs.id} used`).toBe(Math.round(cw.percent * cw.total));
     }
   });
 });

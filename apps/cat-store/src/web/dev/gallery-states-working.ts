@@ -53,7 +53,7 @@ export const WORKING_STATES: GalleryState[] = [
       ],
       running: false,
       compacting: true,
-      contextWindow: { used: 135000, total: 180000, percent: 75 },
+      contextWindow: { used: 135000, total: 180000, percent: 0.75 },
     }),
   },
 ];

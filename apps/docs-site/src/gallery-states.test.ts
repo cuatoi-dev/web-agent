@@ -168,9 +168,12 @@ describe("GALLERY_STATES", () => {
     for (const gs of GALLERY_STATES) {
       const cw = gs.state?.contextWindow;
       if (!cw) continue;
-      // `used` must stay the same fraction of `total` that `percent` states, so a
-      // half-applied window change (new total, old used) fails here.
-      expect(cw.used, `${gs.id} used`).toBe(Math.round((cw.percent / 100) * cw.total));
+      // `percent` is the 0-1 fraction core sends. `used` must be that fraction of
+      // `total`, so a half-applied window change (new total, old used) fails here,
+      // and a whole-number percent (the old unit) fails the range check.
+      expect(cw.percent, `${gs.id} percent >= 0`).toBeGreaterThanOrEqual(0);
+      expect(cw.percent, `${gs.id} percent <= 1`).toBeLessThanOrEqual(1);
+      expect(cw.used, `${gs.id} used`).toBe(Math.round(cw.percent * cw.total));
     }
   });
 });
