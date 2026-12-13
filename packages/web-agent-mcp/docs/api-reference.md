@@ -4,8 +4,8 @@ title: MCP API reference
 
 # MCP API reference
 
-This page lists every export in `src/index.ts:1-18` — six functions and six
-types.
+This page lists every export in `src/index.ts:1-18` — six functions, one
+constant and six types.
 
 ## Functions
 
@@ -40,6 +40,18 @@ converts valid `image` blocks into `ToolImage` items (`{ dataUrl, mediaType }`).
 It drops invalid images and other block types (resource, audio) silently
 (`src/client.ts:30-58`).
 
+## Constants
+
+| Export | Type | Source |
+|---|---|---|
+| `skipOutputValidation` | `jsonSchemaValidator` | `src/client.ts` |
+
+`skipOutputValidation` is a no-op JSON Schema validator. Pass it as
+`jsonSchemaValidator` in pages whose Content Security Policy blocks code
+generation from strings (such as browser extensions). It accepts every tool
+output unchanged, so the MCP SDK does not compile an AJV validator for a tool's
+`outputSchema`.
+
 ## Types
 
 Every type is declared in `src/types.ts`. `src/client.ts:11-17` and
@@ -55,8 +67,10 @@ re-exports them from those two files. You import every type from
 | `description` | `string` |
 | `url` | `string` |
 | `required` | `boolean` |
+| `apiKey` | `string \| undefined` |
+| `headers` | `Record<string, string> \| undefined` |
 
-All four are required — see [Server configuration](./server-config.md).
+The first four fields are required — see [Server configuration](./server-config.md).
 
 ### `McpClientSession` — `src/types.ts:3-10`
 
@@ -69,9 +83,10 @@ All four are required — see [Server configuration](./server-config.md).
 | `transport` | `unknown` |
 | `close` | `() => Promise<void>` |
 
-`client` and `transport` are typed `unknown` on purpose — no MCP SDK type
-reaches this package's public surface. `close()` is the supported handle for
-tearing the connection down.
+`client` and `transport` are typed `unknown` on purpose — the session keeps them
+opaque. `ConnectMcpOptions.jsonSchemaValidator` uses the SDK's
+`jsonSchemaValidator` interface. `close()` is the supported handle for tearing
+the connection down.
 
 ### `ConnectMcpOptions` — `src/types.ts:12-17`
 
@@ -81,6 +96,9 @@ tearing the connection down.
 | `clientVersion` | `string \| undefined` |
 | `timeoutMs` | `number \| undefined` |
 | `fetch` | `typeof fetch \| undefined` |
+| `apiKey` | `string \| undefined` |
+| `headers` | `Record<string, string> \| undefined` |
+| `jsonSchemaValidator` | `jsonSchemaValidator \| undefined` |
 
 `timeoutMs` is accepted but never read — see
 [Server configuration](./server-config.md).

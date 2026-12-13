@@ -31,7 +31,27 @@ export function mcpToolProviders(
       name: server.name,
       required: server.required,
       async load(): Promise<CustomToolDef[]> {
-        session = await connect(server.name, server.url, options);
+        const hasHeaders =
+          options?.headers !== undefined || server.headers !== undefined;
+        const mergedApiKey = server.apiKey ?? options?.apiKey;
+        const connectOptions: ConnectMcpOptions | undefined =
+          options !== undefined ||
+          mergedApiKey !== undefined ||
+          hasHeaders
+            ? {
+                ...options,
+                ...(mergedApiKey !== undefined ? { apiKey: mergedApiKey } : {}),
+                ...(hasHeaders
+                  ? {
+                      headers: {
+                        ...(options?.headers ?? {}),
+                        ...(server.headers ?? {}),
+                      },
+                    }
+                  : {}),
+              }
+            : undefined;
+        session = await connect(server.name, server.url, connectOptions);
         // Identical snippet on every tool from this server: buildSystemPromptParts
         // (core prompt/system-prompt.ts) de-duplicates identical snippet strings
         // via its `arr.indexOf(val) === i` filter, so this yields exactly one

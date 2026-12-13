@@ -37,6 +37,42 @@ them load concurrently. A `required: true` server that
 fails to connect is a hard startup error. A `required: false` server that fails
 is logged and skipped.
 
+## Options
+
+You can pass authentication and request headers on each server entry in
+`McpServerConfig`, or as shared defaults in the second argument to
+`mcpToolProviders(servers, options)` (or directly to `connectMcpClient`):
+
+- `apiKey` — Sent on every request as `Authorization: Bearer <apiKey>`. If
+  `headers` also contains an `Authorization` entry (any letter casing),
+  `apiKey` replaces it.
+- `headers` — Extra HTTP headers attached to every request. In
+  `mcpToolProviders`, per-server headers merge over shared `options.headers`,
+  and a per-server `apiKey` overrides `options.apiKey`.
+- `jsonSchemaValidator` — Custom JSON Schema validator passed to the MCP SDK
+  `Client` for tool `outputSchema` validation. When omitted, the SDK uses its
+  default AJV validator. In pages whose Content Security Policy (CSP) blocks
+  code generation from strings (such as browser extensions), pass
+  `skipOutputValidation` to accept tool outputs without compiling schemas:
+
+```ts
+import { mcpToolProviders, skipOutputValidation } from "@cuatoi/web-agent-mcp";
+
+const providers = mcpToolProviders(
+  [
+    {
+      name: "orders",
+      description: "Order tools",
+      url: "https://mcp.example.com/mcp",
+      required: true,
+      apiKey: token,
+      headers: { "X-Tenant": "acme" },
+    },
+  ],
+  { jsonSchemaValidator: skipOutputValidation },
+);
+```
+
 ## Documentation
 
 See [`docs/README.md`](./docs/README.md) — getting started, server configuration,

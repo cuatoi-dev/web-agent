@@ -4,8 +4,79 @@ import {
   resolveMcpServerUrl,
   formatMcpContent,
   mapMcpToolToCustomToolDef,
+  connectMcpClient,
+  skipOutputValidation,
 } from "./client.js";
 import { buildTools, type ToolContext } from "@cuatoi/web-agent-core";
+
+function makeMockMcpFetch(
+  tools: Array<Record<string, unknown>>,
+  callToolResult: Record<string, unknown>,
+): { fetch: typeof fetch; capturedHeaders: Headers[] } {
+  const capturedHeaders: Headers[] = [];
+
+  const mockFetch = (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    const headers =
+      init?.headers !== undefined
+        ? new Headers(init.headers)
+        : input instanceof Request
+          ? input.headers
+          : new Headers();
+    capturedHeaders.push(headers);
+
+    const rawBody = init?.body;
+    const message =
+      typeof rawBody === "string"
+        ? (JSON.parse(rawBody) as { id?: unknown; method?: string })
+        : undefined;
+
+    const jsonResponse = (body: unknown): Response =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+
+    switch (message?.method) {
+      case "initialize":
+        return Promise.resolve(jsonResponse({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: {
+            protocolVersion: "2025-11-25",
+            capabilities: { tools: {} },
+            serverInfo: { name: "mock", version: "0.0.1" },
+          },
+        }));
+      case "notifications/initialized":
+        return Promise.resolve(new Response(null, { status: 202 }));
+      case "tools/list":
+        return Promise.resolve(
+          jsonResponse({ jsonrpc: "2.0", id: message.id, result: { tools } }),
+        );
+      case "tools/call":
+        return Promise.resolve(
+          jsonResponse({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: callToolResult,
+          }),
+        );
+      default:
+        return Promise.resolve(new Response(null, { status: 404 }));
+    }
+  };
+
+  return { fetch: mockFetch, capturedHeaders };
+}
+
+const simpleTool = {
+  name: "echo",
+  description: "Echo",
+  inputSchema: { type: "object", properties: {} },
+};
 
 describe("MCP client module", () => {
   describe("sanitizeServerName", () => {
@@ -210,5 +281,202 @@ describe("MCP client module", () => {
 
       expect(tools.filter((t) => t.name === "cat_store_place_order")).toHaveLength(1);
     });
+  });
+});
+
+describe("skipOutputValidation", () => {
+  it("accepts any input unchanged regardless of schema", () => {
+    const validate = skipOutputValidation.getValidator({
+      type: "object",
+      required: ["id"],
+    });
+    expect(validate({ unexpected: true })).toEqual({
+      valid: true,
+      data: { unexpected: true },
+      errorMessage: undefined,
+    });
+  });
+});
+
+describe("connectMcpClient headers, apiKey, and jsonSchemaValidator", () => {
+  it("sends custom headers on every request", async () => {
+    const { fetch, capturedHeaders } = makeMockMcpFetch([simpleTool], {
+      content: [{ type: "text", text: "ok" }],
+    });
+    const session = await connectMcpClient("mock", "http://localhost/mcp", {
+      fetch,
+      headers: { "X-Tenant": "acme" },
+    });
+    try {
+      await session.tools[0].execute({}, {} as ToolContext);
+    } finally {
+      await session.close();
+    }
+
+    expect(capturedHeaders.length).toBeGreaterThanOrEqual(3);
+    for (const h of capturedHeaders) {
+      expect(h.get("x-tenant")).toBe("acme");
+      expect(h.get("authorization")).toBeNull();
+    }
+  });
+
+  it("sends Authorization Bearer header when apiKey is set", async () => {
+    const { fetch, capturedHeaders } = makeMockMcpFetch([simpleTool], {
+      content: [{ type: "text", text: "ok" }],
+    });
+    const session = await connectMcpClient("mock", "http://localhost/mcp", {
+      fetch,
+      apiKey: "k1",
+    });
+    try {
+      await session.tools[0].execute({}, {} as ToolContext);
+    } finally {
+      await session.close();
+    }
+
+    expect(capturedHeaders.length).toBeGreaterThanOrEqual(3);
+    for (const h of capturedHeaders) {
+      expect(h.get("authorization")).toBe("Bearer k1");
+    }
+  });
+
+  it("apiKey overrides an Authorization entry in headers case-insensitively", async () => {
+    const lower = makeMockMcpFetch([simpleTool], {
+      content: [{ type: "text", text: "ok" }],
+    });
+    const lowerSession = await connectMcpClient("mock", "http://localhost/mcp", {
+      fetch: lower.fetch,
+      apiKey: "k1",
+      headers: { authorization: "Basic x", "X-Tenant": "acme" },
+    });
+    try {
+      await lowerSession.tools[0].execute({}, {} as ToolContext);
+    } finally {
+      await lowerSession.close();
+    }
+    for (const h of lower.capturedHeaders) {
+      expect(h.get("authorization")).toBe("Bearer k1");
+      expect(h.get("authorization")).not.toContain("Basic");
+      expect(h.get("x-tenant")).toBe("acme");
+    }
+
+    const upper = makeMockMcpFetch([simpleTool], {
+      content: [{ type: "text", text: "ok" }],
+    });
+    const upperSession = await connectMcpClient("mock", "http://localhost/mcp", {
+      fetch: upper.fetch,
+      apiKey: "k2",
+      headers: { AUTHORIZATION: "Basic y" },
+    });
+    try {
+      await upperSession.tools[0].execute({}, {} as ToolContext);
+    } finally {
+      await upperSession.close();
+    }
+    for (const h of upper.capturedHeaders) {
+      expect(h.get("authorization")).toBe("Bearer k2");
+    }
+  });
+
+  it("omits Authorization when neither apiKey nor headers is provided", async () => {
+    const { fetch, capturedHeaders } = makeMockMcpFetch([simpleTool], {
+      content: [{ type: "text", text: "ok" }],
+    });
+    const session = await connectMcpClient("mock", "http://localhost/mcp", {
+      fetch,
+    });
+    try {
+      await session.tools[0].execute({}, {} as ToolContext);
+    } finally {
+      await session.close();
+    }
+
+    expect(capturedHeaders.length).toBeGreaterThanOrEqual(3);
+    for (const h of capturedHeaders) {
+      expect(h.get("authorization")).toBeNull();
+    }
+  });
+
+  it("ignores empty apiKey string and preserves existing Authorization header", async () => {
+    const { fetch, capturedHeaders } = makeMockMcpFetch([simpleTool], {
+      content: [{ type: "text", text: "ok" }],
+    });
+    const session = await connectMcpClient("mock", "http://localhost/mcp", {
+      fetch,
+      apiKey: "",
+      headers: { Authorization: "Basic x" },
+    });
+    try {
+      await session.tools[0].execute({}, {} as ToolContext);
+    } finally {
+      await session.close();
+    }
+
+    for (const h of capturedHeaders) {
+      expect(h.get("authorization")).toBe("Basic x");
+    }
+  });
+
+  it("forwards jsonSchemaValidator to Client (skipOutputValidation bypasses outputSchema validation)", async () => {
+    const { fetch } = makeMockMcpFetch(
+      [
+        {
+          name: "get_status",
+          description: "Status",
+          inputSchema: { type: "object", properties: {} },
+          outputSchema: {
+            type: "object",
+            properties: { id: { type: "number" } },
+            required: ["id"],
+          },
+        },
+      ],
+      {
+        content: [{ type: "text", text: '{"id":"bad"}' }],
+        structuredContent: { id: "bad" },
+      },
+    );
+    const session = await connectMcpClient("mock", "http://localhost/mcp", {
+      fetch,
+      jsonSchemaValidator: skipOutputValidation,
+    });
+    try {
+      const outcome = await session.tools[0].execute({}, {} as ToolContext);
+      expect(outcome.isError).toBe(false);
+      expect(outcome.content).toBe('{"id":"bad"}');
+    } finally {
+      await session.close();
+    }
+  });
+
+  it("uses SDK default AJV validator when jsonSchemaValidator is omitted", async () => {
+    const { fetch } = makeMockMcpFetch(
+      [
+        {
+          name: "get_status",
+          description: "Status",
+          inputSchema: { type: "object", properties: {} },
+          outputSchema: {
+            type: "object",
+            properties: { id: { type: "number" } },
+            required: ["id"],
+          },
+        },
+      ],
+      {
+        content: [{ type: "text", text: '{"id":"bad"}' }],
+        structuredContent: { id: "bad" },
+      },
+    );
+    const session = await connectMcpClient("mock", "http://localhost/mcp", {
+      fetch,
+    });
+    try {
+      const outcome = await session.tools[0].execute({}, {} as ToolContext);
+      expect(outcome.isError).toBe(true);
+      expect(outcome.content).toMatch(/Structured content does not match/i);
+    } finally {
+      await session.close();
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { mcpToolProviders, type McpServerConfig } from "./tool-providers.js";
-import type { McpClientSession } from "./client.js";
+import { skipOutputValidation, type McpClientSession } from "./client.js";
 import { buildSystemPromptParts } from "@cuatoi/web-agent-core";
 
 function makeSession(toolNames: string[], serverName = "srv"): McpClientSession {
@@ -115,5 +115,84 @@ describe("mcpToolProviders", () => {
     const line = "- srv (MCP server) — my desc";
     const occurrences = full.split(line).length - 1;
     expect(occurrences).toBe(1);
+  });
+});
+
+describe("per-server apiKey, headers, and shared options", () => {
+  it("passes per-server apiKey and headers to connect", async () => {
+    const session = makeSession(["t1"], "srv");
+    const mockConnect = vi.fn().mockResolvedValue(session);
+
+    const servers: McpServerConfig[] = [
+      {
+        name: "srv",
+        description: "my desc",
+        url: "http://x/srv",
+        required: true,
+        apiKey: "srv-key",
+        headers: { "X-Srv": "1" },
+      },
+    ];
+    const provider = mcpToolProviders(servers, { connect: mockConnect })[0];
+
+    await provider.load();
+
+    expect(mockConnect).toHaveBeenCalledWith(
+      "srv",
+      "http://x/srv",
+      expect.objectContaining({
+        apiKey: "srv-key",
+        headers: { "X-Srv": "1" },
+      }),
+    );
+  });
+
+  it("per-server apiKey and headers override shared options of the same name while preserving other shared headers", async () => {
+    const mockConnect = vi
+      .fn()
+      .mockResolvedValueOnce(makeSession(["t1"], "a"))
+      .mockResolvedValueOnce(makeSession(["t1"], "b"));
+
+    const servers: McpServerConfig[] = [
+      {
+        name: "a",
+        description: "desc a",
+        url: "http://x/a",
+        required: true,
+        apiKey: "srv-key",
+        headers: { "X-Override": "srv", "X-Srv": "1" },
+      },
+      { name: "b", description: "desc b", url: "http://x/b", required: true },
+    ];
+    const providers = mcpToolProviders(servers, {
+      connect: mockConnect,
+      apiKey: "shared-key",
+      headers: { "X-Shared": "s", "X-Override": "shared" },
+      jsonSchemaValidator: skipOutputValidation,
+    });
+
+    await providers[0].load();
+    await providers[1].load();
+
+    expect(mockConnect).toHaveBeenNthCalledWith(
+      1,
+      "a",
+      "http://x/a",
+      expect.objectContaining({
+        apiKey: "srv-key",
+        headers: { "X-Shared": "s", "X-Override": "srv", "X-Srv": "1" },
+        jsonSchemaValidator: skipOutputValidation,
+      }),
+    );
+    expect(mockConnect).toHaveBeenNthCalledWith(
+      2,
+      "b",
+      "http://x/b",
+      expect.objectContaining({
+        apiKey: "shared-key",
+        headers: { "X-Shared": "s", "X-Override": "shared" },
+        jsonSchemaValidator: skipOutputValidation,
+      }),
+    );
   });
 });

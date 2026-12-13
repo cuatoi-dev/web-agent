@@ -1,6 +1,10 @@
 import type { CustomToolDef, JsonSchemaObject, ToolImage, ToolOutcome } from "@cuatoi/web-agent-core";
 import { resolveRelativeUrl, sanitizeName } from "@cuatoi/web-agent-core";
 import type {
+  JsonSchemaValidator,
+  jsonSchemaValidator,
+} from "@modelcontextprotocol/sdk/validation/types.js";
+import type {
   ConnectMcpOptions,
   McpCallToolResult,
   McpClientSession,
@@ -90,6 +94,37 @@ export function mapMcpToolToCustomToolDef(
   };
 }
 
+/**
+ * A no-op JSON Schema validator that accepts every tool output unchanged.
+ * Pass this as `jsonSchemaValidator` in environments whose Content Security
+ * Policy blocks code generation from strings (which breaks AJV compilation).
+ */
+export const skipOutputValidation: jsonSchemaValidator = {
+  getValidator<T>(): JsonSchemaValidator<T> {
+    return (input: unknown) => ({
+      valid: true,
+      data: input as T,
+      errorMessage: undefined,
+    });
+  },
+};
+
+function buildRequestHeaders(
+  headers?: Record<string, string>,
+  apiKey?: string,
+): Record<string, string> | undefined {
+  const result: Record<string, string> = { ...(headers ?? {}) };
+  if (typeof apiKey === "string" && apiKey.length > 0) {
+    for (const key of Object.keys(result)) {
+      if (key.toLowerCase() === "authorization") {
+        delete result[key];
+      }
+    }
+    result["Authorization"] = `Bearer ${apiKey}`;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 /** Connect to a remote MCP server via StreamableHTTPClientTransport and discover tools. */
 export async function connectMcpClient(
   serverName: string,
@@ -110,8 +145,10 @@ export async function connectMcpClient(
     "@modelcontextprotocol/sdk/client/streamableHttp.js"
   );
 
+  const requestHeaders = buildRequestHeaders(options?.headers, options?.apiKey);
   const transport = new StreamableHTTPClientTransport(new URL(resolvedUrl), {
     fetch: options?.fetch,
+    ...(requestHeaders ? { requestInit: { headers: requestHeaders } } : {}),
   });
 
   const client = new Client(
@@ -119,7 +156,12 @@ export async function connectMcpClient(
       name: options?.clientName ?? "web-agent-client",
       version: options?.clientVersion ?? "0.1.0",
     },
-    { capabilities: {} },
+    {
+      capabilities: {},
+      ...(options?.jsonSchemaValidator !== undefined
+        ? { jsonSchemaValidator: options.jsonSchemaValidator }
+        : {}),
+    },
   );
 
   await client.connect(transport);

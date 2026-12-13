@@ -6,7 +6,7 @@ title: MCP server configuration
 
 ## `McpServerConfig`
 
-All four fields are required (`src/types.ts:52-61`):
+The first four fields are required (`src/types.ts:52-61`):
 
 | Field | Type | Required | What it does |
 |---|---|---|---|
@@ -14,6 +14,8 @@ All four fields are required (`src/types.ts:52-61`):
 | `description` | `string` | yes | Reaches the model as one `# Tool guidelines` line. |
 | `url` | `string` | yes | Streamable-HTTP MCP endpoint. Absolute, or relative to the page. |
 | `required` | `boolean` | yes | `true` → load failure is a hard startup error. `false` → logged and skipped. |
+| `apiKey` | `string` | no | Sent as `Authorization: Bearer <apiKey>`. Overrides any `Authorization` header and shared `options.apiKey`. |
+| `headers` | `Record<string, string>` | no | Extra HTTP headers sent on every request. Merged over shared `options.headers`. |
 
 **`required` has no default** — every server must state its degrade intent
 explicitly rather than inherit one.
@@ -56,16 +58,21 @@ Quoting `src/types.ts:12-17`:
 |---|---|---|---|
 | `clientName` | `string` | `"web-agent-client"` | Client name sent in the MCP handshake. |
 | `clientVersion` | `string` | `"0.1.0"` | Client version sent in the handshake. Not the package version. |
-| `fetch` | `typeof fetch` | the global `fetch` | Passed to `StreamableHTTPClientTransport`. Use it to add headers or auth. |
+| `fetch` | `typeof fetch` | the global `fetch` | Passed to `StreamableHTTPClientTransport` for custom transport handling or test stubs. |
 | `timeoutMs` | `number` | — | **Accepted by the type but not used.** `connectMcpClient` never reads it, so setting it has no effect. |
+| `apiKey` | `string` | — | Sent as `Authorization: Bearer <apiKey>`. Replaces any `Authorization` entry in `headers`, ignoring letter casing. |
+| `headers` | `Record<string, string>` | — | Extra HTTP headers attached to every request. |
+| `jsonSchemaValidator` | `jsonSchemaValidator` | the SDK's AJV validator | Validates tool `outputSchema`. Pass `skipOutputValidation` in pages whose Content Security Policy blocks code generation from strings. |
 
 Sources for the `timeoutMs` row: `src/types.ts:15` (declared), `src/client.ts:113-123`
 (every place `options` is read).
 
 ## Passing options
 
-`mcpToolProviders(servers, options?)` forwards `options` to every server's
-`connectMcpClient` call (`src/tool-providers.ts:34`), so the options are
-per-call-site, not per-server. `options.connect` is a test seam that replaces
-the network call. It defaults to `connectMcpClient`, and it lets tests supply a
-mock without a real MCP server (`src/tool-providers.ts:22-27`).
+`mcpToolProviders(servers, options?)` merges each server's `apiKey` and
+`headers` over the shared `options`: a per-server value wins over a shared value
+of the same name, and per-server headers merge over shared headers. It forwards
+`clientName`, `clientVersion`, `fetch`, `timeoutMs` and `jsonSchemaValidator` to
+every server unchanged. `options.connect` is a test seam that replaces the
+network call. It defaults to `connectMcpClient`, and it lets tests supply a mock
+without a real MCP server (`src/tool-providers.ts`).
