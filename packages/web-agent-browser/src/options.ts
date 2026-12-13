@@ -29,6 +29,7 @@ import {
   deleteUserMcpServerAndDetach,
   readMcpStore,
   saveUserMcpServer,
+  saveUserMcpServerAndDetach,
   setMcpBrandKey,
   writeMcpStore,
 } from "./lib/mcp-store";
@@ -280,7 +281,16 @@ void (async () => {
       brandNames: brandServerNames(brand),
       userServers: currentMcpStore.servers,
     });
-    if (saved) await commitMcp(saveUserMcpServer(currentMcpStore, saved));
+    if (saved) {
+      if (server !== undefined && server.name !== saved.name) {
+        const next = await saveUserMcpServerAndDetach(currentMcpStore, saved, chromeAgentStorage);
+        await readMergedAgents();
+        paintMcp(next);
+        void editor?.reload();
+      } else {
+        await commitMcp(saveUserMcpServer(currentMcpStore, saved));
+      }
+    }
   };
   const paintMcp = (mcpStore: McpStore): void => {
     currentMcpStore = mcpStore;

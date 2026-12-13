@@ -400,3 +400,52 @@ test("AM12: Used by on MCP tab updates immediately after Save and Reset without 
   await page.locator("#tab-btn-mcp").click();
   await expect(row).toContainText("Used by: no agent yet");
 });
+
+test("AM13: renaming a user server detaches it from every agent and drops the old name from open cards", async ({ extension }) => {
+  const page = await openAgentsTab(extension);
+  await page.locator("#tab-btn-mcp").click();
+  await page.locator("#add-mcp-btn").click();
+  const dialog = page.locator("#mcp-server-dialog");
+  await dialog.locator("#mcp-name").fill("catstore2");
+  await dialog.locator("#mcp-url").fill(ORDERS);
+  await dialog.locator(".mcp-save-btn").click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.locator("#tab-btn-agents").click();
+  await page.locator('[data-agent-id="tesagent"] .card-edit-btn').click();
+  await page.locator('.edit-mcp [data-mcp-name="catstore2"] .mcp-srv-check').check();
+  await expect(page.locator('.edit-mcp [data-mcp-name="catstore2"] input[data-tool="place_order"]')).toBeVisible();
+  await page.locator('[data-agent-id="tesagent"] .save-btn').click();
+  await expect(page.locator('[data-agent-id="tesagent"] .edit-body')).toHaveCount(0);
+
+  // Reopen Tesagent while renaming catstore2 -> shop on the MCP tab
+  await page.locator('[data-agent-id="tesagent"] .card-edit-btn').click();
+  await page.locator("#tab-btn-mcp").click();
+  await page.locator('#tab-mcp [data-mcp-name="catstore2"] .mcp-edit-btn').click();
+  await dialog.locator("#mcp-name").fill("shop");
+  await dialog.locator(".mcp-save-btn").click();
+  await expect(dialog).toHaveCount(0);
+
+  const shopRow = page.locator('#tab-mcp [data-mcp-name="shop"]');
+  await expect(shopRow).toContainText("Used by: no agent yet");
+
+  const got = await getStorage(page, ["agentEdits"]);
+  const edits = got.agentEdits as Record<string, { mcp: Record<string, unknown> }>;
+  expect(edits.tesagent.mcp).toEqual({});
+
+  // Open card dropped catstore2 and lists shop unticked
+  await page.locator("#tab-btn-agents").click();
+  await expect(page.locator('.edit-mcp [data-mcp-name="catstore2"]')).toHaveCount(0);
+  await expect(page.locator('.edit-mcp [data-mcp-name="shop"] .mcp-srv-check')).not.toBeChecked();
+  await page.locator('[data-agent-id="tesagent"] .save-btn').click();
+  await expect(page.locator('[data-agent-id="tesagent"] .edit-body')).toHaveCount(0);
+
+  // Adding a new server named catstore2 is not used by any agent
+  await page.locator("#tab-btn-mcp").click();
+  await page.locator("#add-mcp-btn").click();
+  await dialog.locator("#mcp-name").fill("catstore2");
+  await dialog.locator("#mcp-url").fill(CATALOG);
+  await dialog.locator(".mcp-save-btn").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#tab-mcp [data-mcp-name="catstore2"]')).toContainText("Used by: no agent yet");
+});

@@ -151,6 +151,56 @@ export function deleteUserMcpServer(store: McpStore, id: string): McpStore {
 }
 
 /**
+ * Seals `next` and, when `detachName` is defined, removes `detachName` from
+ * every stored agent choice in ONE `chrome.storage.local.set`: `mcpServers`,
+ * `mcpBrandKeys`, `agentEdits`, and `userAgents`.
+ */
+async function writeStoreAndDetach(
+  next: McpStore,
+  detachName: string | undefined,
+  storage: McpStorage,
+  vault: KeyVault,
+): Promise<McpStore> {
+  const sealed = await sealStore(next, vault);
+  const items: Record<string, unknown> = {
+    [MCP_SERVERS_KEY]: sealed.servers,
+    [MCP_BRAND_KEYS_KEY]: sealed.brandKeys,
+  };
+  if (detachName !== undefined) {
+    const got = await storage.get([AGENT_EDITS_KEY, USER_AGENTS_KEY]);
+    const rawEdits = got[AGENT_EDITS_KEY];
+    if (isRecord(rawEdits)) {
+      const edits: Record<string, unknown> = { ...rawEdits };
+      let changed = false;
+      for (const [agentId, entry] of Object.entries(edits)) {
+        if (!isRecord(entry) || !isRecord(entry.mcp)) continue;
+        if (!Object.prototype.hasOwnProperty.call(entry.mcp, detachName)) continue;
+        const mcp = { ...entry.mcp };
+        delete mcp[detachName];
+        edits[agentId] = { ...entry, mcp };
+        changed = true;
+      }
+      if (changed) items[AGENT_EDITS_KEY] = edits;
+    }
+    const rawUsers = got[USER_AGENTS_KEY];
+    if (Array.isArray(rawUsers)) {
+      let changed = false;
+      const users = rawUsers.map((entry: unknown) => {
+        if (!isRecord(entry) || !isRecord(entry.mcp)) return entry;
+        if (!Object.prototype.hasOwnProperty.call(entry.mcp, detachName)) return entry;
+        const mcp = { ...entry.mcp };
+        delete mcp[detachName];
+        changed = true;
+        return { ...entry, mcp };
+      });
+      if (changed) items[USER_AGENTS_KEY] = users;
+    }
+  }
+  await storage.set(items);
+  return next;
+}
+
+/**
  * Deletes one user server and removes its name from every stored agent choice,
  * in ONE `chrome.storage.local.set`: `mcpServers`, `mcpBrandKeys`,
  * `agentEdits` and `userAgents`. Returns the new store so the caller can repaint
@@ -166,45 +216,26 @@ export async function deleteUserMcpServerAndDetach(
     throw new Error("deleteUserMcpServerAndDetach must run in an extension page");
   }
   const removed = store.servers.find((s) => s.id === id);
-  const next = deleteUserMcpServer(store, id);
-  const sealed = await sealStore(next, vault);
-  const items: Record<string, unknown> = {
-    [MCP_SERVERS_KEY]: sealed.servers,
-    [MCP_BRAND_KEYS_KEY]: sealed.brandKeys,
-  };
-  const name = removed?.name;
-  if (name !== undefined) {
-    const got = await storage.get([AGENT_EDITS_KEY, USER_AGENTS_KEY]);
-    const rawEdits = got[AGENT_EDITS_KEY];
-    if (isRecord(rawEdits)) {
-      const edits: Record<string, unknown> = { ...rawEdits };
-      let changed = false;
-      for (const [agentId, entry] of Object.entries(edits)) {
-        if (!isRecord(entry) || !isRecord(entry.mcp)) continue;
-        if (!Object.prototype.hasOwnProperty.call(entry.mcp, name)) continue;
-        const mcp = { ...entry.mcp };
-        delete mcp[name];
-        edits[agentId] = { ...entry, mcp };
-        changed = true;
-      }
-      if (changed) items[AGENT_EDITS_KEY] = edits;
-    }
-    const rawUsers = got[USER_AGENTS_KEY];
-    if (Array.isArray(rawUsers)) {
-      let changed = false;
-      const users = rawUsers.map((entry: unknown) => {
-        if (!isRecord(entry) || !isRecord(entry.mcp)) return entry;
-        if (!Object.prototype.hasOwnProperty.call(entry.mcp, name)) return entry;
-        const mcp = { ...entry.mcp };
-        delete mcp[name];
-        changed = true;
-        return { ...entry, mcp };
-      });
-      if (changed) items[USER_AGENTS_KEY] = users;
-    }
+  return writeStoreAndDetach(deleteUserMcpServer(store, id), removed?.name, storage, vault);
+}
+
+/**
+ * Saves an edited user server; when its name changed, removes the old name
+ * from every stored agent choice in ONE `chrome.storage.local.set`.
+ */
+export async function saveUserMcpServerAndDetach(
+  store: McpStore,
+  server: UserMcpServer,
+  storage: McpStorage,
+  vault: KeyVault | null = defaultKeyVault(),
+): Promise<McpStore> {
+  if (vault === null) {
+    throw new Error("saveUserMcpServerAndDetach must run in an extension page");
   }
-  await storage.set(items);
-  return next;
+  const existing = store.servers.find((s) => s.id === server.id);
+  const next = saveUserMcpServer(store, server);
+  const oldName = existing !== undefined && existing.name !== server.name ? existing.name : undefined;
+  return writeStoreAndDetach(next, oldName, storage, vault);
 }
 
 /**

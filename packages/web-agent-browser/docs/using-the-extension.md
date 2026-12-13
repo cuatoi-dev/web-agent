@@ -220,7 +220,7 @@ shows the URL, the key state, and the agents that use the server.
 The extension encrypts stored keys. A change applies when the side panel next
 loads. Each agent chooses its servers and tools in its own editor on the
 **Agents** tab; the **Used by** line names the agents that chose a server.
-Deleting your own server also removes it from every agent's choice.
+Deleting or renaming your own server also removes the old name from every agent's choice.
 
 When the brand sets `lockMcp: true`, you cannot add a server. **Test** and
 **Key** still work.

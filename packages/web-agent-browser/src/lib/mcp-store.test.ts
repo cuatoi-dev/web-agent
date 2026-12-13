@@ -15,6 +15,7 @@ import {
   listMcpServerTools,
   readMcpStore,
   saveUserMcpServer,
+  saveUserMcpServerAndDetach,
   setMcpBrandKey,
   testMcpServer,
   usedByText,
@@ -316,5 +317,34 @@ describe("listMcpServerTools, userServersAsBrand, deleteUserMcpServerAndDetach",
     const bareSpy = vi.spyOn(bareStorage, "set");
     await deleteUserMcpServerAndDetach(store, "1", bareStorage, vault);
     expect("agentEdits" in bareSpy.mock.calls[0][0]).toBe(false);
+  });
+
+  it("saveUserMcpServerAndDetach detaches the old name on rename in one set and leaves unchanged names alone", async () => {
+    const vault = createIdbKeyVault();
+    const s1 = server({ id: "1", name: "old-name", apiKey: "k1" });
+    const store: { servers: UserMcpServer[]; brandKeys: Record<string, string> } = {
+      servers: [s1],
+      brandKeys: {},
+    };
+    const storage = fakeStorage({
+      [AGENT_EDITS_KEY]: { tesagent: { mcp: { "old-name": { tools: "*", excludeTools: [] } } } },
+      [USER_AGENTS_KEY]: [{ id: "u1", mcp: { "old-name": { tools: ["a"], excludeTools: [] } } }],
+    });
+    const setSpy = vi.spyOn(storage, "set");
+    const renamed = await saveUserMcpServerAndDetach(store, { ...s1, name: "new-name" }, storage, vault);
+    expect(renamed.servers[0].name).toBe("new-name");
+    expect(setSpy).toHaveBeenCalledTimes(1);
+    const arg = setSpy.mock.calls[0][0];
+    expect(Object.keys(arg).sort()).toEqual(["agentEdits", "mcpBrandKeys", "mcpServers", "userAgents"]);
+    expect((arg.agentEdits as Record<string, { mcp: unknown }>).tesagent.mcp).toEqual({});
+    expect((arg.userAgents as { mcp: unknown }[])[0].mcp).toEqual({});
+
+    // Editing URL without renaming does not touch agentEdits or userAgents
+    const sameNameStorage = fakeStorage({
+      [AGENT_EDITS_KEY]: { tesagent: { mcp: { "new-name": { tools: "*", excludeTools: [] } } } },
+    });
+    const sameSpy = vi.spyOn(sameNameStorage, "set");
+    await saveUserMcpServerAndDetach(renamed, { ...s1, name: "new-name", url: "http://other" }, sameNameStorage, vault);
+    expect(Object.keys(sameSpy.mock.calls[0][0]).sort()).toEqual(["mcpBrandKeys", "mcpServers"]);
   });
 });
