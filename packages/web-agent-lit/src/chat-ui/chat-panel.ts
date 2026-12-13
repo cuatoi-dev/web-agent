@@ -367,6 +367,7 @@ ${PANEL_SHELL_CSS}${PANEL_COMPOSER_CSS}${PANEL_SCREENS_CSS}
               ? html`<wa-progress .indeterminate=${true}></wa-progress>`
               : ""}
 
+            ${this._renderToolSourceNotices()}
             <div
               class="messages-list"
               @scroll=${(e: Event) => this._handleListScroll(e.currentTarget as HTMLElement)}

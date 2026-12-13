@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createAgentSession } from "../controller.js";
+import type { SessionState } from "../controller.js";
 import type { ToolProvider } from "./tool-provider.js";
 import type { CustomToolDef } from "./build-tools.js";
 import type { AttachmentProvider } from "../attachments/types.js";
@@ -126,6 +127,7 @@ describe("Controller — ToolProvider integration", () => {
     await expect(session.initPromise).rejects.toThrow(/Required tool provider/);
     expect(session.getState().error).toBeDefined();
     expect(session.getState().error).toContain("bad-prov");
+    expect(session.getState().toolSourceFailures).toEqual([]);
     expect(errorSpy).toHaveBeenCalled();
   });
 
@@ -520,5 +522,135 @@ describe("Controller — ToolProvider integration", () => {
     expect(bodies[1]).toContain("untouched");
     expect(bodies[1]).not.toContain("|PROV");
     session.dispose();
+  });
+
+  it("an optional provider failure is recorded in toolSourceFailures and the other tools load", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const good: ToolProvider = {
+      name: "good",
+      required: false,
+      load: () => Promise.resolve([mkTool("ok_tool")]),
+    };
+    const catalog: ToolProvider = {
+      name: "catalog",
+      label: 'MCP server "catalog"',
+      required: false,
+      load: async () => {
+        // `require-await`: the whole point is a REJECTING load().
+        await Promise.resolve();
+        throw new Error("HTTP 503");
+      },
+    };
+
+    const fakeFetch = vi
+      .fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>()
+      .mockResolvedValue(endTurnResponse());
+
+    const session = createAgentSession({
+      persist: false,
+      model: "test-model",
+      endpointType: "anthropic",
+      baseURL: "http://localhost:9999/v1",
+      fetch: fakeFetch,
+      toolProviders: [good, catalog],
+    });
+    await session.initPromise;
+
+    expect(session.getState().toolSourceFailures).toEqual([
+      { name: "catalog", label: 'MCP server "catalog"', message: "HTTP 503" },
+    ]);
+    expect(session.getState().error).toBeUndefined();
+    expect(session.availableTools().map((t) => t.name)).toContain("ok_tool");
+
+    await session.send([{ type: "text", text: "hi" }]);
+    expect(fakeFetch).toHaveBeenCalled();
+  });
+
+  it("a non-Error rejection is recorded with String(reason) and no label", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const nolabel: ToolProvider = {
+      name: "nolabel",
+      required: false,
+      load: async () => {
+        await Promise.resolve();
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        throw "plain";
+      },
+    };
+
+    const session = createAgentSession({
+      persist: false,
+      model: "test-model",
+      toolProviders: [nolabel],
+    });
+    await session.initPromise;
+
+    expect(session.getState().toolSourceFailures).toEqual([
+      { name: "nolabel", message: "plain" },
+    ]);
+    expect(session.getState().toolSourceFailures[0].label).toBeUndefined();
+  });
+
+  it("toolSourceFailures is [] when every provider loads", async () => {
+    const session = createAgentSession({
+      persist: false,
+      model: "test-model",
+      toolProviders: [
+        { name: "a", required: false, load: () => Promise.resolve([mkTool("a_tool")]) },
+        { name: "b", required: true, load: () => Promise.resolve([mkTool("b_tool")]) },
+      ],
+    });
+    await session.initPromise;
+
+    expect(session.getState().toolSourceFailures).toEqual([]);
+  });
+
+  it("toolSourceFailures is [] with no providers", async () => {
+    const session = createAgentSession({ persist: false, model: "test-model" });
+    await session.initPromise;
+
+    expect(session.getState().toolSourceFailures).toEqual([]);
+  });
+
+  it("dispose() clears toolSourceFailures", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const provider: ToolProvider = {
+      name: "opt",
+      required: false,
+      load: () => Promise.reject(new Error("nope")),
+    };
+
+    const session = createAgentSession({
+      persist: false,
+      model: "test-model",
+      toolProviders: [provider],
+    });
+    await session.initPromise;
+    expect(session.getState().toolSourceFailures).toHaveLength(1);
+
+    session.dispose();
+    expect(session.getState().toolSourceFailures).toEqual([]);
+  });
+
+  it("subscribers receive the failure list", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const provider: ToolProvider = {
+      name: "opt",
+      required: false,
+      load: () => Promise.reject(new Error("gone")),
+    };
+
+    const session = createAgentSession({
+      persist: false,
+      model: "test-model",
+      toolProviders: [provider],
+    });
+    const seen: SessionState[] = [];
+    session.subscribe((s) => seen.push(s));
+
+    await session.initPromise;
+
+    expect(seen.at(-1)!.toolSourceFailures).toHaveLength(1);
+    expect(seen.at(-1)!.toolSourceFailures[0].name).toBe("opt");
   });
 });

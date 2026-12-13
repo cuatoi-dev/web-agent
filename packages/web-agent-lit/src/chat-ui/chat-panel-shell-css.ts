@@ -109,6 +109,14 @@ export const PANEL_SHELL_CSS = `        agent-chat-panel {
           background: var(--wa-background-color, #fafafa);
           contain: layout style paint;
         }
+        /* The tool-source notices, above the message list. Same horizontal
+           padding and background as .messages-list so the notice text lines
+           up with the messages. flex-shrink 0: the list shrinks, not this. */
+        agent-chat-panel .wa-source-notices {
+          flex-shrink: 0;
+          padding: 0 var(--wa-padding-l, 0.75rem);
+          background: var(--wa-background-color, #fafafa);
+        }
         /* The scroll-to-bottom button.
            The anchor always reserves space between the list and the composer
            so the list never resizes when the button toggles. It follows a

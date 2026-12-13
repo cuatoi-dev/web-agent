@@ -26,6 +26,7 @@ import type {
   SessionEvent,
   SessionMessage,
   SessionState,
+  ToolSourceFailure,
 } from "./controller.types.js";
 
 /** What `driveTurn` calls to run the turn itself. `runUserTurn` passes a
@@ -61,6 +62,8 @@ export interface SessionRuntime {
   /** Skills read from `config.skillRegistry` at session start. Empty when no
    *  registry is configured or its list() failed. */
   registrySkills: SkillDef[];
+  /** Optional providers that failed in the last applied load. Read by getState(). */
+  toolSourceFailures: ToolSourceFailure[];
 
   activeSessionId: string;
   /** A session change that sends must await before they choose a journal. */

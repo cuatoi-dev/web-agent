@@ -10,11 +10,12 @@ it (`src/config.types.ts:154`, inherited from `AgentConfig`).
 
 ## The interface
 
-From `packages/web-agent-core/src/tools/types.ts:107-127`:
+From `packages/web-agent-core/src/tools/types.ts:107-131`:
 
 ```ts
 interface ToolProvider {
   name: string;                                   // short id, used in log and error text
+  label?: string;                                 // human name for messages, for example MCP server "crm"
   required: boolean;                              // true → a load failure is a hard startup error
   load(): Promise<CustomToolDef[]>;               // called at session start, and again for a new list passed to updateConfig()
   attachmentProviders?: AttachmentProvider[];     // merged once this provider has loaded
@@ -48,7 +49,11 @@ conversation is kept in every case.
 ## The `required` degrade rule
 
 From `src/tools/tool-provider.ts:40-81`: a `required: false` provider that fails is
-`console.warn`-logged and contributes no tools; the session continues.
+`console.warn`-logged and contributes no tools; the session continues. The
+session also records it in `state.toolSourceFailures` as
+`{ name, label, message }`. The list is replaced on every provider load and is
+`[]` when every provider loaded. The Lit chat panel shows one dismissible
+notice per entry, above the message list.
 A `required: true` provider that fails disposes every provider that already
 loaded and throws `RequiredToolProviderError`; the session's `initPromise`
 rejects and `state.error` is set (`src/controller.ts:204-211`).

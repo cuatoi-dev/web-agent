@@ -63,6 +63,7 @@ export function getState(st: SessionRuntime): SessionState {
     })),
     model: st.agentConfig.model,
     inProgressTurnId,
+    toolSourceFailures: st.toolSourceFailures,
   };
 }
 

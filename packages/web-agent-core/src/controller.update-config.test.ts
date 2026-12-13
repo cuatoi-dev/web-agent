@@ -196,4 +196,48 @@ describe("Controller — updateConfig applies live and keeps the conversation", 
     const text = lastMsg.text ?? (lastMsg.parts ?? []).filter((x) => x.kind === "text").map((x) => x.text).join("");
     expect(text).toBe("late reply");
   });
+
+  it("updateConfig with a clean toolProviders list clears toolSourceFailures", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const bad: ToolProvider = {
+      name: "bad",
+      required: false,
+      load: () => Promise.reject(new Error("down")),
+    };
+    const fine: ToolProvider = {
+      name: "fine",
+      required: false,
+      load: () => Promise.resolve([mkTool("fine_tool")]),
+    };
+    const session = createAgentSession({ ...baseConfig(seqFetch([textResp("ok")])), toolProviders: [bad] });
+    await session.initPromise;
+    expect(session.getState().toolSourceFailures).toHaveLength(1);
+
+    session.updateConfig({ toolProviders: [fine] });
+
+    await vi.waitFor(() => expect(session.getState().toolSourceFailures).toEqual([]));
+  });
+
+  it("updateConfig with a failing toolProviders list records the new failure", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fine: ToolProvider = {
+      name: "fine",
+      required: false,
+      load: () => Promise.resolve([mkTool("fine_tool")]),
+    };
+    const bad: ToolProvider = {
+      name: "bad",
+      required: false,
+      load: () => Promise.reject(new Error("down")),
+    };
+    const session = createAgentSession({ ...baseConfig(seqFetch([textResp("ok")])), toolProviders: [fine] });
+    await session.initPromise;
+    expect(session.getState().toolSourceFailures).toEqual([]);
+
+    session.updateConfig({ toolProviders: [bad] });
+
+    await vi.waitFor(() =>
+      expect(session.getState().toolSourceFailures.map((f) => f.name)).toEqual(["bad"]),
+    );
+  });
 });

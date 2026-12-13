@@ -1,6 +1,11 @@
-import type { AgentSession, SessionMessage } from "@cuatoi/web-agent-core";
+import type { AgentSession, SessionMessage, ToolSourceFailure } from "@cuatoi/web-agent-core";
 import { ChatPanelProps } from "./chat-panel-props.js";
 import type { DemoWindowState } from "./types.js";
+
+/** A stable empty list. `_didTranscriptChange()` compares `toolSourceFailures`
+ *  by identity, so returning a fresh `[]` on every read would report a change
+ *  on every render and re-pin the scroll. */
+const NO_TOOL_SOURCE_FAILURES: ToolSourceFailure[] = [];
 
 /** The session-state facing surface of the panel: the retry marker, the
  *  demo/gallery-only setters and the read-through accessors over
@@ -172,6 +177,12 @@ export abstract class ChatPanelState extends ChatPanelProps {
     this.requestUpdate();
   }
 
+  /** Optional tool sources that failed to load. `[]` when the session state
+   *  has none, or carries no such field (an older core, a test mock). */
+  get toolSourceFailures(): ToolSourceFailure[] {
+    return this._state?.toolSourceFailures ?? NO_TOOL_SOURCE_FAILURES;
+  }
+
   get usage() {
     return {
       tokens: this._state?.contextWindow?.used ?? 0,
@@ -199,6 +210,7 @@ export abstract class ChatPanelState extends ChatPanelProps {
       this.error,
       this._transientWarning,
       this._dismissalRevision,
+      this.toolSourceFailures,
       this._debugOpen,
       this._configOpen,
       this._openScreen,

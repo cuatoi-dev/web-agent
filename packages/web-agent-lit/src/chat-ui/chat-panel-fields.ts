@@ -186,6 +186,11 @@ export abstract class ChatPanelFields extends Component {
    *  report its size, and `updated()` needs to know that a render happens to
    *  change the transcript's height. */
   protected _dismissalRevision = 0;
+  /** Tool-source failures the user dismissed, keyed on object identity. Core
+   *  builds a new failure object on every provider load, so a reload that
+   *  fails again shows a new notice. Panel-local, never persisted. Dismissing
+   *  one also bumps `_dismissalRevision`. */
+  protected _dismissedSourceFailures = new WeakSet<object>();
 
   /** The default registry's stylesheet, rendered as a child of this panel so
    *  the rules live in the panel's own tree — the document, or a host's shadow

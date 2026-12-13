@@ -51,6 +51,7 @@ export type {
   SessionMessage,
   SessionMessagePart,
   SessionState,
+  ToolSourceFailure,
 } from "./controller.types.js";
 
 export function createAgentSession(config: SessionConfig): AgentSession {
@@ -73,6 +74,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     resolvedTools: [],
     loadedProviders: [],
     registrySkills: [],
+    toolSourceFailures: [],
 
     activeSessionId: "",
     sessionTransition: undefined,
@@ -158,6 +160,11 @@ export function createAgentSession(config: SessionConfig): AgentSession {
       void Promise.allSettled(result.loaded.map((p) => p.dispose?.()) as Promise<void>[]);
       return false;
     }
+    st.toolSourceFailures = result.failures.map((f) => ({
+      name: f.provider.name,
+      label: f.provider.label,
+      message: f.error instanceof Error ? f.error.message : String(f.error),
+    }));
     st.providerTools = result.tools;
     st.loadedProviders = result.loaded;
     // Providers can also register attachmentProviders — rebuild agentConfig
@@ -172,6 +179,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
       // window must not be orphaned onto a `cm` this rebuild throws away.
       initAgent(st, { preserveJournal: true });
     }
+    notifyListeners(st);
     return true;
   }
 
@@ -341,6 +349,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
       const attachmentProvidersToDispose = effectiveAttachmentProviders(st);
       const toDispose = st.loadedProviders;
       st.loadedProviders = [];
+      st.toolSourceFailures = [];
       void Promise.allSettled(toDispose.map((p) => p.dispose?.()) as Promise<void>[]);
       for (const p of attachmentProvidersToDispose) {
         try { p.dispose?.(); } catch (err) { console.error("[attachments] dispose failed:", err); }

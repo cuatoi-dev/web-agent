@@ -253,4 +253,17 @@ describe("per-server apiKey, headers, and shared options", () => {
     );
     expect(authHeaders).toEqual([["authorization", "Basic server"]]);
   });
+
+  it('each provider carries the label MCP server "<name>"', () => {
+    const servers: McpServerConfig[] = [
+      { name: "a", description: "desc a", url: "http://x/a", required: true },
+      { name: "b", description: "desc b", url: "http://x/b", required: false },
+    ];
+    const providers = mcpToolProviders(servers);
+
+    expect(providers.map((p) => p.label)).toEqual([
+      'MCP server "a"',
+      'MCP server "b"',
+    ]);
+  });
 });

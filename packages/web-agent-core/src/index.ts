@@ -214,4 +214,5 @@ export {
   type AvailableTool,
   type SessionEvent,
   type QueuedMessage,
+  type ToolSourceFailure,
 } from "./controller.js";

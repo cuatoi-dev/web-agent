@@ -74,6 +74,17 @@ export interface QueuedMessage {
   source?: { kind: "schedule"; name: string };
 }
 
+/** One optional tool provider that failed to load at session start (or on an
+ *  `updateConfig()` reload). The session runs without that provider's tools. */
+export interface ToolSourceFailure {
+  /** The provider's `name`. */
+  name: string;
+  /** The provider's `label`, when it set one. */
+  label?: string;
+  /** The load error's `message`, or `String(error)` for a non-Error rejection. */
+  message: string;
+}
+
 export interface SessionState {
   messages: SessionMessage[];
   sessions: SessionMeta[];
@@ -95,6 +106,10 @@ export interface SessionState {
   /** Id of the turn currently in flight (undefined when idle). Lets the
    * UI attach a mid-turn "working" indicator to the right turn. */
   inProgressTurnId?: string;
+  /** Optional tool providers that failed to load for this session. Always
+   *  present; `[]` when every provider loaded. Replaced on every applied
+   *  provider load, and cleared by `dispose()`. */
+  toolSourceFailures: ToolSourceFailure[];
 }
 
 export interface SessionConfig extends Partial<AgentConfig> {

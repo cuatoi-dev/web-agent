@@ -51,6 +51,7 @@ export function mcpToolProviders(
     let session: McpClientSession | undefined;
     return {
       name: server.name,
+      label: `MCP server "${server.name}"`,
       required: server.required,
       async load(): Promise<CustomToolDef[]> {
         const hasHeaders =

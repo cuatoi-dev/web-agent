@@ -107,6 +107,10 @@ export interface CustomToolDef {
 export interface ToolProvider {
   /** Short id, used in log and error text. */
   name: string;
+  /** Human name for the source, used in user-facing messages, for example
+   *  `MCP server "crm"`. Optional: without it, messages say
+   *  `Tool source "<name>"`. */
+  label?: string;
   /** true → a load failure is a hard startup error. false → logged and skipped. */
   required: boolean;
   /** Called at session start, and again for a new list passed to `updateConfig()`. */

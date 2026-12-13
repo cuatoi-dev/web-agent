@@ -1,6 +1,5 @@
-import { html, nothing } from "../ui/template.js";
 import type { SessionMessage } from "@cuatoi/web-agent-core";
-import { ChatPanelComposer } from "./chat-panel-composer.js";
+import { ChatPanelNotices } from "./chat-panel-notices.js";
 
 /** How many rendered rows the panel keeps when the host sets no
  *  `config.messageWindow`. */
@@ -19,10 +18,10 @@ const TOP_THRESHOLD_PX = 80;
  *  400 ms, so 900 leaves 500 ms of visible loader. */
 const LOADER_MIN_MS = 900;
 
-/** The failure notices, the scroll pin and the message window —
- *  everything that decides which slice of the transcript is on screen. Moved
- *  verbatim out of chat-panel.ts. */
-export abstract class ChatPanelWindow extends ChatPanelComposer {
+/** The scroll pin and the failed-turn slot — everything that decides which
+ *  slice of the transcript is on screen. The one notice renderer and the
+ *  tool-source notices live in `chat-panel-notices.ts`. */
+export abstract class ChatPanelWindow extends ChatPanelNotices {
 
   /** The `failed` marker of the NEWEST turn, or `undefined` when the newest
    *  turn did not fail.
@@ -50,85 +49,6 @@ export abstract class ChatPanelWindow extends ChatPanelComposer {
     const msgs = this.messages;
     if (msgs.length === 0) return undefined;
     return msgs[msgs.length - 1].notice;
-  }
-
-  /** The one notice renderer — an assistant message that happens to be red,
-   *  not a container: transparent background, no border, no radius, vertical
-   *  padding only (same rule set as `.assistant`, message-view-styles.ts:46-55). Retry
-   *  renders only when the failure is retryable — absent from the DOM on a
-   *  terminal error, not present-and-disabled. Both actions are real
-   *  `<button>`s: accessible name, keyboard reachable, visible focus ring.
-   *
-   *  `tone` also selects the ARIA contract, because the same element is
-   *  reused as a turn progresses from retrying to failed. `status`/`polite`
-   *  while it is still working — an `alert` on every retry attempt is too
-   *  loud — and `alert` once the attempts are gone. The element is never
-   *  swapped, so the transcript does not shift under the reader. */
-  protected _renderNotice(spec: {
-    tone: "error" | "progress" | "info";
-    message: string;
-    retryable: boolean;
-    dots?: { attempt: number; maxRetries: number };
-    onRetry?: () => void;
-    onDismiss?: () => void;
-  }) {
-    const progress = spec.tone === "progress";
-    // `info` is a completed turn that carried no reply. It is not an
-    // alert, and it carries no icon — every candidate glyph risks an
-    // emoji-presentation or tofu render in a host font, and the sentence
-    // already carries the whole meaning, so nothing depends on the icon or
-    // on colour.
-    const isError = spec.tone === "error";
-    return html`
-      <div
-        class="wa-notice"
-        data-tone=${spec.tone}
-        role=${isError ? "alert" : "status"}
-        aria-live=${isError ? nothing : "polite"}
-      >
-        ${spec.tone === "info"
-          ? nothing
-          : html`<span class="wa-notice-icon" aria-hidden="true">${progress ? "↻" : "⚠"}</span>`}
-        <span class="wa-notice-msg">
-          ${spec.message}
-          ${spec.dots
-            ? html`<span class="wa-notice-dots" aria-hidden="true"
-                >${Array.from(
-                  { length: spec.dots.maxRetries },
-                  (_, i) =>
-                    html`<span
-                      class="wa-notice-dot"
-                      ?data-filled=${i < spec.dots!.attempt}
-                    ></span>`
-                )}</span
-              >`
-            : ""}
-          ${spec.retryable || spec.onDismiss
-            ? html`
-                <span class="wa-notice-actions">
-                  ${spec.retryable && spec.onRetry
-                    ? html`<button
-                        class="wa-notice-action wa-notice-retry"
-                        ?disabled=${this.running}
-                        @click=${spec.onRetry}
-                      >Retry</button>`
-                    : ""}
-                  ${spec.retryable && spec.onRetry && spec.onDismiss
-                    ? html`<span class="wa-notice-sep" aria-hidden="true">·</span>`
-                    : ""}
-                  ${spec.onDismiss
-                    ? html`<button
-                        class="wa-notice-action wa-notice-dismiss"
-                        aria-label="Dismiss"
-                        @click=${spec.onDismiss}
-                      >Dismiss</button>`
-                    : ""}
-                </span>
-              `
-            : ""}
-        </span>
-      </div>
-    `;
   }
 
   /** Exclusive: at most one of retrying / failed turn / provider error, below
