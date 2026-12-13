@@ -44,7 +44,7 @@
     width: auto;
     margin-top: 20px;
   }
-  #tab-skills, #tab-agents {
+  #tab-skills, #tab-agents, #tab-mcp {
     align-items: stretch;
   }
   h1 { font-size: 1.4rem; }
@@ -431,6 +431,27 @@
   .diff-list { margin: 0; padding-left: 20px; font-size: 13px; }
   #status { margin-top: 16px; min-height: 1.2em; }
   #status.error { border-left: 4px solid var(--wa-action-color-error); padding-left: 8px; }
+  /* MCP tab and Add/Edit MCP server dialog. Every colour is a --wa-* token. */
+  #tab-mcp h3 { font-size: 0.95rem; margin: 0; }
+  .mcp-meta { font-size: 13px; opacity: 0.82; word-break: break-all; }
+  .mcp-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .mcp-actions button { margin-top: 0; padding: 4px 12px; font-size: 13px; white-space: nowrap; }
+  .mcp-result {
+    margin: 0 16px 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px;
+    border: 1px solid var(--wa-border-color); overflow-wrap: anywhere;
+  }
+  .mcp-result[hidden] { display: none; }
+  .mcp-result.ok { border-color: var(--wa-action-color-success); color: var(--wa-action-color-success); }
+  .mcp-result.fail { border-color: var(--wa-action-color-error); color: var(--wa-action-color-error); }
+  .mcp-note { font-size: 13px; opacity: 0.82; margin: 12px 0 0; }
+  .mcp-dialog { max-width: min(540px, calc(100vw - 48px)); width: 100%; }
+  .mcp-dialog h2 { font-size: 15px; margin: 0 0 8px; }
+  .mcp-dialog label { margin: 10px 0 4px; }
+  .mcp-dialog .field-error { margin: 4px 0 0; font-size: 12px; }
+  .mcp-dialog .mcp-result { margin: 12px 0 0; }
+  .mcp-header-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-top: 6px; }
+  .mcp-header-row button { margin-top: 0; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+  .mcp-dialog .mcp-add-header-btn { margin-top: 8px; font-size: 13px; padding: 4px 10px; }
 </style>
 <div class="page">
   <h1>Web Agent options</h1>
@@ -440,6 +461,7 @@
     <button type="button" class="tab" role="tab" id="tab-btn-models" aria-controls="tab-models" aria-selected="false" tabindex="-1">Models</button>
     <button type="button" class="tab" role="tab" id="tab-btn-skills" aria-controls="tab-skills" aria-selected="false" tabindex="-1">Skills</button>
     <button type="button" class="tab" role="tab" id="tab-btn-agents" aria-controls="tab-agents" aria-selected="false" tabindex="-1">Agents</button>
+    <button type="button" class="tab" role="tab" id="tab-btn-mcp" aria-controls="tab-mcp" aria-selected="false" tabindex="-1">MCP</button>
   </div>
 
   <section role="tabpanel" id="tab-general" aria-labelledby="tab-btn-general">
@@ -481,6 +503,10 @@
     <button type="button" id="add-agent-btn" class="btn" disabled>Add agent</button>
   </div>
   <div class="cards" id="agent-cards"></div>
+  </section>
+
+  <section role="tabpanel" id="tab-mcp" aria-labelledby="tab-btn-mcp" hidden>
+  <div id="mcp-panel"></div>
   </section>
 </div>
 

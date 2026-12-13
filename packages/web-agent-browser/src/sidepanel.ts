@@ -55,6 +55,7 @@ import { toPublicModels } from "./lib/public-models";
 import { createModelSwitch } from "./lib/model-switch";
 import { sidePanelTools } from "./lib/sidepanel-tool-filter";
 import { brandMcpProviders } from "./lib/brand-mcp";
+import { readMcpStore } from "./lib/mcp-store";
 import { pageAgentTools } from "./lib/page-agent-tools";
 import { panelPageTools } from "./lib/panel-page-tools";
 import { createDebuggerSession } from "./lib/debugger-session";
@@ -110,6 +111,7 @@ function buildAgentPanel(
   agent: BrandAgent,
   brand: AgentBrand,
   models: ModelContext,
+  mcpBrandKeys: Readonly<Record<string, string>>,
   refreshTabState: () => Promise<void>,
   getMemoryEnabled: () => Record<string, boolean>,
   registerSync: (id: string, sync: PanelMemorySync) => void,
@@ -243,7 +245,7 @@ function buildAgentPanel(
       // first. A failed seed resolves, so the session still starts.
       { ...vfs, load: async () => { await seedHome; return vfs.load(); } },
     ].map(filterProvider),
-    ...brandMcpProviders(brand, agent),
+    ...brandMcpProviders(brand, agent, { brandKeys: mcpBrandKeys }),
   ];
   // Path, type, model, imageInput, the kebab list (enabled models)
   // and the tool providers, before the element is connected. A pick in the
@@ -336,11 +338,12 @@ function buildAgentPanel(
 }
 
 async function main(): Promise<void> {
-  const [settings, brand, store, modelStore] = await Promise.all([
+  const [settings, brand, store, modelStore, mcpStore] = await Promise.all([
     getSettings(),
     requestBrand(),
     readAgentStore(chromeAgentStorage),
     readModelStore(),
+    readMcpStore(),
   ]);
   // A stored edit or user agent reaches the panel through the
   // merged brand, read once here; a change saved while the panel is open
@@ -422,6 +425,7 @@ async function main(): Promise<void> {
           a,
           merged,
           models,
+          mcpStore.brandKeys,
           refreshTabState,
           () => memoryEnabled,
           (id, sync) => {

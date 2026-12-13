@@ -217,21 +217,23 @@ test.describe("Saved skills", () => {
     await expect(page.locator("#theme")).toHaveValue("wa2-dark");
   });
 
-  test("T1: tab bar displays General, Models, Skills, Agents; keyboard cycles all four and reload returns to General", async ({ context, extensionId }) => {
+  test("T1: tab bar displays General, Models, Skills, Agents, MCP; keyboard cycles all five and reload returns to General", async ({ context, extensionId }) => {
     const page = await context.newPage();
     await openOptions(page, extensionId);
 
-    await expect(page.locator(".tab")).toHaveText(["General", "Models", "Skills", "Agents"]);
+    await expect(page.locator(".tab")).toHaveText(["General", "Models", "Skills", "Agents", "MCP"]);
     await expect(page.locator("#tab-btn-general")).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#tab-btn-models")).toHaveAttribute("aria-selected", "false");
     await expect(page.locator("#tab-btn-skills")).toHaveAttribute("aria-selected", "false");
     await expect(page.locator("#tab-btn-agents")).toHaveAttribute("aria-selected", "false");
+    await expect(page.locator("#tab-btn-mcp")).toHaveAttribute("aria-selected", "false");
     await expect(page.locator('.tab[aria-selected="true"]')).toHaveCount(1);
     await expect(page.locator('.tab[aria-selected="true"]')).toHaveAttribute("tabindex", "0");
     await expect(page.locator("#tab-general")).toBeVisible();
     await expect(page.locator("#tab-models")).toBeHidden();
     await expect(page.locator("#tab-skills")).toBeHidden();
     await expect(page.locator("#tab-agents")).toBeHidden();
+    await expect(page.locator("#tab-mcp")).toBeHidden();
 
     await page.locator("#tab-btn-models").click();
     await expect(page.locator("#tab-btn-models")).toHaveAttribute("aria-selected", "true");
@@ -250,15 +252,19 @@ test.describe("Saved skills", () => {
     await expect(page.locator("#tab-agents")).toBeVisible();
 
     await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#tab-btn-mcp")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#tab-mcp")).toBeVisible();
+
+    await page.keyboard.press("ArrowRight");
     await expect(page.locator("#tab-btn-general")).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#tab-general")).toBeVisible();
 
     await page.keyboard.press("ArrowLeft");
-    await expect(page.locator("#tab-btn-agents")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#tab-btn-mcp")).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Home");
     await expect(page.locator("#tab-btn-general")).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("End");
-    await expect(page.locator("#tab-btn-agents")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#tab-btn-mcp")).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#tab-general")).toBeHidden();
 
     await page.reload();

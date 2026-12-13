@@ -136,7 +136,7 @@ it (`src/lib/brand-capabilities.ts:19-22`). To add a skill, see
 ## Choose the models and the theme
 
 The options page opens on **General**. Choose **Theme** there and select
-**Save**. The other tabs are **Models**, **Skills**, and **Agents**.
+**Save**. The other tabs are **Models**, **Skills**, **Agents**, and **MCP**.
 
 1. The **Models** tab shows one row per provider and its models under it.
    Models that share an endpoint and a wire format in `brand/model.yml` form
@@ -201,6 +201,28 @@ tab (`src/lib/saved-skills.ts`).
 The page reads the list when it opens and after each delete
 (`src/options.ts:243`, `src/lib/saved-skills.ts:100-112`). If an agent saves a skill while the options page is
 open, reopen the page to see it.
+
+## Manage MCP servers
+
+The **MCP** tab lists the remote MCP (Model Context Protocol) servers: first
+the brand's servers, marked **Brand**, then your own, marked **Mine**. Each row
+shows the URL, the key state, and the agents that use the server.
+
+- **Test** connects to the server and lists its tools.
+- **Key**, on a brand server, stores your own key in place of the brand's key.
+  Save an empty field to use the brand's key again.
+- **+ Add MCP server** adds a server: a name that no other server has, a
+  description, the URL, an optional API (application programming interface)
+  key, and optional extra headers. Chrome asks you to allow the server's
+  origin when you select **Save** or **Test**.
+- **Edit** and **Delete** change or remove your own server.
+
+The extension encrypts stored keys. A change applies when the side panel next
+loads. A brand server reaches an agent when the brand's agent file names it.
+Your own servers are stored and tested here, but no agent uses them yet.
+
+When the brand sets `lockMcp: true`, you cannot add a server. **Test** and
+**Key** still work.
 
 ## See your agents
 

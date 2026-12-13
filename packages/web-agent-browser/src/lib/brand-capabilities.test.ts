@@ -128,7 +128,7 @@ describe("resolveAgent", () => {
     description: "D",
     instructions: "I",
     tools: "*",
-    skills: "*",
+    skills: "*", mcp: {},
   };
   const tesagent: BrandAgent = {
     id: "tesagent",
@@ -136,7 +136,7 @@ describe("resolveAgent", () => {
     description: "D",
     instructions: "I",
     tools: "*",
-    skills: "*",
+    skills: "*", mcp: {},
   };
   const brand: AgentBrand = { ...EMPTY_BRAND, agents: [chromagent, tesagent], defaultAgent: "chromagent" };
 

@@ -12,6 +12,10 @@ function brandWith(endpoint: string, apiKey?: string): AgentBrand {
     tools: {},
     skills: {},
     options: {},
+    skillDefs: [],
+    hosts: [],
+    themes: [],
+    mcp: [],
     models: [
       {
         id: "a",

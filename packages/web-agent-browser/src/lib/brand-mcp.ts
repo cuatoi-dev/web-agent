@@ -25,7 +25,9 @@ export function brandMcpProviders(
     if (!Object.prototype.hasOwnProperty.call(agent.mcp, server.name)) return [];
     const { tools, excludeTools } = agent.mcp[server.name];
     const prefix = `${sanitizeServerName(server.name)}_`;
-    return mcpToolProviders([server], {
+    const override = options.brandKeys?.[server.name]?.trim();
+    const effectiveServer = override ? { ...server, apiKey: override } : server;
+    return mcpToolProviders([effectiveServer], {
       // The extension page's CSP blocks AJV code generation, so tool
       // output schemas are not compiled.
       jsonSchemaValidator: skipOutputValidation,

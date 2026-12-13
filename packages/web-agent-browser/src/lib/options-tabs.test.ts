@@ -178,3 +178,30 @@ describe("options-tabs with four tabs", () => {
     expectActive(tabs, panels, 3);
   });
 });
+
+describe("options-tabs with five tabs", () => {
+  function setupFiveTabsFixture() {
+    const fixture = setupFourTabsFixture();
+    const tab = document.createElement("button");
+    tab.textContent = "MCP";
+    const panel = document.createElement("section");
+    document.body.append(tab, panel);
+    return { tabs: [...fixture.tabs, tab], panels: [...fixture.panels, panel] };
+  }
+  const press = (tab: HTMLElement, key: string) =>
+    tab.dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true }));
+
+  it("ArrowRight reaches MCP and wraps, ArrowLeft wraps back, End selects MCP", () => {
+    const { tabs, panels } = setupFiveTabsFixture();
+    mountTabs(tabs, panels);
+    for (let i = 0; i < 4; i++) press(tabs[i], "ArrowRight");
+    expectActive(tabs, panels, 4);
+    press(tabs[4], "ArrowRight");
+    expectActive(tabs, panels, 0);
+    press(tabs[0], "ArrowLeft");
+    expectActive(tabs, panels, 4);
+    press(tabs[4], "Home");
+    press(tabs[0], "End");
+    expectActive(tabs, panels, 4);
+  });
+});

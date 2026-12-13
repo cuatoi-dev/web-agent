@@ -44,7 +44,7 @@ const TESAGENT: BrandAgent = {
   // Ends with a newline, as in brand.json from YAML block scalar (|)
   instructions: "You are Tesagent, a test agent.\n",
   tools: "*",
-  skills: "*",
+  skills: "*", mcp: {},
 };
 
 const listed: ListedAgent = {
@@ -152,7 +152,7 @@ describe("agent-edit-rules", () => {
       description: "Desc",
       instructions: "Line 1\nLine 2\n",
       tools: "*",
-      skills: "*",
+      skills: "*", mcp: {},
     };
     const agentListed: ListedAgent = {
       ...brandWithNewline,
@@ -263,6 +263,8 @@ describe("agent-edit-rules", () => {
       ...analyst,
       origin: "user",
       edited: false,
+      model: undefined,
+      mcp: {},
     };
     const draft = {
       ...draftFromAgent(agent),
@@ -295,7 +297,7 @@ describe("agent-edit-rules", () => {
       description: "d",
       instructions: "i",
       tools: "*",
-      skills: "*",
+      skills: "*", mcp: {},
       origin: "user",
       edited: false,
     };

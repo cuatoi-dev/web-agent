@@ -128,6 +128,28 @@ describe("brandMcpProviders", () => {
     );
   });
 
+  it("a brandKeys override replaces the brand apiKey", async () => {
+    const providers = brandMcpProviders(brand, agent({ "cat-store": { tools: "*", excludeTools: [] } }), {
+      connect,
+      brandKeys: { "cat-store": "override-key" },
+    });
+    await providers[0].load();
+    expect(connect).toHaveBeenCalledWith(
+      "cat-store",
+      ORDERS.url,
+      expect.objectContaining({ apiKey: "override-key" }),
+    );
+  });
+
+  it("a blank brandKeys override falls back to the brand apiKey", async () => {
+    const providers = brandMcpProviders(brand, agent({ "cat-store": { tools: "*", excludeTools: [] } }), {
+      connect,
+      brandKeys: { "cat-store": "  " },
+    });
+    await providers[0].load();
+    expect(connect).toHaveBeenCalledWith("cat-store", ORDERS.url, expect.objectContaining({ apiKey: "k1" }));
+  });
+
   it("a server name that is not in brand.mcp is skipped", () => {
     expect(
       brandMcpProviders(brand, agent({ ghost: { tools: "*", excludeTools: [] } }), { connect }),

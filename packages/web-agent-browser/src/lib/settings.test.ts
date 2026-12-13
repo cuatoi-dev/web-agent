@@ -127,8 +127,8 @@ describe("settings", () => {
   });
 
   it("a stored id that names no agent resolves to the default agent", async () => {
-    const chromagent: BrandAgent = { id: "chromagent", displayName: "Chromagent", description: "D", instructions: "I", tools: "*", skills: "*" };
-    const tesagent: BrandAgent = { id: "tesagent", displayName: "tesagent", description: "D", instructions: "I", tools: "*", skills: "*" };
+    const chromagent: BrandAgent = { id: "chromagent", displayName: "Chromagent", description: "D", instructions: "I", tools: "*", skills: "*", mcp: {} };
+    const tesagent: BrandAgent = { id: "tesagent", displayName: "tesagent", description: "D", instructions: "I", tools: "*", skills: "*", mcp: {} };
     const withAgents: AgentBrand = { ...EMPTY_BRAND, agents: [chromagent, tesagent], defaultAgent: "chromagent" };
     store["sidePanelAgent"] = "removed_agent";
     expect(resolveAgent(withAgents, await getLastAgentId())).toBe(chromagent);

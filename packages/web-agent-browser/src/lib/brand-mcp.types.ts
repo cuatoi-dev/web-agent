@@ -29,4 +29,6 @@ export interface BrandMcpProviderOptions {
   /** Test seam: replaces the network connect. Defaults to
    *  `connectMcpClient` inside `mcpToolProviders`. */
   connect?: (name: string, url: string, options?: ConnectMcpOptions) => Promise<McpClientSession>;
+  /** Opened user key overrides per brand server name (`mcpBrandKeys`). */
+  brandKeys?: Readonly<Record<string, string>>;
 }

@@ -56,7 +56,7 @@ const CHROMAGENT: BrandAgent = {
   description: "Your Personal Assistant",
   instructions: "You are Chromagent, a helpful personal assistant.\n",
   tools: "*",
-  skills: "*",
+  skills: "*", mcp: {},
   excludeSkills: ["test_plan"],
 };
 
@@ -66,7 +66,7 @@ const TESAGENT: BrandAgent = {
   description: "Test agent — website testing and Playwright scripts",
   instructions: "You are Tesagent, a test agent.\n",
   tools: "*",
-  skills: "*",
+  skills: "*", mcp: {},
 };
 
 function brand(options: { lockModel?: boolean } = {}): AgentBrand {

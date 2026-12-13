@@ -137,8 +137,9 @@ The keys in this section go in `plugin.yml`, not in an agent file.
   Picking a provider fills in the endpoint, the format and, for Anthropic,
   OpenAI, DeepSeek and Google AI, its current models.
 - `lockMcp` (boolean, default `false`) — the build copies it to
-  `dist/brand.json` as `options.lockMcp`. A value that is not `true` or
-  `false` fails the build.
+  `dist/brand.json` as `options.lockMcp`. When `true`, the **MCP** tab of the
+  options page does not let the user add a server. The user can still set a key
+  for a brand server. A value that is not `true` or `false` fails the build.
 
 ### Extra hosts
 

@@ -24,6 +24,18 @@ import { openBrandKeyDialog } from "./lib/brand-key-dialog";
 import { openProviderDialog } from "./lib/provider-dialog";
 import { openModelDeleteDialog } from "./lib/model-delete-dialog";
 import { deleteDialogMessage, deleteDialogTitle } from "./lib/provider-form-rules";
+import {
+  brandServerNames,
+  deleteUserMcpServer,
+  readMcpStore,
+  saveUserMcpServer,
+  setMcpBrandKey,
+  writeMcpStore,
+} from "./lib/mcp-store";
+import { renderMcpTab } from "./lib/mcp-tab";
+import { openMcpServerDialog } from "./lib/mcp-server-dialog";
+import { openMcpKeyDialog } from "./lib/mcp-key-dialog";
+import type { McpStore, UserMcpServer } from "./lib/mcp-store.types";
 import type { AgentBrand, ModelRef, ModelStore } from "./lib/types";
 import type { ResultLine } from "./lib/model-test.types";
 
@@ -31,10 +43,13 @@ const tabGeneral = document.getElementById("tab-btn-general") as HTMLButtonEleme
 const tabModels = document.getElementById("tab-btn-models") as HTMLButtonElement;
 const tabSkills = document.getElementById("tab-btn-skills") as HTMLButtonElement;
 const tabAgents = document.getElementById("tab-btn-agents") as HTMLButtonElement;
+const tabMcp = document.getElementById("tab-btn-mcp") as HTMLButtonElement;
 const panelGeneral = document.getElementById("tab-general") as HTMLElement;
 const panelModels = document.getElementById("tab-models") as HTMLElement;
 const panelSkills = document.getElementById("tab-skills") as HTMLElement;
 const panelAgents = document.getElementById("tab-agents") as HTMLElement;
+const panelMcp = document.getElementById("tab-mcp") as HTMLElement;
+const mcpPanel = document.getElementById("mcp-panel") as HTMLDivElement;
 const agentCards = document.getElementById("agent-cards") as HTMLDivElement;
 const modelTable = document.getElementById("model-table") as HTMLTableElement;
 const modelCount = document.getElementById("model-count") as HTMLParagraphElement;
@@ -230,16 +245,54 @@ void init();
 // The skills list paints from its own storage read, independently of the
 // settings above: a slow or failing settings read must not leave the section
 // blank, and neither read depends on the other.
-mountTabs([tabGeneral, tabModels, tabSkills, tabAgents], [panelGeneral, panelModels, panelSkills, panelAgents]);
+mountTabs(
+  [tabGeneral, tabModels, tabSkills, tabAgents, tabMcp],
+  [panelGeneral, panelModels, panelSkills, panelAgents, panelMcp],
+);
 
 void (async () => {
-  const [brand, store, modelStore, settings] = await Promise.all([
+  const [brand, store, modelStore, settings, initialMcpStore] = await Promise.all([
     brandForThisContext(),
     readAgentStore(chromeAgentStorage),
     readModelStore(),
     getSettings(),
+    readMcpStore(),
   ]);
-  const mergedAgents = listAgents(brand, store.edits, store.users);
+  let mergedAgents = listAgents(brand, store.edits, store.users);
+  let currentMcpStore: McpStore = initialMcpStore;
+  const openServerDialog = async (server?: UserMcpServer): Promise<void> => {
+    const saved = await openMcpServerDialog({
+      server,
+      brandNames: brandServerNames(brand),
+      userServers: currentMcpStore.servers,
+    });
+    if (saved) await commitMcp(saveUserMcpServer(currentMcpStore, saved));
+  };
+  const paintMcp = (mcpStore: McpStore): void => {
+    currentMcpStore = mcpStore;
+    renderMcpTab(mcpPanel, brand, mcpStore, mergedAgents, {
+      onAdd: () => {
+        void openServerDialog();
+      },
+      onEdit: (server) => {
+        void openServerDialog(server);
+      },
+      onDelete: (server) => {
+        void commitMcp(deleteUserMcpServer(currentMcpStore, server.id));
+      },
+      onKey: (server) => {
+        void openMcpKeyDialog({ name: server.name, url: server.url }).then((value) => {
+          if (value === null) return;
+          void commitMcp(setMcpBrandKey(currentMcpStore, server.name, value));
+        });
+      },
+    });
+  };
+  const commitMcp = async (next: McpStore): Promise<void> => {
+    await writeMcpStore(next);
+    paintMcp(next);
+  };
+  paintMcp(currentMcpStore);
   await renderSkills(skillList, chromeSkillStorage, mergedAgents);
   await mountAgentEditor({
     container: agentCards,
@@ -259,7 +312,9 @@ void (async () => {
     // The removed private skills must not linger on the Skills tab.
     onAgentDeleted: async () => {
       const fresh = await readAgentStore(chromeAgentStorage);
-      await renderSkills(skillList, chromeSkillStorage, listAgents(brand, fresh.edits, fresh.users));
+      mergedAgents = listAgents(brand, fresh.edits, fresh.users);
+      await renderSkills(skillList, chromeSkillStorage, mergedAgents);
+      paintMcp(currentMcpStore);
     },
   });
 })();

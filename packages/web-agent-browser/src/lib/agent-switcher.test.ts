@@ -5,7 +5,7 @@ import { createAgentSwitcher, orderAgents, type SwitchablePanel } from "./agent-
 import type { AgentBrand, BrandAgent } from "./types";
 
 function agent(id: string, displayName: string): BrandAgent {
-  return { id, displayName, description: `${displayName} description`, instructions: "I", tools: "*", skills: "*" };
+  return { id, displayName, description: `${displayName} description`, instructions: "I", tools: "*", skills: "*", mcp: {} };
 }
 const chromagent = agent("chromagent", "Chromagent");
 const tesagent = agent("tesagent", "tesagent");

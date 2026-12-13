@@ -3,8 +3,8 @@ import { mountAgentCombo } from "./agent-combo";
 import type { BrandAgent } from "./types";
 
 const agents: BrandAgent[] = [
-  { id: "chromagent", displayName: "Chromagent", description: "Your Personal Assistant", instructions: "I", tools: "*", skills: "*" },
-  { id: "tesagent", displayName: "tesagent", description: "Tests websites", instructions: "I", tools: "*", skills: "*" },
+  { id: "chromagent", displayName: "Chromagent", description: "Your Personal Assistant", instructions: "I", tools: "*", skills: "*", mcp: {} },
+  { id: "tesagent", displayName: "tesagent", description: "Tests websites", instructions: "I", tools: "*", skills: "*", mcp: {} },
 ];
 
 describe("mountAgentCombo", () => {
