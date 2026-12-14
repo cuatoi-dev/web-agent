@@ -5,6 +5,7 @@ import type { TurnFlushRecord } from "./loop/session-lifecycle.js";
 import { buttonToMessage, formSubmitToMessage } from "./ui-blocks/bridge.js";
 import { setMockScript } from "./transport/registry.js";
 import type { CustomToolDef, ToolOutcome, SkillDef, ToolContext } from "./tools/build-tools.js";
+import type { ToolProvider } from "./tools/tool-provider.js";
 import { defaultTools, schedulerTools } from "./tools/builders.js";
 import { IdbSessionStore } from "./loop/session-store.js";
 import type { SessionMeta, SessionStore, SessionRecordRange, SessionRecordPage } from "./loop/session-store.js";
@@ -5089,6 +5090,58 @@ describe("compaction UI signal", () => {
       expect(state.error).toBeUndefined();
       expect(state.messages).toEqual([]);
       session.dispose();
+    });
+
+    it("createSession keeps a required tool provider load failure", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const provider: ToolProvider = {
+        name: "bad-prov",
+        required: true,
+        load: async () => {
+          await Promise.resolve();
+          throw new TypeError("probe: required source unreachable");
+        },
+      };
+      const session = createAgentSession({ ...base, toolProviders: [provider] });
+      await expect(session.initPromise).rejects.toThrow(/Required tool provider/);
+      const before = session.getState().error;
+      expect(before).toContain("probe: required source unreachable");
+
+      await session.createSession();
+      expect(session.getState().error).toBe(before);
+      session.dispose();
+      errorSpy.mockRestore();
+    });
+
+    it("a successful tool provider reload clears the kept provider error", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const bad: ToolProvider = {
+        name: "bad-prov",
+        required: true,
+        load: () => Promise.reject(new Error("failed")),
+      };
+      const good: ToolProvider = {
+        name: "good-prov",
+        required: true,
+        load: () => Promise.resolve([{
+          name: "good_tool",
+          description: "Good tool",
+          inputSchema: { type: "object", properties: {} },
+          execute: () => Promise.resolve({ content: "ok" }),
+        }]),
+      };
+      const session = createAgentSession({ ...base, toolProviders: [bad] });
+      await expect(session.initPromise).rejects.toThrow(/Required tool provider/);
+      expect(session.getState().error).toBeDefined();
+
+      session.updateConfig({ toolProviders: [good] });
+      await vi.waitFor(() => expect(session.getState().error).toBeUndefined());
+      expect(session.availableTools().map((t) => t.name)).toContain("good_tool");
+
+      await session.createSession();
+      expect(session.getState().error).toBeUndefined();
+      session.dispose();
+      errorSpy.mockRestore();
     });
   });
 

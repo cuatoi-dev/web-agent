@@ -73,6 +73,10 @@ export interface SessionRuntime {
   running: boolean;
   queuedMessages: QueuedMessage[];
   error: string | undefined;
+  /** The last required tool-provider load failure, while it is still true.
+   *  `createSession()` keeps it visible in `error`; cleared when a later
+   *  provider load succeeds. */
+  providerError: string | undefined;
   usage: { input: number; output: number };
   sessions: SessionMeta[];
   toolBlocks: Map<string, RenderableBlock>;

@@ -227,8 +227,9 @@ export async function createSession(st: SessionRuntime): Promise<void> {
     st.activeCompactionRowId = undefined;
     st.queuedMessages = [];
     // A new session starts with no banner from the old one (for example
-    // "Turn was aborted." left behind when the user stopped a turn).
-    st.error = undefined;
+    // "Turn was aborted." left behind when the user stopped a turn), but a
+    // required tool-provider failure is still true: keep that one visible.
+    st.error = st.providerError;
     st.flushedJournalLength = 0;
     st.flushedSeq = 0;
     st.cm = new ContextManager(st.agentConfig.context);

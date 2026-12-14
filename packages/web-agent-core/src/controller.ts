@@ -82,6 +82,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     running: false,
     queuedMessages: [],
     error: undefined,
+    providerError: undefined,
     usage: { input: 0, output: 0 },
     sessions: [],
     toolBlocks: new Map(),
@@ -165,6 +166,12 @@ export function createAgentSession(config: SessionConfig): AgentSession {
       label: f.provider.label,
       message: f.error instanceof Error ? f.error.message : String(f.error),
     }));
+    // A successful load ends any earlier required-provider failure: forget
+    // it, and clear the visible error when that is what was showing.
+    if (st.providerError !== undefined && st.error === st.providerError) {
+      st.error = undefined;
+    }
+    st.providerError = undefined;
     st.providerTools = result.tools;
     st.loadedProviders = result.loaded;
     // Providers can also register attachmentProviders — rebuild agentConfig
@@ -216,6 +223,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
       const message = err instanceof Error ? err.message : String(err);
       console.error("[tools] tool provider startup failed:", err);
       st.error = message;
+      st.providerError = message;
       notifyListeners(st);
       throw err;
     }
@@ -249,6 +257,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
       const message = err instanceof Error ? err.message : String(err);
       console.error("[tools] tool provider reload failed:", err);
       st.error = message;
+      st.providerError = message;
       notifyListeners(st);
       return;
     }
