@@ -5143,6 +5143,48 @@ describe("compaction UI signal", () => {
       session.dispose();
       errorSpy.mockRestore();
     });
+
+    it("switchSession clears the error left by an aborted turn", async () => {
+      const d = deferredFetch();
+      const session = createAgentSession({ ...base, fetch: d.fn });
+      await session.initPromise;
+      const firstId = session.getState().activeSessionId;
+      await session.createSession();
+      expect(session.getState().activeSessionId).not.toBe(firstId);
+
+      const sending = session.send([{ type: "text", text: "hi" }]);
+      await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(1));
+      session.abort();
+      await sending;
+      expect(session.getState().error).toBe("Turn was aborted.");
+
+      await session.switchSession(firstId);
+      expect(session.getState().activeSessionId).toBe(firstId);
+      expect(session.getState().error).toBeUndefined();
+      session.dispose();
+    });
+
+    it("switchSession keeps a required tool provider load failure", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const provider: ToolProvider = {
+        name: "bad-prov",
+        required: true,
+        load: async () => {
+          await Promise.resolve();
+          throw new TypeError("probe: required source unreachable");
+        },
+      };
+      const session = createAgentSession({ ...base, toolProviders: [provider] });
+      await expect(session.initPromise).rejects.toThrow(/Required tool provider/);
+      const before = session.getState().error;
+      expect(before).toContain("probe: required source unreachable");
+
+      await session.switchSession("older-session");
+      expect(session.getState().activeSessionId).toBe("older-session");
+      expect(session.getState().error).toBe(before);
+      session.dispose();
+      errorSpy.mockRestore();
+    });
   });
 
   describe("State and message reference identity caching", () => {

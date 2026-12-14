@@ -143,6 +143,20 @@ async function rerun(
   return runPlan(panelPage, prompt, plan.length);
 }
 
+/** Runs a page action and waits until its response has finished loading.
+ *  `page_network` adds "(N ms)" only after Network.loadingFinished reaches
+ *  the extension, which can arrive after the page's own fetch has resolved. */
+async function actAndWaitForResponse(
+  sitePage: Page,
+  urlSuffix: string,
+  action: () => Promise<void>,
+): Promise<void> {
+  const responsePromise = sitePage.waitForResponse((r) => r.url().endsWith(urlSuffix));
+  await action();
+  const response = await responsePromise;
+  await response.finished();
+}
+
 test.describe("page_network, page_dialog and page_upload_file mock e2e", () => {
   test("N1 gate on all three tools before start_debugging", async ({ context, extensionId }) => {
     const worker = await getWorker(context);
@@ -186,10 +200,14 @@ test.describe("page_network, page_dialog and page_upload_file mock e2e", () => {
       { name: "refresh_tab", input: {} },
     ];
     const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const documentResponse = sitePage.waitForResponse(
+      (r) => r.url() === CHECKOUT_URL && r.request().resourceType() === "document",
+    );
     const results = await runPlan(panelPage, "Start debugging and reload tab.", 2);
 
     expect(results[1].text).toBe(`Reloaded tab #${tabId}.`);
     await sitePage.waitForLoadState("load");
+    await (await documentResponse).finished();
     await sitePage.evaluate(() => {
       document.getElementById("coupon-status")!.textContent = "Discount: kept";
     });
@@ -248,7 +266,7 @@ test.describe("page_network, page_dialog and page_upload_file mock e2e", () => {
     await runPlan(panelPage, "Start debugging.", 1);
 
     await sitePage.fill("#coupon", "x".repeat(150));
-    await sitePage.click("#apply-btn");
+    await actAndWaitForResponse(sitePage, "/api/coupon", () => sitePage.click("#apply-btn"));
     await expect(sitePage.locator("#coupon-status")).toHaveText("Error: 500");
 
     const results2 = await rerun(panelPage, [{ name: "page_network", input: { filter: "coupon" } }], "Filter coupon.");
@@ -314,7 +332,7 @@ test.describe("page_network, page_dialog and page_upload_file mock e2e", () => {
     const panelPage = await openPanel(context, extensionId, tabId, plan);
     await runPlan(panelPage, "Start debugging.", 1);
 
-    await sitePage.click("#load-totals-btn");
+    await actAndWaitForResponse(sitePage, "/api/totals", () => sitePage.click("#load-totals-btn"));
     await expect(sitePage.locator("#totals-status")).toContainText("service-worker");
 
     const results2 = await rerun(panelPage, [{ name: "page_network", input: {} }], "Show network log.");
@@ -520,7 +538,7 @@ test.describe("page_network, page_dialog and page_upload_file mock e2e", () => {
     expect(results[1].text).toContain("Cat Bed Deluxe");
 
     await sitePage.fill("#coupon", "SAVE10");
-    await sitePage.click("#apply-btn");
+    await actAndWaitForResponse(sitePage, "/api/coupon", () => sitePage.click("#apply-btn"));
     await expect(sitePage.locator("#coupon-status")).toHaveText("Discount: -$4.20");
 
     const results2 = await rerun(panelPage, [{ name: "page_network", input: { filter: "coupon" } }], "Filter coupon.");

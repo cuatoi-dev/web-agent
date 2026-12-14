@@ -280,6 +280,10 @@ export async function switchSession(st: SessionRuntime, id: string): Promise<voi
     st.activeSessionId = id;
   }
   st.scheduler.clearAll();
+  // A switch drops the error of the session we left (for example
+  // "Turn was aborted.") but keeps a still-true required tool-provider
+  // failure, the same way createSession does.
+  st.error = st.providerError;
   await refreshSessions(st);
   const switchedMeta = st.sessions.find((s) => s.id === id);
   st.todoStore.reset(switchedMeta?.todos ?? []);
