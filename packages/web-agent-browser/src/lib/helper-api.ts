@@ -22,21 +22,22 @@ function describeElement(el: Element): string {
   return name ? `${role} "${name}"` : role;
 }
 
-/** True when the walk from `node` up through parentNode, and from a ShadowRoot
- *  to its host, reaches `el`. Crosses open shadow boundaries. */
-export function composedContains(el: Element, node: Element | null): boolean {
-  let cur: Node | null = node;
-  while (cur) {
-    if (cur === el) return true;
-    cur = cur.parentNode ?? (cur instanceof ShadowRoot ? cur.host : null);
-  }
-  return false;
+/** The parent element, or a ShadowRoot's host when the node is a direct child
+ *  of the shadow root. */
+function parentElementOrShadowHost(el: Element): Element | null {
+  if (el.parentElement) return el.parentElement;
+  const parent = el.parentNode;
+  return parent instanceof ShadowRoot ? parent.host : null;
 }
 
-/** True when `hit` is a shadow host whose root we could not enter (a closed
- *  root) and its light DOM contains `el`. */
-export function isShadowHostOf(hit: Element, el: Element): boolean {
-  return hit.shadowRoot == null && composedContains(hit, el);
+/** The document or outermost shadow root that contains `node`. */
+function enclosingRoot(node: Node): Document | ShadowRoot | null {
+  let cur: Node | null = node;
+  while (cur) {
+    if (cur instanceof Document || cur instanceof ShadowRoot) return cur;
+    cur = cur.parentNode;
+  }
+  return null;
 }
 
 /** The centre of the element's content box, in this frame's coordinates.
@@ -62,21 +63,61 @@ function contentCenter(el: Element): { x: number; y: number } {
 }
 
 /** What is painted at the click point (the content-box centre), used to warn
- *  when a click may have landed on a covering element instead. Walks down open
- *  shadow roots the way Playwright's hit test does. `elementFromPoint` returns
- *  null outside the viewport, which is not covered. */
+ *  when a click may have landed on a covering element instead. Follows
+ *  Playwright 1.58.2's InjectedScript.expectHitTarget rule (Apache-2.0),
+ *  reimplemented here: collect the target's roots outward to the document,
+ *  hit-test from the document inward, then walk up through slots, parents and
+ *  shadow hosts. A null hit (outside the viewport) is not covered. */
 export function hitTest(el: Element): HitTestResult {
   const { x, y } = contentCenter(el);
-  let hit = el.ownerDocument.elementFromPoint(x, y);
-  while (hit != null && hit.shadowRoot != null) {
-    const inner = hit.shadowRoot.elementFromPoint?.(x, y) ?? null;
-    if (inner == null || inner === hit) break;
+  const view = el.ownerDocument.defaultView ?? window;
+
+  // 1. Collect the target's roots, from the target outward to the document.
+  const roots: (Document | ShadowRoot)[] = [];
+  let p: Element | null = el;
+  while (p) {
+    const root = enclosingRoot(p);
+    if (!root) break;
+    roots.push(root);
+    if (root instanceof Document) break;
+    p = root.host;
+  }
+
+  // 2. Hit-test from the document inward.
+  let hit: Element | null = null;
+  for (let i = roots.length - 1; i >= 0; i--) {
+    const root = roots[i];
+    const elements = Array.from(root.elementsFromPoint(x, y));
+    const single = root.elementFromPoint(x, y);
+    if (
+      single &&
+      elements[0] &&
+      parentElementOrShadowHost(single) === elements[0] &&
+      view.getComputedStyle(single).display === "contents"
+    ) {
+      elements.unshift(single);
+    }
+    if (elements[0] && elements[0].shadowRoot === root && elements[1] === single) {
+      elements.shift();
+    }
+    const inner = elements[0];
+    if (!inner) break;
     hit = inner;
+    const deeper = i > 0 ? roots[i - 1] : undefined;
+    const nextHost = deeper instanceof ShadowRoot ? deeper.host : null;
+    if (i > 0 && inner !== nextHost) break;
   }
-  if (!hit || hit === el || composedContains(el, hit) || isShadowHostOf(hit, el)) {
-    return { covered: false };
+  if (!hit) return { covered: false };
+
+  // 3. Walk up from the hit, through slots, parents and shadow hosts.
+  const chain: Element[] = [];
+  let cur: Element | null = hit;
+  while (cur && cur !== el) {
+    chain.push(cur);
+    cur = cur.assignedSlot ?? parentElementOrShadowHost(cur);
   }
-  return { covered: true, desc: describeElement(hit) };
+  if (cur === el) return { covered: false };
+  return { covered: true, desc: describeElement(chain[0] ?? el.ownerDocument.documentElement) };
 }
 
 export function describe(el: Element, ref: string): HelperDescribe {

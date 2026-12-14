@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, beforeAll, afterEach } from "vitest";
-import { composedContains, describe as helperDescribe, fillPrepare, hitTest, isShadowHostOf, readValue, setFiles, locator, iframeSelector } from "./helper-api";
+import { describe as helperDescribe, fillPrepare, hitTest, readValue, setFiles, locator, iframeSelector } from "./helper-api";
 import { selectPrepare, selectExecute } from "./helper-api-actions";
 
 // jsdom (as vendored by this vitest version) has no DataTransfer — a
@@ -90,19 +90,32 @@ describe("describe", () => {
 });
 
 describe("hitTest", () => {
-  // jsdom has no layout engine and does not implement elementFromPoint. The
-  // production logic under test is the comparison and the parent/shadow walk;
-  // the browser API itself is stubbed, the same way DataTransfer is above.
-  const doc = document as unknown as { elementFromPoint?: (x: number, y: number) => Element | null };
-  const original = doc.elementFromPoint;
+  // jsdom has no layout engine and does not implement elementFromPoint or
+  // elementsFromPoint. The production logic under test is the Playwright-style
+  // root walk and the slot/parent/shadow-host chain; the browser APIs are
+  // stubbed, the same way DataTransfer is above.
+  const doc = document as unknown as {
+    elementFromPoint?: (x: number, y: number) => Element | null;
+    elementsFromPoint?: (x: number, y: number) => Element[];
+  };
+  const originalSingle = doc.elementFromPoint;
+  const originalMany = doc.elementsFromPoint;
 
   function hitIs(el: Element | null): void {
+    doc.elementsFromPoint = () => (el ? [el] : []);
     doc.elementFromPoint = () => el;
   }
 
+  function stubRoot(root: ShadowRoot, elements: Element[], single: Element | null): void {
+    Object.defineProperty(root, "elementsFromPoint", { value: () => elements, configurable: true });
+    Object.defineProperty(root, "elementFromPoint", { value: () => single, configurable: true });
+  }
+
   afterEach(() => {
-    if (original === undefined) delete doc.elementFromPoint;
-    else doc.elementFromPoint = original;
+    if (originalSingle === undefined) delete doc.elementFromPoint;
+    else doc.elementFromPoint = originalSingle;
+    if (originalMany === undefined) delete doc.elementsFromPoint;
+    else doc.elementsFromPoint = originalMany;
   });
 
   it("is not covered when elementFromPoint returns the target itself", () => {
@@ -177,10 +190,11 @@ describe("hitTest", () => {
       toJSON() {},
     });
     let seen: { x: number; y: number } | undefined;
-    doc.elementFromPoint = (x: number, y: number) => {
+    doc.elementsFromPoint = (x: number, y: number) => {
       seen = { x, y };
-      return el;
+      return [el];
     };
+    doc.elementFromPoint = () => el;
     expect(hitTest(el)).toEqual({ covered: false });
     expect(seen).toEqual({ x: 206, y: 102 });
   });
@@ -192,38 +206,49 @@ describe("hitTest", () => {
     target.textContent = "Shadow Save";
     root.appendChild(target);
     document.body.appendChild(host);
-    doc.elementFromPoint = () => host;
-    Object.defineProperty(root, "elementFromPoint", {
-      value: () => target,
-      configurable: true,
-    });
+    hitIs(host);
+    stubRoot(root, [target, host], target);
     expect(hitTest(target)).toEqual({ covered: false });
   });
-});
 
-describe("composedContains and isShadowHostOf", () => {
-  it("composedContains crosses an open shadow root to the host", () => {
+  it("walks up from a shadow child to its host target", () => {
     const host = document.createElement("div");
     const inner = document.createElement("button");
     host.attachShadow({ mode: "open" }).appendChild(inner);
     document.body.appendChild(host);
-    expect(composedContains(host, inner)).toBe(true);
-    expect(composedContains(inner, host)).toBe(false);
+    hitIs(inner);
+    expect(hitTest(host)).toEqual({ covered: false });
   });
 
-  it("isShadowHostOf is true only for a host with no open root that contains the target", () => {
+  it("walks up through assignedSlot to a slotted target", () => {
     const host = document.createElement("div");
-    const inner = document.createElement("span");
-    host.appendChild(inner);
+    const root = host.attachShadow({ mode: "open" });
+    const button = document.createElement("button");
+    const slot = document.createElement("slot");
+    button.appendChild(slot);
+    root.appendChild(button);
+    const span = document.createElement("span");
+    span.textContent = "Slotted";
+    host.appendChild(span);
     document.body.appendChild(host);
-    expect(isShadowHostOf(host, inner)).toBe(true);
+    hitIs(span);
+    stubRoot(root, [span, button, host], span);
+    // jsdom assigns light DOM children to a default <slot> when it is connected.
+    expect(span.assignedSlot).not.toBeNull();
+    expect(hitTest(button)).toEqual({ covered: false });
+  });
 
-    const open = document.createElement("div");
-    open.attachShadow({ mode: "open" });
-    const light = document.createElement("span");
-    open.appendChild(light);
-    document.body.appendChild(open);
-    expect(isShadowHostOf(open, light)).toBe(false);
+  it("prepends a display:contents single element to the hit list", () => {
+    const target = document.createElement("button");
+    target.textContent = "Target";
+    const contents = document.createElement("span");
+    contents.setAttribute("role", "menuitem");
+    contents.textContent = "Extra";
+    contents.style.display = "contents";
+    document.body.append(target, contents);
+    doc.elementsFromPoint = () => [document.body];
+    doc.elementFromPoint = () => contents;
+    expect(hitTest(target)).toEqual({ covered: true, desc: 'menuitem "Extra"' });
   });
 });
 

@@ -351,6 +351,94 @@ test.describe("pointer actions mock e2e — page_click double-click and right-cl
     await context.close();
   });
 
+  test("slotted text and slotted span buttons get the click with no warning", async ({ context, extensionId }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Slotted Save" } },
+      { name: "page_click", input: { ref: "@Span Save" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Click Slotted Save and Span Save.", 4);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(/^Clicked \[\d+\] button "Slotted Save"\.$/);
+    expect(results[2].text).not.toContain("was covered by");
+    expect(results[3].isError).toBe(false);
+    expect(results[3].text).toMatch(/^Clicked \[\d+\] button "Span Save"\.$/);
+    expect(results[3].text).not.toContain("was covered by");
+    expect(await sitePage.locator("#slotted-status").textContent()).toBe("slotted-text: 1 · slotted-span: 1");
+    const phrases = await panelPage.locator("agent-chat-panel:not([hidden]) .tool-step-phrase").allTextContents();
+    expect(phrases).toContain('Tesagent clicked the button "Slotted Save"');
+    expect(phrases).toContain('Tesagent clicked the button "Span Save"');
+    await expect(panelPage.locator("agent-chat-panel:not([hidden]) .tool-step-phrase").filter({ hasText: "was on top" })).toHaveCount(0);
+
+    await context.close();
+  });
+
+  test("a shadow-root button covered by a document overlay warns about that overlay", async ({
+    context,
+    extensionId,
+  }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Shadow Doc Target" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Click Shadow Doc Target.", 3);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(
+      /^Clicked \[\d+\] button "Shadow Doc Target"\. Warning: \[\d+\] was covered by button "Doc Cover", so the click may have landed on that element instead\.$/,
+    );
+    const phrase = panelPage
+      .locator("agent-chat-panel:not([hidden]) .tool-step-phrase")
+      .filter({ hasText: 'Tesagent clicked the button "Shadow Doc Target", but the button "Doc Cover" was on top' });
+    await expect(phrase).toBeVisible();
+
+    await context.close();
+  });
+
+  test("a shadow-root button covered inside its own shadow root warns about that overlay", async ({
+    context,
+    extensionId,
+  }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Shadow Inner Target" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Click Shadow Inner Target.", 3);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(
+      /^Clicked \[\d+\] button "Shadow Inner Target"\. Warning: \[\d+\] was covered by button "Inner Cover", so the click may have landed on that element instead\.$/,
+    );
+    const phrase = panelPage
+      .locator("agent-chat-panel:not([hidden]) .tool-step-phrase")
+      .filter({ hasText: 'Tesagent clicked the button "Shadow Inner Target", but the button "Inner Cover" was on top' });
+    await expect(phrase).toBeVisible();
+
+    await context.close();
+  });
+
   test("refuses doubleClick with right button and invalid middle button through the real tool path", async ({
     context,
     extensionId,

@@ -36,7 +36,10 @@
     shadow-card { display: inline-block; margin-right: 8px; }
     #padded-wrap { position: relative; display: inline-block; margin-right: 8px; }
     #padded { padding: 8px 12px 8px 320px; }
-    #overlay { position: absolute; left: 328px; top: 2px; width: 80px; }
+    #overlay { position: absolute; left: 330px; top: 2px; width: 44px; padding: 4px 0; }
+    x-btn, covered-doc, covered-shadow { display: inline-block; margin-right: 8px; }
+    #covered-doc-wrap { position: relative; display: inline-block; margin-right: 8px; }
+    #doc-cover { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
     #delete-draft, #version { margin-right: 8px; }
   </style>
 </head>
@@ -71,6 +74,13 @@
 
   <h2>More controls</h2>
   <shadow-card></shadow-card>
+  <x-btn id="slotted-text">Slotted Save</x-btn>
+  <x-btn id="slotted-span"><span>Span Save</span></x-btn>
+  <div id="covered-doc-wrap">
+    <covered-doc></covered-doc>
+    <button id="doc-cover" type="button">Doc Cover</button>
+  </div>
+  <covered-shadow></covered-shadow>
   <div id="padded-wrap">
     <button id="padded" type="button">Padded</button>
     <button id="overlay" type="button">Overlay</button>
@@ -78,6 +88,7 @@
   <button id="delete-draft" type="button" data-agent-permission="ask" data-agent-permission-reason="Deletes a draft">Delete "draft"</button>
   <button id="version" type="button">Version 4.2</button>
   <div id="shadow-status" class="status">shadow: 0</div>
+  <div id="slotted-status" class="status">slotted-text: 0 · slotted-span: 0</div>
 
   <div id="context-menu" role="menu" hidden>
     <button type="button" role="menuitem" id="menu-open">Open</button>
@@ -143,6 +154,50 @@
       }
     }
     if (!customElements.get("shadow-card")) customElements.define("shadow-card", ShadowCard);
+
+    const slottedCounts = { "slotted-text": 0, "slotted-span": 0 };
+    const slottedStatus = document.getElementById("slotted-status");
+    function renderSlotted() {
+      slottedStatus.textContent = `slotted-text: ${slottedCounts["slotted-text"]} · slotted-span: ${slottedCounts["slotted-span"]}`;
+    }
+    class XBtn extends HTMLElement {
+      connectedCallback() {
+        if (this.shadowRoot) return;
+        const root = this.attachShadow({ mode: "open" });
+        const button = document.createElement("button");
+        button.type = "button";
+        button.appendChild(document.createElement("slot"));
+        root.appendChild(button);
+        button.addEventListener("click", () => {
+          const id = this.id;
+          slottedCounts[id] = (slottedCounts[id] ?? 0) + 1;
+          renderSlotted();
+        });
+      }
+    }
+    if (!customElements.get("x-btn")) customElements.define("x-btn", XBtn);
+
+    class CoveredDoc extends HTMLElement {
+      connectedCallback() {
+        if (this.shadowRoot) return;
+        const root = this.attachShadow({ mode: "open" });
+        const button = document.createElement("button");
+        button.type = "button";
+        button.id = "doc-target";
+        button.textContent = "Shadow Doc Target";
+        root.appendChild(button);
+      }
+    }
+    if (!customElements.get("covered-doc")) customElements.define("covered-doc", CoveredDoc);
+
+    class CoveredShadow extends HTMLElement {
+      connectedCallback() {
+        if (this.shadowRoot) return;
+        const root = this.attachShadow({ mode: "open" });
+        root.innerHTML = `<style>.wrap { position: relative; display: inline-block; } .cover { position: absolute; inset: 0; }</style><div class="wrap"><button id="inner-target" type="button">Shadow Inner Target</button><button id="inner-cover" class="cover" type="button">Inner Cover</button></div>`;
+      }
+    }
+    if (!customElements.get("covered-shadow")) customElements.define("covered-shadow", CoveredShadow);
   </script>
 </body>
 </html>
