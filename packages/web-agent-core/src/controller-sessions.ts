@@ -246,8 +246,22 @@ export async function createSession(st: SessionRuntime): Promise<void> {
   }
 }
 
+/** Stores what a running turn has written so far, as an aborted turn, in the
+ *  session that is still active. `switchSession` makes that turn stale, so its
+ *  own end-of-turn flush never runs. */
+function flushInterruptedTurn(st: SessionRuntime) {
+  if (st.cm.journal.length <= st.flushedJournalLength) return;
+  st.cm.journal[st.cm.journal.length - 1].meta.failed = {
+    message: "Turn was aborted.",
+    retryable: false,
+  };
+  flushTurn(st);
+}
+
 export async function switchSession(st: SessionRuntime, id: string): Promise<void> {
-  if (st.activeSessionId === id) return;
+  // With a switch or a new session pending, `activeSessionId` is about to
+  // change, so a request for it must wait and then decide: the last call wins.
+  if (!st.sessionTransition && st.activeSessionId === id) return;
   const previous = st.sessionTransition;
   let release!: () => void;
   const transition = new Promise<void>((resolve) => { release = resolve; });
@@ -255,7 +269,10 @@ export async function switchSession(st: SessionRuntime, id: string): Promise<voi
   try {
     if (previous) await previous;
     if (st.activeSessionId === id) return;
-    if (st.running) abort(st);
+    if (st.running) {
+      abort(st);
+      flushInterruptedTurn(st);
+    }
     // The old session's in-flight turn must not write into the session we
     // switch to: the epoch bump makes every later step of that turn stale.
     st.sessionEpoch++;
@@ -282,6 +299,8 @@ export async function switchSession(st: SessionRuntime, id: string): Promise<voi
       const nextCm = new ContextManager(st.agentConfig.context);
       nextCm.rehydrateState(journal, audit);
       st.cm = nextCm;
+      // The agent records each step into the manager it was built with.
+      st.initAgent({ preserveJournal: true });
       st.compactionRows = compactionRowsFromJournal(st, journal);
       st.activeSessionId = id;
     } else {

@@ -5186,7 +5186,8 @@ describe("compaction UI signal", () => {
       errorSpy.mockRestore();
     });
 
-    it("switchSession during a running turn drops that turn from the new session and store", async () => {
+    /** In-memory `SessionStore` that starts with one empty older session, `old`. */
+    function makeMemStore() {
       const metas: SessionMeta[] = [
         { id: "old", title: "old", titleManual: false, createdAt: 1, updatedAt: 1, messageCount: 0 },
       ];
@@ -5232,6 +5233,13 @@ describe("compaction UI signal", () => {
           return Promise.resolve();
         },
       };
+      return { store, records };
+    }
+
+    const storedText = (r: TurnFlushRecord[] | undefined) => JSON.stringify(r ?? []);
+
+    it("switchSession during a running turn drops that turn from the new session and store", async () => {
+      const { store, records } = makeMemStore();
       let toolStarted!: () => void;
       const started = new Promise<void>((r) => { toolStarted = r; });
       let releaseTool!: () => void;
@@ -5287,7 +5295,101 @@ describe("compaction UI signal", () => {
       expect(state.error).toBeUndefined();
       expect(state.messages).toEqual([]);
       expect(records.old ?? []).toEqual([]);
-      expect(records[workingId] ?? []).toEqual([]);
+      // The session left behind keeps what the turn had written: the question.
+      // The tool had not finished, so no step of it is stored.
+      expect(storedText(records[workingId])).toContain("long question");
+      const journal = (records[workingId] ?? []).flatMap((r) => r.journalDelta);
+      expect(journal.map((entry) => entry.msg.role)).toEqual(["user"]);
+      session.dispose();
+    });
+
+    const pingProvider: ToolProvider = {
+      name: "ping",
+      required: true,
+      load: () => Promise.resolve([{
+        name: "ping_tool",
+        description: "ping",
+        inputSchema: { type: "object", properties: {} },
+        execute: () => Promise.resolve({ content: "pong" }),
+      }]),
+    };
+
+    it("a tool turn after switching from history is shown, stored, audited and metered", async () => {
+      const { store, records } = makeMemStore();
+      const d = deferredFetch();
+      const session = createAgentSession({
+        ...base, persist: true, sessionStore: store, fetch: d.fn, toolProviders: [pingProvider],
+      });
+      await session.initPromise;
+      await session.createSession();
+      await session.switchSession("old");
+
+      const sending = session.send([{ type: "text", text: "question" }]);
+      await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(1));
+      const toolResp = mkToolResp("t1", "ping_tool");
+      toolResp.usage.input_tokens = 120000;
+      d.respond(0, toolResp);
+      await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(2));
+
+      // Live: the finished step is on screen between the two model calls.
+      expect(session.getState().messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+      expect(session.getState().contextWindow.used).toBeGreaterThan(1000);
+
+      session.abort();
+      await sending;
+      expect(session.getState().messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+      const stored = records.old ?? [];
+      expect(storedText(stored)).toContain("question");
+      expect(storedText(stored)).toContain("tool-call");
+      expect(storedText(stored)).toContain("tool-result");
+      expect(stored[stored.length - 1].audit.map((a) => a.name)).toEqual(["ping_tool"]);
+      session.dispose();
+    });
+
+    it("switchSession during a model request keeps the turn in the session it leaves", async () => {
+      const { store, records } = makeMemStore();
+      const d = deferredFetch();
+      const session = createAgentSession({
+        ...base, persist: true, sessionStore: store, fetch: d.fn, toolProviders: [pingProvider],
+      });
+      await session.initPromise;
+      await session.createSession();
+      const workingId = session.getState().activeSessionId;
+
+      const sending = session.send([{ type: "text", text: "my long question" }]);
+      await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(1));
+      d.respond(0, mkToolResp("t1", "ping_tool"));
+      await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(2));
+
+      await session.switchSession("old");
+      await sending;
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(session.getState().error).toBeUndefined();
+      expect(session.getState().messages).toEqual([]);
+      expect(records.old ?? []).toEqual([]);
+      expect(storedText(records[workingId])).toContain("my long question");
+      expect(storedText(records[workingId])).toContain("tool-result");
+
+      await session.switchSession(workingId);
+      const messages = session.getState().messages;
+      expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+      expect(messages[1].failed?.message).toBe("Turn was aborted.");
+      session.dispose();
+    });
+
+    it("switchSession back to the current session while a switch is pending wins", async () => {
+      const { store } = makeMemStore();
+      const session = createAgentSession({ ...base, persist: true, sessionStore: store });
+      await session.initPromise;
+      await session.createSession();
+      const currentId = session.getState().activeSessionId;
+
+      const away = session.switchSession("old");
+      const back = session.switchSession(currentId);
+      await Promise.all([away, back]);
+
+      expect(session.getState().activeSessionId).toBe(currentId);
       session.dispose();
     });
   });
