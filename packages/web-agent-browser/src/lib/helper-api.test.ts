@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, beforeAll, afterEach } from "vitest";
-import { describe as helperDescribe, fillPrepare, hitTest, readValue, setFiles, locator, iframeSelector } from "./helper-api";
+import { composedContains, describe as helperDescribe, fillPrepare, hitTest, isShadowHostOf, readValue, setFiles, locator, iframeSelector } from "./helper-api";
 import { selectPrepare, selectExecute } from "./helper-api-actions";
 
 // jsdom (as vendored by this vitest version) has no DataTransfer — a
@@ -150,6 +150,80 @@ describe("hitTest", () => {
     document.body.appendChild(el);
     hitIs(null);
     expect(hitTest(el)).toEqual({ covered: false });
+  });
+
+  it("tests the content-box centre, not the bounding-rect centre", () => {
+    const el = document.createElement("button");
+    el.textContent = "Padded";
+    document.body.appendChild(el);
+    el.style.borderStyle = "solid";
+    el.style.borderLeftWidth = "10px";
+    el.style.borderRightWidth = "6px";
+    el.style.borderTopWidth = "4px";
+    el.style.borderBottomWidth = "2px";
+    el.style.paddingLeft = "20px";
+    el.style.paddingRight = "12px";
+    el.style.paddingTop = "8px";
+    el.style.paddingBottom = "6px";
+    el.getBoundingClientRect = () => ({
+      left: 100,
+      top: 50,
+      right: 300,
+      bottom: 150,
+      width: 200,
+      height: 100,
+      x: 100,
+      y: 50,
+      toJSON() {},
+    });
+    let seen: { x: number; y: number } | undefined;
+    doc.elementFromPoint = (x: number, y: number) => {
+      seen = { x, y };
+      return el;
+    };
+    expect(hitTest(el)).toEqual({ covered: false });
+    expect(seen).toEqual({ x: 206, y: 102 });
+  });
+
+  it("walks from the document hit into an open shadow root to find a target inside it", () => {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "open" });
+    const target = document.createElement("button");
+    target.textContent = "Shadow Save";
+    root.appendChild(target);
+    document.body.appendChild(host);
+    doc.elementFromPoint = () => host;
+    Object.defineProperty(root, "elementFromPoint", {
+      value: () => target,
+      configurable: true,
+    });
+    expect(hitTest(target)).toEqual({ covered: false });
+  });
+});
+
+describe("composedContains and isShadowHostOf", () => {
+  it("composedContains crosses an open shadow root to the host", () => {
+    const host = document.createElement("div");
+    const inner = document.createElement("button");
+    host.attachShadow({ mode: "open" }).appendChild(inner);
+    document.body.appendChild(host);
+    expect(composedContains(host, inner)).toBe(true);
+    expect(composedContains(inner, host)).toBe(false);
+  });
+
+  it("isShadowHostOf is true only for a host with no open root that contains the target", () => {
+    const host = document.createElement("div");
+    const inner = document.createElement("span");
+    host.appendChild(inner);
+    document.body.appendChild(host);
+    expect(isShadowHostOf(host, inner)).toBe(true);
+
+    const open = document.createElement("div");
+    open.attachShadow({ mode: "open" });
+    const light = document.createElement("span");
+    open.appendChild(light);
+    document.body.appendChild(open);
+    expect(isShadowHostOf(open, light)).toBe(false);
   });
 });
 

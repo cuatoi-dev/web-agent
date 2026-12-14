@@ -168,6 +168,32 @@ describe("pageToolPhrases — done lines", () => {
     ).toBe('tesagent double-clicked the cell "Bob", but the menuitem "Delete" was on top');
   });
 
+  it("a declined action on a name with quote marks reads declined", () => {
+    expect(
+      phraseFor("page_click", {}, 'Action "click" on [5] "Delete "draft"" was not confirmed by the user; not performed.'),
+    ).toBe('tesagent didn\'t click "Delete "draft"" — you declined');
+  });
+
+  it("page_click keeps a name with a dot whole", () => {
+    expect(phraseFor("page_click", {}, 'Clicked [4] button "Version 4.2".'))
+      .toBe('tesagent clicked the button "Version 4.2"');
+  });
+
+  it("page_click double-click keeps a name with a dot whole", () => {
+    expect(phraseFor("page_click", {}, 'Double-clicked [4] button "Version 4.2".'))
+      .toBe('tesagent double-clicked the button "Version 4.2"');
+  });
+
+  it("page_click right-click keeps a name with a dot whole", () => {
+    expect(phraseFor("page_click", {}, 'Right-clicked [4] button "Version 4.2".'))
+      .toBe('tesagent right-clicked the button "Version 4.2"');
+  });
+
+  it("page_hover keeps a name with a dot whole", () => {
+    expect(phraseFor("page_hover", {}, 'Hovered [4] button "Version 4.2".'))
+      .toBe('tesagent hovered over the button "Version 4.2"');
+  });
+
   it("page_fill_form: 1 field", () => {
     expect(phraseFor("page_fill_form", {}, 'Filled 1 field: [3] textbox "Coupon".'))
       .toBe("tesagent filled 1 field");

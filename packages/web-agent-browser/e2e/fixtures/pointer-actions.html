@@ -32,6 +32,12 @@
     }
     #context-menu button:hover { background: #e2e8f0; }
     #cell-alice { cursor: pointer; }
+    h2 { font-size: 16px; margin: 20px 0 8px; }
+    shadow-card { display: inline-block; margin-right: 8px; }
+    #padded-wrap { position: relative; display: inline-block; margin-right: 8px; }
+    #padded { padding: 8px 12px 8px 320px; }
+    #overlay { position: absolute; left: 328px; top: 2px; width: 80px; }
+    #delete-draft, #version { margin-right: 8px; }
   </style>
 </head>
 <body>
@@ -63,6 +69,16 @@
   <div id="invoice-status" class="status">contextmenu: 0</div>
   <div id="bob-status" class="status">dblclick: 0</div>
 
+  <h2>More controls</h2>
+  <shadow-card></shadow-card>
+  <div id="padded-wrap">
+    <button id="padded" type="button">Padded</button>
+    <button id="overlay" type="button">Overlay</button>
+  </div>
+  <button id="delete-draft" type="button" data-agent-permission="ask" data-agent-permission-reason="Deletes a draft">Delete "draft"</button>
+  <button id="version" type="button">Version 4.2</button>
+  <div id="shadow-status" class="status">shadow: 0</div>
+
   <div id="context-menu" role="menu" hidden>
     <button type="button" role="menuitem" id="menu-open">Open</button>
     <button type="button" role="menuitem" id="menu-delete">Delete</button>
@@ -73,6 +89,7 @@
     let aliceDblClicks = 0;
     let invoiceContextMenus = 0;
     let bobDblClicks = 0;
+    let shadowClicks = 0;
 
     const aliceCell = document.getElementById("cell-alice");
     const aliceStatus = document.getElementById("alice-status");
@@ -81,6 +98,7 @@
     const contextMenu = document.getElementById("context-menu");
     const bobCell = document.getElementById("cell-bob");
     const bobStatus = document.getElementById("bob-status");
+    const shadowStatus = document.getElementById("shadow-status");
 
     function renderAlice() {
       aliceStatus.textContent = `click: ${aliceClicks} · dblclick: ${aliceDblClicks}`;
@@ -108,6 +126,23 @@
       bobDblClicks += 1;
       bobStatus.textContent = `dblclick: ${bobDblClicks}`;
     });
+
+    class ShadowCard extends HTMLElement {
+      connectedCallback() {
+        if (this.shadowRoot) return;
+        const root = this.attachShadow({ mode: "open" });
+        const button = document.createElement("button");
+        button.type = "button";
+        button.id = "shadow-save";
+        button.textContent = "Shadow Save";
+        button.addEventListener("click", () => {
+          shadowClicks += 1;
+          shadowStatus.textContent = `shadow: ${shadowClicks}`;
+        });
+        root.appendChild(button);
+      }
+    }
+    if (!customElements.get("shadow-card")) customElements.define("shadow-card", ShadowCard);
   </script>
 </body>
 </html>

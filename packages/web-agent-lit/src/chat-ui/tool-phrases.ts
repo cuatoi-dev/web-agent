@@ -22,7 +22,9 @@ export function describeThing(desc: string): string {
 }
 
 function extractClickDesc(outcomeSummary: string): string | undefined {
-  const m = /^Clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
+  // The desc ends at the `.` before the trailing note or at the end, so a name
+  // with a dot (for example "Version 4.2") stays whole.
+  const m = /^Clicked \[[^\]]+\] (.+?)\.(?= (?:Warning: |Page may have changed;|Note: )|$)/.exec(outcomeSummary);
   return m?.[1]?.trim();
 }
 

@@ -69,7 +69,7 @@ const DECLINED_VERBS: Record<string, string> = {
 /** The side panel line for a confirm the user declined. The tool result text
  *  is not an error, so it must be recognised before the done branches. */
 function declinedPhrase(outcome: string, agent: string): string | undefined {
-  const m = /^Action "([^"]+)" on \[[^\]]+\](?: "([^"]*)")? was not confirmed by the user/.exec(outcome);
+  const m = /^Action "([^"]+)" on \[[^\]]+\](?: "(.*)")? was not confirmed by the user/.exec(outcome);
   if (!m) return undefined;
   const verb = DECLINED_VERBS[m[1]] ?? m[1];
   const thing = m[2] ? `"${m[2]}"` : "an element";
@@ -97,16 +97,15 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
         const declined = declinedPhrase(outcomeSummary, agent);
         if (declined) return declined;
         if (failed) return `${agent} tried to click an element`;
-        const dbl = /^Double-clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
-        const right = /^Right-clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
-        const m = /^Clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
-        const base = dbl
-          ? `${agent} double-clicked ${describeThing(dbl[1].trim())}`
-          : right
-            ? `${agent} right-clicked ${describeThing(right[1].trim())}`
-            : m
-              ? `${agent} clicked ${describeThing(m[1].trim())}`
-              : `${agent} clicked an element`;
+        const m = /^(Double-clicked|Right-clicked|Clicked) \[[^\]]+\] (.+?)\.(?= Warning: |$)/.exec(outcomeSummary);
+        const done: Record<string, string> = {
+          "Double-clicked": "double-clicked",
+          "Right-clicked": "right-clicked",
+          Clicked: "clicked",
+        };
+        const base = m
+          ? `${agent} ${done[m[1]] ?? "clicked"} ${describeThing(m[2].trim())}`
+          : `${agent} clicked an element`;
         const covered = coveredBy(outcomeSummary);
         return covered ? `${base}, but ${describeThing(covered)} was on top` : base;
       },
@@ -232,7 +231,7 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
     page_hover: {
       phrase: ({ outcomeSummary, failed }, agent) => {
         if (failed) return `${agent} tried to hover over an element`;
-        const m = /^Hovered \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
+        const m = /^Hovered \[[^\]]+\] (.+?)\.(?= Warning: |$)/.exec(outcomeSummary);
         return m ? `${agent} hovered over ${describeThing(m[1].trim())}` : `${agent} hovered over an element`;
       },
       inProgressPhrase: (agent) => `${agent} is hovering…`,

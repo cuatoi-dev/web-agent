@@ -22,10 +22,9 @@ function describeElement(el: Element): string {
   return name ? `${role} "${name}"` : role;
 }
 
-/** True when `node` is `el` or inside it. Walks parentNode, and from a
- *  ShadowRoot to its host, so an element inside the target's own open shadow
- *  tree counts as the target. */
-function isInside(el: Element, node: Element | null): boolean {
+/** True when the walk from `node` up through parentNode, and from a ShadowRoot
+ *  to its host, reaches `el`. Crosses open shadow boundaries. */
+export function composedContains(el: Element, node: Element | null): boolean {
   let cur: Node | null = node;
   while (cur) {
     if (cur === el) return true;
@@ -34,18 +33,49 @@ function isInside(el: Element, node: Element | null): boolean {
   return false;
 }
 
-/** What is painted at the target's centre, used to warn when a click may have
- *  landed on a covering element instead. The point is the centre of the
- *  element's own getBoundingClientRect(), in this frame's coordinates — the
- *  same point helper.centre converts to page coordinates for the click.
- *  `elementFromPoint` returns null outside the viewport, which is not covered. */
+/** True when `hit` is a shadow host whose root we could not enter (a closed
+ *  root) and its light DOM contains `el`. */
+export function isShadowHostOf(hit: Element, el: Element): boolean {
+  return hit.shadowRoot == null && composedContains(hit, el);
+}
+
+/** The centre of the element's content box, in this frame's coordinates.
+ *  Same point `debugger-helper-world.ts` centre() takes from the CDP box
+ *  model's content quad. Transforms are out of scope. */
+function contentCenter(el: Element): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  const view = el.ownerDocument.defaultView ?? window;
+  const cs = view.getComputedStyle(el);
+  const n = (v: string) => parseFloat(v) || 0;
+  const bl = n(cs.borderLeftWidth);
+  const br = n(cs.borderRightWidth);
+  const bt = n(cs.borderTopWidth);
+  const bb = n(cs.borderBottomWidth);
+  const pl = n(cs.paddingLeft);
+  const pr = n(cs.paddingRight);
+  const pt = n(cs.paddingTop);
+  const pb = n(cs.paddingBottom);
+  return {
+    x: r.left + bl + pl + (r.width - bl - br - pl - pr) / 2,
+    y: r.top + bt + pt + (r.height - bt - bb - pt - pb) / 2,
+  };
+}
+
+/** What is painted at the click point (the content-box centre), used to warn
+ *  when a click may have landed on a covering element instead. Walks down open
+ *  shadow roots the way Playwright's hit test does. `elementFromPoint` returns
+ *  null outside the viewport, which is not covered. */
 export function hitTest(el: Element): HitTestResult {
-  const rect = el.getBoundingClientRect();
-  const hit = el.ownerDocument.elementFromPoint(
-    (rect.left + rect.right) / 2,
-    (rect.top + rect.bottom) / 2,
-  );
-  if (!hit || hit === el || isInside(el, hit)) return { covered: false };
+  const { x, y } = contentCenter(el);
+  let hit = el.ownerDocument.elementFromPoint(x, y);
+  while (hit != null && hit.shadowRoot != null) {
+    const inner = hit.shadowRoot.elementFromPoint?.(x, y) ?? null;
+    if (inner == null || inner === hit) break;
+    hit = inner;
+  }
+  if (!hit || hit === el || composedContains(el, hit) || isShadowHostOf(hit, el)) {
+    return { covered: false };
+  }
   return { covered: true, desc: describeElement(hit) };
 }
 

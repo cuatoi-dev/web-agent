@@ -233,6 +233,124 @@ test.describe("pointer actions mock e2e — page_click double-click and right-cl
     await context.close();
   });
 
+  test("a button inside an open shadow root gets the click with no warning", async ({ context, extensionId }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Shadow Save" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Click Shadow Save.", 3);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(/^Clicked \[\d+\] button "Shadow Save"\.$/);
+    expect(results[2].text).not.toContain("was covered by");
+    expect(await sitePage.locator("#shadow-status").textContent()).toBe("shadow: 1");
+    const phrase = panelPage
+      .locator("agent-chat-panel:not([hidden]) .tool-step-phrase")
+      .filter({ hasText: 'Tesagent clicked the button "Shadow Save"' });
+    await expect(phrase).toBeVisible();
+    await expect(panelPage.locator("agent-chat-panel:not([hidden]) .tool-step-phrase").filter({ hasText: "was on top" })).toHaveCount(0);
+
+    await context.close();
+  });
+
+  test("the padded button warns about the overlay at the content-box point", async ({ context, extensionId }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Padded" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Click Padded.", 3);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(
+      /^Clicked \[\d+\] button "Padded"\. Warning: \[\d+\] was covered by button "Overlay", so the click may have landed on that element instead\.$/,
+    );
+    const phrase = panelPage
+      .locator("agent-chat-panel:not([hidden]) .tool-step-phrase")
+      .filter({ hasText: 'Tesagent clicked the button "Padded", but the button "Overlay" was on top' });
+    await expect(phrase).toBeVisible();
+
+    await context.close();
+  });
+
+  test("a declined click on a name with quote marks reads declined", async ({ context, extensionId }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const panelPage = await openPanel(context, extensionId, tabId, [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+    ]);
+    const snap = await runPlan(panelPage, "Start debugging and snapshot.", 2);
+    const ref = /button "Delete "draft""[^\n]*\[ref=(\d+)\]/.exec(snap[1].text)?.[1];
+    expect(ref).toBeTruthy();
+
+    await panelPage.evaluate((p: PlannedCall[]) => {
+      window.__PLAN__ = [...(window.__PLAN__ ?? []), ...p];
+    }, [{ name: "page_click", input: { ref: ref! } }]);
+    await sendMessage(panelPage, "Click the draft delete button.");
+    await reject(panelPage);
+    await panelPage.waitForFunction(() => (window.__TOOL_RESULTS__?.length ?? 0) >= 3, undefined, { timeout: 30_000 });
+    const results = await panelPage.evaluate(() => window.__TOOL_RESULTS__ ?? []);
+    expect(results[2].text).toContain('Action "click" on [');
+    expect(results[2].text).toContain('"Delete "draft"" was not confirmed');
+    const phrase = panelPage
+      .locator("agent-chat-panel:not([hidden]) .tool-step-phrase")
+      .filter({ hasText: 'Tesagent didn\'t click "Delete "draft"" — you declined' });
+    await expect(phrase).toBeVisible();
+
+    await context.close();
+  });
+
+  test("names with a dot stay whole in click, double-click, right-click and hover rows", async ({
+    context,
+    extensionId,
+  }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Version 4.2" } },
+      { name: "page_click", input: { ref: "@Version 4.2", doubleClick: true } },
+      { name: "page_click", input: { ref: "@Version 4.2", button: "right" } },
+      { name: "page_hover", input: { ref: "@Version 4.2" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Click, double-click, right-click and hover Version 4.2.", 6);
+
+    expect(results[2].text).toMatch(/^Clicked \[\d+\] button "Version 4.2"\.$/);
+    expect(results[3].text).toMatch(/^Double-clicked \[\d+\] button "Version 4.2"\.$/);
+    expect(results[4].text).toMatch(/^Right-clicked \[\d+\] button "Version 4.2"\.$/);
+    expect(results[5].text).toMatch(/^Hovered \[\d+\] button "Version 4.2"\.$/);
+
+    const phrases = await panelPage.locator("agent-chat-panel:not([hidden]) .tool-step-phrase").allTextContents();
+    expect(phrases).toContain('Tesagent clicked the button "Version 4.2"');
+    expect(phrases).toContain('Tesagent double-clicked the button "Version 4.2"');
+    expect(phrases).toContain('Tesagent right-clicked the button "Version 4.2"');
+    expect(phrases).toContain('Tesagent hovered over the button "Version 4.2"');
+
+    await context.close();
+  });
+
   test("refuses doubleClick with right button and invalid middle button through the real tool path", async ({
     context,
     extensionId,

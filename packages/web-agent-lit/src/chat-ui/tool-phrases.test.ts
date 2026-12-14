@@ -14,6 +14,11 @@ describe("toolStepPhrase", () => {
     expect(toolStepPhrase(e)).toBe('Agent clicked the button "Add to Cart"');
   });
 
+  it("click: success with a dotted name keeps the name whole", () => {
+    const e = entry("click", { ref: "4" }, 'Clicked [4] button "Version 4.2". Page may have changed; snapshot again if you need to verify.');
+    expect(toolStepPhrase(e)).toBe('Agent clicked the button "Version 4.2"');
+  });
+
   it("click: success with unnamed element (no name in label)", () => {
     const e = entry("click", { ref: "3" }, "Clicked [3] link. Page may have changed; snapshot again if you need to verify.");
     expect(toolStepPhrase(e)).toBe("Agent clicked the link");
