@@ -27,7 +27,7 @@ import { createHelperWorlds, SCOPE_MISSING, STALE_REF } from "./debugger-helper-
 import type { RefTarget } from "./debugger-helper-world.types";
 import { renderAxSnapshot } from "./ax-snapshot";
 import { collectAxFrames } from "./panel-frame-snapshot";
-import type { HelperDescribe } from "./helper-api";
+import type { HelperDescribe, HitTestResult } from "./helper-api";
 import type { SelectPrepareResult } from "./helper-api-actions";
 import type { PanelPageToolsOptions } from "./types";
 
@@ -161,6 +161,10 @@ export function createActByRefPageTools(options: PanelPageToolsOptions): CustomT
       const c = await helper.centre(tabId, ref);
       if (!c.ok) return { content: c.error, isError: true };
 
+      // Hit test after centre() so the element is scrolled into view. A failed
+      // hit test never blocks the click; it only means no warning is added.
+      const h = await helper.call<HitTestResult>(tabId, ref, "hitTest");
+
       await options.recording?.pause(tabId);
       try {
         await session.realClick(tabId, c.x, c.y, { button, clickCount: doubleClick ? 2 : 1 });
@@ -171,7 +175,11 @@ export function createActByRefPageTools(options: PanelPageToolsOptions): CustomT
       }
 
       const verb = doubleClick ? "Double-clicked" : button === "right" ? "Right-clicked" : "Clicked";
-      return { content: `${verb} [${ref}] ${d.value.desc}.` };
+      let text = `${verb} [${ref}] ${d.value.desc}.`;
+      if (h.ok && h.value.covered) {
+        text += ` Warning: [${ref}] was covered by ${h.value.desc}, so the click may have landed on that element instead.`;
+      }
+      return { content: text };
     },
   };
 

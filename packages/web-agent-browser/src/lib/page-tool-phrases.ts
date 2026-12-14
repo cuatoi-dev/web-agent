@@ -58,6 +58,30 @@ function verifyTarget(input: Record<string, unknown>): string {
   return `element [${str(input.ref) ?? ""}]`;
 }
 
+const DECLINED_VERBS: Record<string, string> = {
+  click: "click",
+  "double-click": "double-click",
+  "right-click": "right-click",
+  fill: "fill in",
+  select_option: "select an option in",
+};
+
+/** The side panel line for a confirm the user declined. The tool result text
+ *  is not an error, so it must be recognised before the done branches. */
+function declinedPhrase(outcome: string, agent: string): string | undefined {
+  const m = /^Action "([^"]+)" on \[[^\]]+\](?: "([^"]*)")? was not confirmed by the user/.exec(outcome);
+  if (!m) return undefined;
+  const verb = DECLINED_VERBS[m[1]] ?? m[1];
+  const thing = m[2] ? `"${m[2]}"` : "an element";
+  return `${agent} didn't ${verb} ${thing} — you declined`;
+}
+
+/** `Warning: [ref] was covered by <desc>, so …` on a page_click result. */
+function coveredBy(outcome: string): string | undefined {
+  const m = /Warning: \[[^\]]+\] was covered by (.+?), so the click may have landed on that element instead\./.exec(outcome);
+  return m ? m[1].trim() : undefined;
+}
+
 export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<string, ToolPhraseEntry> {
   return {
     page_snapshot: {
@@ -70,19 +94,29 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
 
     page_click: {
       phrase: ({ outcomeSummary, failed }, agent) => {
+        const declined = declinedPhrase(outcomeSummary, agent);
+        if (declined) return declined;
         if (failed) return `${agent} tried to click an element`;
         const dbl = /^Double-clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
-        if (dbl) return `${agent} double-clicked ${describeThing(dbl[1].trim())}`;
         const right = /^Right-clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
-        if (right) return `${agent} right-clicked ${describeThing(right[1].trim())}`;
         const m = /^Clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
-        return m ? `${agent} clicked ${describeThing(m[1].trim())}` : `${agent} clicked an element`;
+        const base = dbl
+          ? `${agent} double-clicked ${describeThing(dbl[1].trim())}`
+          : right
+            ? `${agent} right-clicked ${describeThing(right[1].trim())}`
+            : m
+              ? `${agent} clicked ${describeThing(m[1].trim())}`
+              : `${agent} clicked an element`;
+        const covered = coveredBy(outcomeSummary);
+        return covered ? `${base}, but ${describeThing(covered)} was on top` : base;
       },
       inProgressPhrase: (agent) => `${agent} is clicking…`,
     },
 
     page_fill_form: {
       phrase: ({ input, outcomeSummary, failed }, agent) => {
+        const declined = declinedPhrase(outcomeSummary, agent);
+        if (declined) return declined;
         if (failed) {
           const k = Array.isArray(input.fields) ? input.fields.length : 0;
           return `${agent} tried to fill in ${k} ${plural(k, "field", "fields")}`;
@@ -95,7 +129,9 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
     },
 
     page_select_option: {
-      phrase: ({ input, failed }, agent) => {
+      phrase: ({ input, outcomeSummary, failed }, agent) => {
+        const declined = declinedPhrase(outcomeSummary, agent);
+        if (declined) return declined;
         if (failed) return `${agent} tried to select an option`;
         const values = Array.isArray(input.values)
           ? input.values.filter((v): v is string => typeof v === "string")

@@ -11,15 +11,42 @@ import {
 import { cssIn, journalTarget, locatorSet } from "./locator-builder";
 import { runVerify } from "./page-verify";
 import type { ElementTarget, FileSpec, LocatorSet, VerifyInput, VerifyOutcome } from "./types";
-import type { HelperDescribe } from "./helper-api.types";
+import type { HelperDescribe, HitTestResult } from "./helper-api.types";
 
-export type { HelperDescribe } from "./helper-api.types";
+export type { HelperDescribe, HitTestResult } from "./helper-api.types";
 
 /** `<role> "<name>"` — the same text `DomAdapter.describeElement` produces
  *  (packages/web-agent-dom/src/adapters/dom-adapter.ts:183-186). */
 function describeElement(el: Element): string {
   const { role, name } = describeElementParts(el);
   return name ? `${role} "${name}"` : role;
+}
+
+/** True when `node` is `el` or inside it. Walks parentNode, and from a
+ *  ShadowRoot to its host, so an element inside the target's own open shadow
+ *  tree counts as the target. */
+function isInside(el: Element, node: Element | null): boolean {
+  let cur: Node | null = node;
+  while (cur) {
+    if (cur === el) return true;
+    cur = cur.parentNode ?? (cur instanceof ShadowRoot ? cur.host : null);
+  }
+  return false;
+}
+
+/** What is painted at the target's centre, used to warn when a click may have
+ *  landed on a covering element instead. The point is the centre of the
+ *  element's own getBoundingClientRect(), in this frame's coordinates — the
+ *  same point helper.centre converts to page coordinates for the click.
+ *  `elementFromPoint` returns null outside the viewport, which is not covered. */
+export function hitTest(el: Element): HitTestResult {
+  const rect = el.getBoundingClientRect();
+  const hit = el.ownerDocument.elementFromPoint(
+    (rect.left + rect.right) / 2,
+    (rect.top + rect.bottom) / 2,
+  );
+  if (!hit || hit === el || isInside(el, hit)) return { covered: false };
+  return { covered: true, desc: describeElement(hit) };
 }
 
 export function describe(el: Element, ref: string): HelperDescribe {

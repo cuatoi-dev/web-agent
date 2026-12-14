@@ -19,3 +19,7 @@ export interface HelperDescribe {
 export type SelectPrepareResult =
   | { ok: false; message: string }
   | { ok: true; name: string; target: ElementTarget };
+
+export type HitTestResult =
+  | { covered: false }
+  | { covered: true; desc: string };

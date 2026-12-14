@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, beforeAll } from "vitest";
-import { describe as helperDescribe, fillPrepare, readValue, setFiles, locator, iframeSelector } from "./helper-api";
+import { describe, it, expect, beforeEach, beforeAll, afterEach } from "vitest";
+import { describe as helperDescribe, fillPrepare, hitTest, readValue, setFiles, locator, iframeSelector } from "./helper-api";
 import { selectPrepare, selectExecute } from "./helper-api-actions";
 
 // jsdom (as vendored by this vitest version) has no DataTransfer — a
@@ -86,6 +86,70 @@ describe("describe", () => {
     expect(d.permission).toBe("ask");
     expect(d.reason).toBe("Charges the card");
     expect(d.refusal).toBeUndefined();
+  });
+});
+
+describe("hitTest", () => {
+  // jsdom has no layout engine and does not implement elementFromPoint. The
+  // production logic under test is the comparison and the parent/shadow walk;
+  // the browser API itself is stubbed, the same way DataTransfer is above.
+  const doc = document as unknown as { elementFromPoint?: (x: number, y: number) => Element | null };
+  const original = doc.elementFromPoint;
+
+  function hitIs(el: Element | null): void {
+    doc.elementFromPoint = () => el;
+  }
+
+  afterEach(() => {
+    if (original === undefined) delete doc.elementFromPoint;
+    else doc.elementFromPoint = original;
+  });
+
+  it("is not covered when elementFromPoint returns the target itself", () => {
+    const el = document.createElement("button");
+    el.textContent = "Alice";
+    document.body.appendChild(el);
+    hitIs(el);
+    expect(hitTest(el)).toEqual({ covered: false });
+  });
+
+  it("reports the covering sibling with its desc", () => {
+    const el = document.createElement("button");
+    el.textContent = "Bob";
+    const overlay = document.createElement("button");
+    overlay.setAttribute("role", "menuitem");
+    overlay.textContent = "Delete";
+    document.body.append(el, overlay);
+    hitIs(overlay);
+    expect(hitTest(el)).toEqual({ covered: true, desc: 'menuitem "Delete"' });
+  });
+
+  it("is not covered when the hit is a child of the target", () => {
+    const el = document.createElement("div");
+    const child = document.createElement("span");
+    child.textContent = "Alice";
+    el.appendChild(child);
+    document.body.appendChild(el);
+    hitIs(child);
+    expect(hitTest(el)).toEqual({ covered: false });
+  });
+
+  it("is not covered when the hit is inside the target's open shadow root", () => {
+    const host = document.createElement("div");
+    const inner = document.createElement("span");
+    inner.textContent = "Alice";
+    host.attachShadow({ mode: "open" }).appendChild(inner);
+    document.body.appendChild(host);
+    hitIs(inner);
+    expect(hitTest(host)).toEqual({ covered: false });
+  });
+
+  it("is not covered when elementFromPoint returns null (outside the viewport)", () => {
+    const el = document.createElement("button");
+    el.textContent = "Alice";
+    document.body.appendChild(el);
+    hitIs(null);
+    expect(hitTest(el)).toEqual({ covered: false });
   });
 });
 

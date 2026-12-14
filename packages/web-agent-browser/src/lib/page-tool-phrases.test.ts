@@ -122,6 +122,52 @@ describe("pageToolPhrases — done lines", () => {
       .toBe('tesagent right-clicked the row "Invoice 42"');
   });
 
+  it("page_click declined", () => {
+    expect(
+      phraseFor("page_click", {}, 'Action "click" on [3] "Place order" was not confirmed by the user; not performed.'),
+    ).toBe('tesagent didn\'t click "Place order" — you declined');
+  });
+
+  it("page_click double-click declined", () => {
+    expect(
+      phraseFor("page_click", {}, 'Action "double-click" on [6] "Bob" was not confirmed by the user; not performed.'),
+    ).toBe('tesagent didn\'t double-click "Bob" — you declined');
+  });
+
+  it("page_click right-click declined", () => {
+    expect(
+      phraseFor("page_click", {}, 'Action "right-click" on [6] "Bob" was not confirmed by the user; not performed.'),
+    ).toBe('tesagent didn\'t right-click "Bob" — you declined');
+  });
+
+  it("page_fill_form declined", () => {
+    expect(
+      phraseFor("page_fill_form", {}, 'Action "fill" on [7] "Email" was not confirmed by the user; no fields filled.'),
+    ).toBe('tesagent didn\'t fill in "Email" — you declined');
+  });
+
+  it("page_select_option declined", () => {
+    expect(
+      phraseFor("page_select_option", {}, 'Action "select_option" on [5] "Size" was not confirmed by the user; not performed.'),
+    ).toBe('tesagent didn\'t select an option in "Size" — you declined');
+  });
+
+  it("a declined action with no name reads as an element", () => {
+    expect(
+      phraseFor("page_fill_form", {}, 'Action "fill" on [7] was not confirmed by the user; no fields filled.'),
+    ).toBe('tesagent didn\'t fill in an element — you declined');
+  });
+
+  it("page_click covered target names the element on top", () => {
+    expect(
+      phraseFor(
+        "page_click",
+        {},
+        'Double-clicked [49] cell "Bob". Warning: [49] was covered by menuitem "Delete", so the click may have landed on that element instead.',
+      ),
+    ).toBe('tesagent double-clicked the cell "Bob", but the menuitem "Delete" was on top');
+  });
+
   it("page_fill_form: 1 field", () => {
     expect(phraseFor("page_fill_form", {}, 'Filled 1 field: [3] textbox "Coupon".'))
       .toBe("tesagent filled 1 field");

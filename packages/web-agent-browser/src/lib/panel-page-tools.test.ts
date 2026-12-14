@@ -19,6 +19,10 @@ function callQueue(replies: Record<string, unknown[]>) {
   for (const [k, v] of Object.entries(replies)) queues[k] = [...v];
   return vi.fn((_tabId: number, _ref: string, fn: string) => {
     const queue = queues[fn];
+    // Not covered unless a case queues an explicit hitTest reply.
+    if ((!queue || queue.length === 0) && fn === "hitTest") {
+      return Promise.resolve({ ok: true, value: { covered: false } });
+    }
     if (!queue || queue.length === 0) throw new Error(`unexpected helper call: ${fn}`);
     return Promise.resolve(queue.shift());
   });
@@ -509,6 +513,56 @@ describe("createPanelPageTools — act-by-ref page tools", () => {
         content: 'Action "right-click" on [6] "Bob" was not confirmed by the user; not performed.',
       });
       expect(api.sendCommand).not.toHaveBeenCalledWith(1, "Input.dispatchMouseEvent", expect.anything());
+    });
+
+    it("a covered target still clicks and appends the warning", async () => {
+      const { api, session } = started();
+      await session.start(1);
+
+      const call = callQueue({
+        describe: [{ ok: true, value: { connected: true, name: "Bob", desc: 'cell "Bob"', permission: "allow", disabled: false } }],
+        hitTest: [{ ok: true, value: { covered: true, desc: 'menuitem "Delete"' } }],
+      });
+      const centre = vi.fn().mockResolvedValue({ ok: true, x: 40, y: 50 });
+      const { pageClick } = tools({ debuggerSession: session, helper: fakeHelper({ call, centre }) });
+
+      const result = await pageClick.execute({ tabId: 1, ref: "6", doubleClick: true }, toolCtx());
+      expect(result).toEqual({
+        content:
+          'Double-clicked [6] cell "Bob". Warning: [6] was covered by menuitem "Delete", so the click may have landed on that element instead.',
+      });
+      const mouseCalls = api.sendCommand.mock.calls
+        .filter((c) => c[1] === "Input.dispatchMouseEvent")
+        .map((c) => c[2]);
+      expect(mouseCalls).toEqual([
+        { type: "mouseMoved", x: 40, y: 50 },
+        { type: "mousePressed", x: 40, y: 50, button: "left", clickCount: 1 },
+        { type: "mouseReleased", x: 40, y: 50, button: "left", clickCount: 1 },
+        { type: "mousePressed", x: 40, y: 50, button: "left", clickCount: 2 },
+        { type: "mouseReleased", x: 40, y: 50, button: "left", clickCount: 2 },
+      ]);
+    });
+
+    it("a failed hit test adds no warning and still clicks", async () => {
+      const { api, session } = started();
+      await session.start(1);
+
+      const call = callQueue({
+        describe: [{ ok: true, value: { connected: true, name: "Alice", desc: 'cell "Alice"', permission: "allow", disabled: false } }],
+        hitTest: [{ ok: false, error: "hit test failed" }],
+      });
+      const centre = vi.fn().mockResolvedValue({ ok: true, x: 40, y: 50 });
+      const { pageClick } = tools({ debuggerSession: session, helper: fakeHelper({ call, centre }) });
+
+      const result = await pageClick.execute({ tabId: 1, ref: "4" }, toolCtx());
+      expect(result).toEqual({ content: 'Clicked [4] cell "Alice".' });
+      expect(api.sendCommand).toHaveBeenCalledWith(1, "Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x: 40,
+        y: 50,
+        button: "left",
+        clickCount: 1,
+      });
     });
 
     it("recording pauses before realClick and resumes after during double-click", async () => {

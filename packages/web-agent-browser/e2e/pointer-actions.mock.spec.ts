@@ -187,6 +187,52 @@ test.describe("pointer actions mock e2e — page_click double-click and right-cl
     await context.close();
   });
 
+  test("a click on a covered target names the covering element", async ({ context, extensionId }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const snap = await runPlan(panelPage, "Start debugging and snapshot.", 2);
+
+    // Target the CELL, not the row: the menu opens at the click point and only
+    // the cell's centre lies under the Bob cell's centre.
+    const cellRef = /cell "Invoice 42"[^\n]*\[ref=(\d+)\]/.exec(snap[1].text)?.[1];
+    expect(cellRef).toBeTruthy();
+    const results = await appendPlan(
+      panelPage,
+      [{ name: "page_click", input: { ref: cellRef!, button: "right" } }],
+      "Right-click the Invoice 42 cell.",
+      3,
+    );
+
+    expect(results[2].isError).toBe(false);
+    await expect(sitePage.locator("#context-menu")).toBeVisible();
+
+    await panelPage.evaluate((p: PlannedCall[]) => {
+      window.__PLAN__ = [...(window.__PLAN__ ?? []), ...p];
+    }, [{ name: "page_click", input: { ref: "@Bob", doubleClick: true } }]);
+    await sendMessage(panelPage, "Now double-click Bob.");
+    await allow(panelPage);
+    await panelPage.waitForFunction(() => (window.__TOOL_RESULTS__?.length ?? 0) >= 4, undefined, { timeout: 30_000 });
+    const after = await panelPage.evaluate(() => window.__TOOL_RESULTS__ ?? []);
+    expect(after[3].isError).toBe(false);
+    expect(after[3].text).toMatch(/^Double-clicked \[\d+\] cell "Bob"\. Warning: \[\d+\] was covered by menuitem "Delete", so the click may have landed on that element instead\.$/);
+    expect(await sitePage.locator("#bob-status").textContent()).toBe("dblclick: 0");
+
+    const phrase = panelPage
+      .locator("agent-chat-panel:not([hidden]) .tool-step-phrase")
+      .filter({ hasText: 'Tesagent double-clicked the cell "Bob", but the menuitem "Delete" was on top' });
+    await expect(phrase).toBeVisible();
+
+    await context.close();
+  });
+
   test("refuses doubleClick with right button and invalid middle button through the real tool path", async ({
     context,
     extensionId,
@@ -250,6 +296,10 @@ test.describe("pointer actions mock e2e — page_click double-click and right-cl
     expect(afterCancel[2].text).toContain('Action "double-click" on [');
     expect(afterCancel[2].text).toContain("was not confirmed by the user; not performed.");
     expect(await sitePage.locator("#bob-status").textContent()).toBe("dblclick: 0");
+    const declined = panelPage
+      .locator("agent-chat-panel:not([hidden]) .tool-step-phrase")
+      .filter({ hasText: 'Tesagent didn\'t double-click "Bob" — you declined' });
+    await expect(declined).toBeVisible();
 
     await panelPage.evaluate((p: PlannedCall[]) => {
       window.__PLAN__ = [...(window.__PLAN__ ?? []), ...p];

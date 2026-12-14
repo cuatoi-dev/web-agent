@@ -99,7 +99,7 @@
       event.preventDefault();
       invoiceContextMenus += 1;
       invoiceStatus.textContent = `contextmenu: ${invoiceContextMenus}`;
-      contextMenu.style.left = `${event.clientX}px`;
+      contextMenu.style.left = `${event.clientX - 8}px`;
       contextMenu.style.top = `${event.clientY}px`;
       contextMenu.hidden = false;
     });
