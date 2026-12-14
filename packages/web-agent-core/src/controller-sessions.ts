@@ -248,46 +248,66 @@ export async function createSession(st: SessionRuntime): Promise<void> {
 
 export async function switchSession(st: SessionRuntime, id: string): Promise<void> {
   if (st.activeSessionId === id) return;
-  if (st.running) abort(st);
+  const previous = st.sessionTransition;
+  let release!: () => void;
+  const transition = new Promise<void>((resolve) => { release = resolve; });
+  st.sessionTransition = transition;
+  try {
+    if (previous) await previous;
+    if (st.activeSessionId === id) return;
+    if (st.running) abort(st);
+    // The old session's in-flight turn must not write into the session we
+    // switch to: the epoch bump makes every later step of that turn stale.
+    st.sessionEpoch++;
 
-  if (st.sessionStore) {
-    const metas = await st.sessionStore.loadAllMetadata();
-    const records = await loadAllRecords(st.sessionStore, id);
-    const { journal, audit } = reconstructState(records);
     st.toolBlocks.clear();
     st.toolBlocksVersion++;
-    st.turnCache.clear();
-    st.cachedStateMessages = null;
-    st.cachedStateKey = "";
     st.cachedContextWindow = null;
     st.cachedContextWindowUsage = null;
     st.activeCompactionRowId = undefined;
     st.queuedMessages = [];
-    st.flushedJournalLength = journal.length;
-    st.flushedSeq = metas.find((m) => m.id === id)?.lastSeq ?? 0;
-    st.cm.rehydrateState(journal, audit);
-    st.compactionRows = compactionRowsFromJournal(st, journal);
-    st.activeSessionId = id;
-  } else {
-    st.turnCache.clear();
-    st.cachedStateMessages = null;
-    st.cachedStateKey = "";
-    st.queuedMessages = [];
-    st.flushedSeq = 0;
-    st.cm = new ContextManager(st.agentConfig.context);
-    st.initAgent({ preserveJournal: true });
-    st.sessionEpoch++;
-    st.activeSessionId = id;
+
+    if (st.sessionStore) {
+      const metas = await st.sessionStore.loadAllMetadata();
+      const records = await loadAllRecords(st.sessionStore, id);
+      const { journal, audit } = reconstructState(records);
+      st.turnCache.clear();
+      st.cachedStateMessages = null;
+      st.cachedStateKey = "";
+      st.flushedJournalLength = journal.length;
+      st.flushedSeq = metas.find((m) => m.id === id)?.lastSeq ?? 0;
+      // A fresh manager, not rehydrateState on the old one: the old turn's
+      // closure still holds the previous cm, so its late recordStep() writes
+      // land there and never in the switched-to journal.
+      const nextCm = new ContextManager(st.agentConfig.context);
+      nextCm.rehydrateState(journal, audit);
+      st.cm = nextCm;
+      st.compactionRows = compactionRowsFromJournal(st, journal);
+      st.activeSessionId = id;
+    } else {
+      st.turnCache.clear();
+      st.cachedStateMessages = null;
+      st.cachedStateKey = "";
+      st.flushedJournalLength = 0;
+      st.flushedSeq = 0;
+      st.compactionRows = [];
+      st.cm = new ContextManager(st.agentConfig.context);
+      st.initAgent({ preserveJournal: true });
+      st.activeSessionId = id;
+    }
+    st.scheduler.clearAll();
+    // A switch drops the error of the session we left (for example
+    // "Turn was aborted.") but keeps a still-true required tool-provider
+    // failure, the same way createSession does.
+    st.error = st.providerError;
+    await refreshSessions(st);
+    const switchedMeta = st.sessions.find((s) => s.id === id);
+    st.todoStore.reset(switchedMeta?.todos ?? []);
+    notifyListeners(st);
+  } finally {
+    release();
+    if (st.sessionTransition === transition) st.sessionTransition = undefined;
   }
-  st.scheduler.clearAll();
-  // A switch drops the error of the session we left (for example
-  // "Turn was aborted.") but keeps a still-true required tool-provider
-  // failure, the same way createSession does.
-  st.error = st.providerError;
-  await refreshSessions(st);
-  const switchedMeta = st.sessions.find((s) => s.id === id);
-  st.todoStore.reset(switchedMeta?.todos ?? []);
-  notifyListeners(st);
 }
 
 export async function deleteSession(st: SessionRuntime, id: string): Promise<void> {

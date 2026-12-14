@@ -5185,6 +5185,111 @@ describe("compaction UI signal", () => {
       session.dispose();
       errorSpy.mockRestore();
     });
+
+    it("switchSession during a running turn drops that turn from the new session and store", async () => {
+      const metas: SessionMeta[] = [
+        { id: "old", title: "old", titleManual: false, createdAt: 1, updatedAt: 1, messageCount: 0 },
+      ];
+      const records: Record<string, TurnFlushRecord[]> = {};
+      const store: SessionStore = {
+        createSession(meta: SessionMeta) {
+          metas.push(meta);
+          records[meta.id] = [];
+          return Promise.resolve();
+        },
+        appendRecords(sessionId: string, r: TurnFlushRecord[]) {
+          (records[sessionId] ??= []).push(...r);
+          const m = metas.find((x) => x.id === sessionId);
+          if (m) m.lastSeq = records[sessionId].length;
+          return Promise.resolve();
+        },
+        readRange(sessionId: string, range: SessionRecordRange): Promise<SessionRecordPage> {
+          const all = records[sessionId] ?? [];
+          const end = range.before ?? all.length;
+          const start = Math.max(0, end - range.limit);
+          return Promise.resolve({ records: all.slice(start, end), cursor: start >= 1 ? start : undefined });
+        },
+        truncateAfter(sessionId: string, seq: number) {
+          records[sessionId] = (records[sessionId] ?? []).slice(0, seq);
+          const m = metas.find((x) => x.id === sessionId);
+          if (m) m.lastSeq = seq;
+          return Promise.resolve();
+        },
+        saveMeta(sessionId: string, patch: Partial<SessionMeta>) {
+          const m = metas.find((x) => x.id === sessionId);
+          if (m) Object.assign(m, patch);
+          return Promise.resolve();
+        },
+        loadAllMetadata() {
+          return Promise.resolve(metas.map((m) => ({ ...m })).sort((a, b) => b.updatedAt - a.updatedAt));
+        },
+        deleteByIds(ids: string[]) {
+          for (const id of ids) {
+            const idx = metas.findIndex((m) => m.id === id);
+            if (idx !== -1) metas.splice(idx, 1);
+            delete records[id];
+          }
+          return Promise.resolve();
+        },
+      };
+      let toolStarted!: () => void;
+      const started = new Promise<void>((r) => { toolStarted = r; });
+      let releaseTool!: () => void;
+      const gate = new Promise<void>((r) => { releaseTool = r; });
+      const provider: ToolProvider = {
+        name: "p",
+        required: true,
+        load: () => Promise.resolve([{
+          name: "slow_tool",
+          description: "slow",
+          inputSchema: { type: "object", properties: {} },
+          execute: async () => {
+            toolStarted();
+            await gate;
+            return { content: "done" };
+          },
+        }]),
+      };
+      const fetchFn = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockImplementation(
+        (_u, init) => {
+          if (init?.signal?.aborted) {
+            return Promise.reject(new DOMException("aborted", "AbortError"));
+          }
+          return Promise.resolve(new Response(JSON.stringify(mkToolResp("t1", "slow_tool")), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }));
+        },
+      );
+      const session = createAgentSession({
+        ...base,
+        persist: true,
+        sessionStore: store,
+        fetch: fetchFn,
+        toolProviders: [provider],
+      });
+      await session.initPromise;
+      await session.createSession();
+      const workingId = session.getState().activeSessionId;
+      const sending = session.send([{ type: "text", text: "long question" }]);
+      await started;
+
+      await session.switchSession("old");
+      expect(session.getState().activeSessionId).toBe("old");
+      expect(session.getState().error).toBeUndefined();
+
+      releaseTool();
+      await sending;
+      await new Promise((r) => setTimeout(r, 20));
+
+      const state = session.getState();
+      expect(state.activeSessionId).toBe("old");
+      expect(state.error).toBeUndefined();
+      expect(state.messages).toEqual([]);
+      expect(records.old ?? []).toEqual([]);
+      expect(records[workingId] ?? []).toEqual([]);
+      session.dispose();
+    });
   });
 
   describe("State and message reference identity caching", () => {
