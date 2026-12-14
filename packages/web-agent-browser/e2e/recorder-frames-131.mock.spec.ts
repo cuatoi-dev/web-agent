@@ -3,7 +3,7 @@
 // iframe-tools-131.mock.spec.ts:1-149, with the plan-queue model driving
 // start_debugging/start_recording/stop_recording while the USER
 // (not the agent) acts directly on the fixture page and its frames.
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 import { watchPanel } from "./panel-ready";
 import { routeCrossSiteFrames } from "./cross-site-frames";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
@@ -25,9 +25,7 @@ customElements.define("closed-host", class extends HTMLElement {
 </script></body></html>`;
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function chooseAgent(page: Page, id: string): Promise<void> {

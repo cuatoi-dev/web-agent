@@ -1,4 +1,4 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 
 const SITE = "http://localhost:10040/plain.html";
 
@@ -28,8 +28,7 @@ const PAGE_TOOLS_BEFORE = [
 
 test.describe("Todo tools on the extension agents", () => {
   test.beforeEach(async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
     });

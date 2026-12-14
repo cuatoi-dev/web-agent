@@ -1,9 +1,32 @@
 import { test as base, chromium, expect as baseExpect, type BrowserContext, type Page, type Worker } from "@playwright/test";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXTENSION = path.resolve(HERE, "../dist");
+
+/** Chrome derives an unpacked extension's ID from the SHA-256 of its absolute
+ *  folder path: the first 32 hex characters, each mapped 0-f to a-p. The
+ *  manifest has no `key`, so this ID is known before the service worker starts. */
+export function extensionIdFor(dir: string): string {
+  const hex = createHash("sha256").update(path.resolve(dir)).digest("hex").slice(0, 32);
+  return [...hex].map((c) => String.fromCharCode("a".charCodeAt(0) + parseInt(c, 16))).join("");
+}
+
+export const EXTENSION_ID = extensionIdFor(EXTENSION);
+
+/** The extension's service worker. Waits at most 30 s so a worker that never
+ *  starts fails with a clear message instead of using up the test timeout. */
+export async function extensionWorker(context: BrowserContext): Promise<Worker> {
+  const [existing] = context.serviceWorkers();
+  if (existing) return existing;
+  try {
+    return await context.waitForEvent("serviceworker", { timeout: 30_000 });
+  } catch {
+    throw new Error("the extension service worker did not start within 30 s");
+  }
+}
 
 /** The tab id for a URL, read from the extension's service worker. Module
  *  code, not an `evaluate` callback, so importing it is safe — only the
@@ -52,10 +75,11 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string }
     await use(context);
     await context.close();
   },
-  extensionId: async ({ context }, use) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
-    await use(worker.url().split("/")[2]);
+  extensionId: async ({ browserName }, use) => {
+    // `browserName` satisfies Playwright's non-empty destructuring check, the
+    // same reason the context fixture above uses it.
+    void browserName;
+    await use(EXTENSION_ID);
   },
 });
 

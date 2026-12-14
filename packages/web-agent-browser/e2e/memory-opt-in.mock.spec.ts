@@ -1,4 +1,4 @@
-import { test, expect, openOptions } from "./extension.fixture";
+import { test, expect, openOptions, extensionWorker } from "./extension.fixture";
 import { chromium, type BrowserContext, type Page, type Worker } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,15 +80,12 @@ async function launchPatched(dir: string, patch: Record<string, unknown>): Promi
     channel: "chromium",
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });
-  let [worker] = ctx.serviceWorkers();
-  if (!worker) worker = await ctx.waitForEvent("serviceworker");
+  const worker = await extensionWorker(ctx);
   return { ctx, id: worker.url().split("/")[2], worker };
 }
 
 async function workerOf(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 /** Writes `agentSettings.memoryEnabled` straight into chrome.storage.local. */
