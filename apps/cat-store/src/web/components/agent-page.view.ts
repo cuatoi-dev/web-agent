@@ -304,6 +304,7 @@ export function renderAgentPage(v: AgentPageView) {
           .skills=${v.props.skills}
           .skillRegistry=${v.props.skillRegistry}
           .cues=${v.props.cues}
+          .suggestions=${v.props.suggestions}
           .toolProviders=${v.props.toolProviders}
           .screens=${v.props.screens}
           .notify=${v.props.notify}

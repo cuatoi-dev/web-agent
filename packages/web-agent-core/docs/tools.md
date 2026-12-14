@@ -425,7 +425,7 @@ every field it describes is discoverable and queryable, with no label.
 The sources are then wired to the panel:
 
 ```ts
-// apps/cat-store/src/web/agent-panel-config.ts:202
+// apps/cat-store/src/web/agent-panel-config.ts:211
 panel.sources = getCatSources(() => store.getState());
 ```
 

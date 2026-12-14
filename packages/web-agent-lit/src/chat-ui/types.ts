@@ -168,4 +168,12 @@ export type SendOutcome =
   | { ran: "command"; command: string }
   | { ran: "message" }
   | { ran: "none" };
+
+/** One prompt-suggestion button shown on an empty chat session. `label` is
+ *  the button text; `prompt` is the text sent on click, or the label when it
+ *  is absent or blank. */
+export interface ChatSuggestion {
+  label: string;
+  prompt?: string;
+}
 import type { WaMenuItem } from "../ui/types.js";

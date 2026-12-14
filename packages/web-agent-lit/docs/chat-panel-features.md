@@ -65,6 +65,23 @@ The Debug screen has two read-only text areas, each with a **Copy** button
   (`src/chat-ui/chat-panel-screens.ts:150-152`). The list is empty before the
   first turn.
 
+## Prompt suggestions
+
+Set `suggestions` to a list of `ChatSuggestion` objects to show up to 3 buttons
+on an empty session. Each entry has a `label` (the button text) and an optional
+`prompt` (the text sent on click). When `prompt` is absent or blank, the panel
+sends the label (`src/chat-ui/chat-panel-suggestions.ts`).
+
+- The buttons appear only when the session has no messages and no turn is
+  running.
+- A click sends the text at once through the same path as a typed message, so a
+  suggestion such as `/compact` runs as a command. The buttons then disappear
+  because the session is no longer empty.
+- A list longer than 3 shows the first 3 entries. An entry with a blank label
+  is skipped.
+- Setting `suggestions` to a new list updates the view at once. Setting `[]` or
+  `undefined` removes the buttons.
+
 ## Message window
 
 The panel does not keep the whole conversation in the DOM. It renders only the
@@ -117,7 +134,7 @@ transcript does not move when the retries run out.
 The panel reads the failed and empty-reply markers from the newest message only
 (`src/chat-ui/chat-panel-window.ts:42-55`). So the notice clears on its own when
 the next turn starts. Dismiss hides a failed turn until the page reloads
-(`src/chat-ui/chat-panel-fields.ts:178-188`).
+(`src/chat-ui/chat-panel-fields.ts:181-191`).
 
 ## Events and notifications
 

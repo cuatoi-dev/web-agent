@@ -107,7 +107,7 @@ local gateway by full URL.
 
 | Host | `endpointType` | `path` (baseURL) | `model` | Source |
 |---|---|---|---|---|
-| cat-store | `"anthropic"` | `/api/anthropic` | `sonnet` | `apps/cat-store/src/web/agent-panel-config.ts:95-101`, applied at `:186` |
+| cat-store | `"anthropic"` | `/api/anthropic` | `sonnet` | `apps/cat-store/src/web/agent-panel-config.ts:96-102`, applied at `:194` |
 | docs-site | `"openai"` | `/api/openai/v1` | `sonnet` | `apps/docs-site/src/docs-embed.ts:47-48`, `:151` |
 | web-agent-browser | `"anthropic"` | `http://localhost:30000/api/anthropic` | `sonnet` | `packages/web-agent-browser/brand/model.yml:22-29` |
 
@@ -130,7 +130,7 @@ list, the compiled presets in
 
 In the mock end-to-end tier, all three hosts replace the transport with
 `type: "mock"`
-(`apps/cat-store/src/web/agent-panel-config.ts:192-198`,
+(`apps/cat-store/src/web/agent-panel-config.ts:200-206`,
 `apps/docs-site/src/docs-embed.ts:142-152`,
 `packages/web-agent-browser/src/sidepanel.ts:323-326`).
 

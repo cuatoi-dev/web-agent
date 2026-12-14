@@ -138,7 +138,7 @@ test.describe('fenced UI', () => {
     await expect(scrim.getByText(/Removing an item from the cart/)).toBeVisible();
     await shot(page, 'fenced-scrim.png');
 
-    await scrim.getByText('Reject', { exact: false }).first().click();
+    await scrim.getByRole('button', { name: 'Reject' }).click();
     const rejected = await page.evaluate(() => window.__scrim);
     expect(rejected).toBe(false);
     await expect(page.locator('agent-chat-panel .wa-confirm-scrim')).toHaveCount(0);
@@ -156,7 +156,7 @@ test.describe('fenced UI', () => {
     });
     const scrim = page.locator('agent-chat-panel .wa-confirm-scrim');
     await scrim.waitFor({ state: 'visible', timeout: 10_000 });
-    await scrim.getByText('Allow', { exact: false }).first().click();
+    await scrim.getByRole('button', { name: 'Allow' }).click();
     const allowed = await page.evaluate(() => window.__scrim);
     expect(allowed).toBe(true);
     await expect(page.locator('agent-chat-panel .wa-confirm-scrim')).toHaveCount(0);
@@ -203,7 +203,7 @@ test.describe('fenced UI', () => {
     await expect(scrim.getByText(/Agent wants to perform/)).toBeVisible();
     await expect(scrim.getByText(/Remove Salmon Pâté/)).toBeVisible();
     await shot(page, 'fenced-shadow-host-ask.png');
-    await scrim.getByText('Allow', { exact: false }).first().click();
+    await scrim.getByRole('button', { name: 'Allow' }).click();
 
     // block-tier: Place order is refused with no dialog, and the order is not placed.
     // The refused message is the tool result the model receives, not panel text —

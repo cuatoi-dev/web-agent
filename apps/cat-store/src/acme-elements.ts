@@ -57,7 +57,14 @@ export class AcmeButton extends AcmeElement {
       }
     }
     const btn = this._inner as HTMLElement & { disabled: boolean };
-    if (btn.textContent !== this._label) btn.textContent = this._label;
+    let label = btn.querySelector<HTMLElement>(":scope > .acme-btn-label");
+    if (!label) {
+      label = document.createElement("span");
+      label.className = "acme-btn-label";
+      btn.textContent = "";
+      btn.appendChild(label);
+    }
+    if (label.textContent !== this._label) label.textContent = this._label;
     btn.disabled = this._disabled;
     if (this._variant === "danger") {
       btn.style.setProperty("--md-filled-button-container-color", "var(--wa-action-color-error, #d93025)");

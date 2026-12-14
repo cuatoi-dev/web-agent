@@ -313,7 +313,7 @@ nor `show_generative_ui` drops the whole rich-UI section.
 
 ## Real host examples
 
-- **cat-store (charting present)** — `apps/cat-store/src/web/agent-panel-config.ts:14-15,201-210,227-241`
+- **cat-store (charting present)** — `apps/cat-store/src/web/agent-panel-config.ts:15-16,201-210,227-241`
 - **docs-site (charting absent)** — `apps/docs-site/src/docs-embed.ts:4-13,53,65-66`
 
 Compare them to see the present and absent patterns in full, including the

@@ -19,6 +19,7 @@ import {
   applyProviderEntry,
   PROVIDER_ENTRIES,
   DEFAULT_PROVIDER_ENTRY_INDEX,
+  CAT_STORE_SUGGESTIONS,
 } from "./agent-panel-config";
 import { defaultBaseURLFor, LocalStorageSkillRegistry, type ToolContext } from "@cuatoi/web-agent-core";
 import type { VfsToolProvider } from "@cuatoi/web-agent-vfs";
@@ -70,6 +71,7 @@ describe("panelProps", () => {
       "skillRegistry",
       "toolProviders",
       "screens",
+      "suggestions",
       "notify",
       "hooks",
     ];
@@ -83,6 +85,11 @@ describe("panelProps", () => {
     expect(typeof props.fetch).toBe("function");
     expect(typeof props.notify).toBe("function");
     for (const event of EVENTS) expect(typeof props.hooks[event]).toBe("function");
+    expect(props.suggestions).toBe(CAT_STORE_SUGGESTIONS);
+    expect(props.suggestions?.[2]).toMatchObject({
+      label: "Track my last order",
+      prompt: "Find my most recent order and tell me its status.",
+    });
   });
 
   it("omits the DOM provider and multi_step_ui skill without DOM access", () => {
@@ -128,6 +135,12 @@ describe("configureAgentPanel", () => {
     configureAgentPanel(panel, { domAccess: false });
     const names = panel.toolProviders!.map((p) => p.name);
     expect(names).not.toContain("dom");
+  });
+
+  it("forwards suggestions", () => {
+    const panel = makePanelStub();
+    configureAgentPanel(panel, { domAccess: false });
+    expect(panel.suggestions).toBe(CAT_STORE_SUGGESTIONS);
   });
 
   it("sets maxIterations 120 over any earlier panel config", () => {

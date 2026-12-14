@@ -150,7 +150,7 @@ function mount(payload: BubblePayload): Promise<void> {
       //
       // TRAP: `WebAgentBubble` applies its own fallback config ONLY when the host
       // leaves `config` unset — `this.panelEl.config = this._config ?? { … }` at
-      // packages/web-agent-lit/src/embed/web-agent-embed.ts:396-400. It is `??`,
+      // packages/web-agent-lit/src/embed/web-agent-embed.ts:409-413. It is `??`,
       // not a merge, so setting `config` here REPLACES that fallback. That
       // fallback describes the Web Agent documentation site, so this bubble sets
       // its own namespace and prompt instead. Dropping `persist` would be a real

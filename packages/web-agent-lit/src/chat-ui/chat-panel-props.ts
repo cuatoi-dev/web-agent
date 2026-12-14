@@ -11,7 +11,7 @@ import type {
 import { BlockRenderer, BlockRendererRegistry } from "../ui-blocks/renderer/types.js";
 import type { ConfirmScrimDetail } from "./confirm-scrim.js";
 import { ChatPanelFields } from "./chat-panel-fields.js";
-import type { HostStore, PanelAppContext } from "./types.js";
+import type { ChatSuggestion, HostStore, PanelAppContext } from "./types.js";
 import { sameValue } from "./same-value.js";
 
 /** The panel's host-facing configuration properties. A setter that receives
@@ -113,6 +113,13 @@ export abstract class ChatPanelProps extends ChatPanelFields {
     if (sameValue(val, this._cues)) return;
     this._cues = val;
     this._scheduleConfigSync();
+    this.requestUpdate();
+  }
+
+  get suggestions() { return this._suggestions; }
+  set suggestions(val: ChatSuggestion[] | undefined) {
+    if (sameValue(val, this._suggestions)) return;
+    this._suggestions = val;
     this.requestUpdate();
   }
 

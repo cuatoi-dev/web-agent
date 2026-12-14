@@ -28,7 +28,7 @@ export function installAgentPageGenuiGlobals(host: AgentPageGenuiHost): Record<s
   // The frame reads this through `window.parent`. Built here, once, rather
   // than per mount: createDataSourceProvider describes every source on
   // construction and the panel's own provider is private
-  // (chat-panel-fields.ts:89), so this is the only handle the frame can
+  // (chat-panel-fields.ts:92), so this is the only handle the frame can
   // get. Same two arguments demo-chart-datasource in gallery-demos.ts uses.
   const dataSourceGlobal = Object.assign(() => dataSource, dataSource);
   const globals = {

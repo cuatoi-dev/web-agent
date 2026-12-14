@@ -7,7 +7,7 @@
 import type { ModelOption, ToolProvider } from "@cuatoi/web-agent-core";
 
 /** The three wire formats `bubble.type` accepts
- *  (web-agent-lit/src/embed/web-agent-embed.ts:100). Moved here from
+ *  (web-agent-lit/src/embed/web-agent-embed.ts:101). Moved here from
  *  types.ts; types.ts re-exports it. */
 export type WireFormat = "openai" | "anthropic" | "gemini";
 

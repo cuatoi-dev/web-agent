@@ -25,7 +25,7 @@ dependencies (`package.json:38-41`), so you do not need to add anything else.
 
 This is the one wiring that exists in this repo today. The excerpt below
 leaves out the DOM and OpenAPI providers that the same array also holds
-(`apps/cat-store/src/web/agent-panel-config.ts:258-280`):
+(`apps/cat-store/src/web/agent-panel-config.ts:267-289`):
 
 ```ts
 import { mcpToolProviders } from "@cuatoi/web-agent-mcp";

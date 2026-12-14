@@ -325,7 +325,7 @@ Material-backed classes above.
 File: `apps/cat-store/src/web/index.ts` (the mount block is lines 34-93;
 lines 1-22 are the import list). The snippet below is simplified. The real mount
 hosts the bubble in a wrapper element and sets its properties through
-`configureAgentPanel()` (`apps/cat-store/src/web/agent-panel-config.ts:360`).
+`configureAgentPanel()` (`apps/cat-store/src/web/agent-panel-config.ts:369`).
 
 The programmatic mount is identical whether you use the default element set
 or a swapped Lit 3 one — the swap is invisible at this level.

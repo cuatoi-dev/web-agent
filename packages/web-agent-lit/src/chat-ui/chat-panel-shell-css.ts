@@ -109,6 +109,41 @@ export const PANEL_SHELL_CSS = `        agent-chat-panel {
           background: var(--wa-background-color, #fafafa);
           contain: layout style paint;
         }
+        agent-chat-panel .messages-list.has-suggestions {
+          display: flex;
+          flex-direction: column;
+        }
+        agent-chat-panel .suggestions {
+          display: flex;
+          flex-direction: column;
+          gap: var(--wa-padding-m, 0.5rem);
+          margin-top: auto;
+        }
+        agent-chat-panel .suggestion {
+          display: block;
+          width: 100%;
+        }
+        /* Default registry: WaButton's inner native button. The selector
+           carries both .suggestion and .wa-btn so it beats
+           .wa-btn.wa-btn-secondary (two classes) on specificity. */
+        agent-chat-panel .suggestion > button.wa-btn {
+          width: 100%;
+          text-align: left;
+          background-color: var(--wa-button-background-color, #ffffff);
+          border: 1px solid var(--wa-button-border-color, #c4c7c5);
+          border-radius: var(--wa-border-radius-l, 8px);
+          color: var(--wa-button-text-color, inherit);
+          padding: var(--wa-padding-m, 8px) var(--wa-padding-l, 12px);
+          cursor: pointer;
+        }
+        agent-chat-panel .suggestion > button.wa-btn:hover:not(:disabled) {
+          background-color: var(--wa-button-background-color-hover, #e0e0e0);
+          border-color: var(--wa-button-border-color-hover, #c4c7c5);
+        }
+        agent-chat-panel .suggestion > button.wa-btn:focus-visible {
+          outline: 2px solid var(--wa-outline-color, #1a73e8);
+          outline-offset: 2px;
+        }
         /* The tool-source notices, above the message list. Same horizontal
            padding and background as .messages-list so the notice text lines
            up with the messages. flex-shrink 0: the list shrinks, not this. */

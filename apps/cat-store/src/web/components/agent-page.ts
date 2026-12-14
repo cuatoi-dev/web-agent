@@ -405,7 +405,7 @@ export class AgentPage extends LitElement {
    *  strip an image (message-converter.ts, openai-to-anthropic.ts,
    *  gemini-to-anthropic.ts all call imageReachesModel now), so the channel is
    *  offered exactly when the image would survive the trip. `imageInput` is the
-   *  host's flag, set in agent-panel-config.ts:196; the model comes from the
+   *  host's flag, set in agent-panel-config.ts:204; the model comes from the
    *  provider entry the switcher currently shows. */
   public get screenshotAvailable(): boolean {
     const entry = PROVIDER_ENTRIES[this._entryIndex];

@@ -8,7 +8,7 @@ import "./schedule-clock.js";
 import "./todo-indicator.js";
 import { getAgentCursor } from "./agent-cursor.js";
 import { messageViewStyles } from "./message-view-styles.js";
-import { ChatPanelWindow } from "./chat-panel-window.js";
+import { ChatPanelSuggestions } from "./chat-panel-suggestions.js";
 import { PANEL_SHELL_CSS } from "./chat-panel-shell-css.js";
 import { PANEL_COMPOSER_CSS } from "./chat-panel-composer-css.js";
 import { PANEL_SCREENS_CSS } from "./chat-panel-screens-css.js";
@@ -19,7 +19,7 @@ export { formatSessionLabel, formatTimestamp } from "./session-label.js";
 
 defineUiElements();
 
-export class AgentChatPanel extends ChatPanelWindow {
+export class AgentChatPanel extends ChatPanelSuggestions {
   private readonly _onPaste = (e: Event) => this._handlePaste(e as ClipboardEvent);
   private readonly _onDragOver = (e: Event) => this._handleDragOver(e as DragEvent);
   private readonly _onDrop = (e: Event) => this._handleDrop(e as DragEvent);
@@ -369,7 +369,7 @@ ${PANEL_SHELL_CSS}${PANEL_COMPOSER_CSS}${PANEL_SCREENS_CSS}
 
             ${this._renderToolSourceNotices()}
             <div
-              class="messages-list"
+              class="messages-list ${this._shownSuggestions().length > 0 ? "has-suggestions" : ""}"
               @scroll=${(e: Event) => this._handleListScroll(e.currentTarget as HTMLElement)}
               @block-button=${(e: CustomEvent<{ prompt: string }>) => this._handleBlockButton(e)}
               @block-submit=${(e: CustomEvent<{ id: string; values: Record<string, unknown> }>) => this._handleBlockSubmit(e)}
@@ -421,7 +421,7 @@ ${PANEL_SHELL_CSS}${PANEL_COMPOSER_CSS}${PANEL_SCREENS_CSS}
                 }
                 return "";
               })()}
-              ${this._renderFailedTurnAffordance()}
+              ${this._renderFailedTurnAffordance()}${this._renderSuggestions()}
             </div>
 
             ${this._renderQueueList()}

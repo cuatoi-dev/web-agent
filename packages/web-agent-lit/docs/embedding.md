@@ -50,7 +50,7 @@ that box.
 
 ### What the bubble sets
 
-The bubble's `toggle()` method (`src/embed/web-agent-embed.ts:342-419`)
+The bubble's `toggle()` method (`src/embed/web-agent-embed.ts:354-432`)
 creates an `<agent-chat-panel>` on first open. What it sets:
 
 - **A store only if you did not set one.** The mock is a fallback: a
@@ -60,13 +60,13 @@ creates an `<agent-chat-panel>` on first open. What it sets:
   did not set one.
 - Default backend path/type (`/api/openai/v1`, `openai`), only if you did not set
   them. The panel's `type` property accepts `"openai"`, `"anthropic"`,
-  `"gemini"`, or `"mock"` (`src/chat-ui/chat-panel-props.ts:142-148`). The
+  `"gemini"`, or `"mock"` (`src/chat-ui/chat-panel-props.ts:149-155`). The
   bubble's own `type` setter is typed as `"openai" | "anthropic" | "gemini"`
-  (`src/embed/web-agent-embed.ts:96-105`).
+  (`src/embed/web-agent-embed.ts:97-106`).
   There is no default model — the host must set `model` on the bubble, otherwise
   the session throws at start.
 - `fetch`: A custom fetch implementation can be set directly on `bubble.fetch = customFetch`
-  (`src/embed/web-agent-embed.ts:107-116`, forwarded at `:395`), allowing the host to inject auth headers.
+  (`src/embed/web-agent-embed.ts:108-117`, forwarded at `:408`), allowing the host to inject auth headers.
 - A `config` with an `appendSystemPrompt` specific to the docs site, only if you
   did not set `config`.
 
@@ -127,10 +127,10 @@ agent inside your own shadow root" later in this page.
 `<web-agent-bubble>` provides public methods and properties so page scripts can drive the agent without accessing its shadow root:
 
 - **`bubble.send(input, opts?)`**: `(input: string | { text: string; images?: { dataUrl: string; mediaType: string }[] }, opts?: { userDisplayText?: string }) => Promise<SendOutcome>`
-  (`src/embed/web-agent-embed.ts:255-264`). Sends a user message from the host page. If the bubble is currently closed, `send()` calls `toggle()` first so the user sees the panel open and the turn run. The text goes through the same slash-command parser the composer uses, so `send("/compact")` compacts the conversation and `send("/new")` (or `/clear`) starts a fresh session, instead of posting that text to the model. Any other text, including text that starts with a slash but matches no command, is sent as an ordinary user message. The promise resolves to what happened: `{ ran: "command", command }` when a command ran, `{ ran: "message" }` when the text went to the model, or `{ ran: "none" }` when the bubble is not connected yet and has nowhere to send (`src/chat-ui/types.ts:167-170`). `SendOutcome` is exported from the package entry.
-- **`bubble.messages`**: `SessionMessage[]` (getter, `src/embed/web-agent-embed.ts:269-271`). Returns the active session's message array, forwarded from the inner panel. Returns an empty array if the bubble has not yet opened.
-- **`bubble.running`**: `boolean` (getter, `src/embed/web-agent-embed.ts:277-279`). True while an agent turn is actively executing.
-- **`bubble.toggle()`**: `() => void` (`src/embed/web-agent-embed.ts:342`). Opens or collapses the bubble launcher and panel container.
+  (`src/embed/web-agent-embed.ts:267-276`). Sends a user message from the host page. If the bubble is currently closed, `send()` calls `toggle()` first so the user sees the panel open and the turn run. The text goes through the same slash-command parser the composer uses, so `send("/compact")` compacts the conversation and `send("/new")` (or `/clear`) starts a fresh session, instead of posting that text to the model. Any other text, including text that starts with a slash but matches no command, is sent as an ordinary user message. The promise resolves to what happened: `{ ran: "command", command }` when a command ran, `{ ran: "message" }` when the text went to the model, or `{ ran: "none" }` when the bubble is not connected yet and has nowhere to send (`src/chat-ui/types.ts:167-170`). `SendOutcome` is exported from the package entry.
+- **`bubble.messages`**: `SessionMessage[]` (getter, `src/embed/web-agent-embed.ts:281-283`). Returns the active session's message array, forwarded from the inner panel. Returns an empty array if the bubble has not yet opened.
+- **`bubble.running`**: `boolean` (getter, `src/embed/web-agent-embed.ts:289-291`). True while an agent turn is actively executing.
+- **`bubble.toggle()`**: `() => void` (`src/embed/web-agent-embed.ts:354`). Opens or collapses the bubble launcher and panel container.
 - **Part `stop-run`**: (`src/embed/bubble-shadow-template.ts:108`). The Stop button exposed on the collapsed launcher when a turn is running, allowing users to stop execution even with the panel closed.
 
 ```ts
@@ -150,7 +150,7 @@ element with full configuration.
 
 ```ts
 // apps/cat-store/src/web/index.ts mounts the panel;
-// apps/cat-store/src/web/agent-panel-config.ts:360 configures it
+// apps/cat-store/src/web/agent-panel-config.ts:369 configures it
 import { genuiRenderers } from "@cuatoi/web-agent-lit";
 import "@cuatoi/web-agent-lit";  // registers <web-agent-bubble> etc.
 
@@ -376,7 +376,7 @@ bubble.shadowRoot.appendChild(sheet);       // the bubble's root is open
 Source: `apps/cat-store/src/web/index.ts:69-71`, with the exported
 constant at `apps/cat-store/src/acme-registry.ts:16`. The append works
 because the bubble's shadow root is open
-(`packages/web-agent-lit/src/embed/web-agent-embed.ts:301`).
+(`packages/web-agent-lit/src/embed/web-agent-embed.ts:313`).
 
 ### If your build pins lit-html 1
 
@@ -409,11 +409,11 @@ A host with no v1 pin needs nothing here.
 | UI registry | Default Beer CSS | Any (via Webpack alias) |
 
 The bubble is a thin wrapper — it forwards `store`, `path`, `model`,
-`models`, `selectedModel`, `type`, `imageInput`, `renderers`, `cues`,
+`models`, `selectedModel`, `type`, `imageInput`, `renderers`, `cues`, `suggestions`,
 `onCuesChange`, `tools`, `skills`, `skillRegistry`, `agentName`,
 `agentShortName`, `userAvatar`, `agentAvatar`, `debug`, `sources`,
 `toolProviders`, `screens`, `fetch`, `notify`, `hooks` and `config` to the
-panel it creates (`src/embed/web-agent-embed.ts:361-403`). It also forwards
+panel it creates (`src/embed/web-agent-embed.ts:360-410`). It also forwards
 `confirmInteraction` and `send`, and reads `messages` and `running` from the
 panel.
 What differs is the defaults, not the capability.

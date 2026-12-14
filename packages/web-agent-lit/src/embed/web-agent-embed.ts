@@ -15,7 +15,7 @@ import type {
 } from "@cuatoi/web-agent-core";
 import type { AgentChatPanel, HostStore, PanelAppContext } from "../chat-ui/chat-panel.js";
 import type { BlockRenderer } from "../ui-blocks/renderer/types.js";
-import type { SendOutcome } from "../chat-ui/types.js";
+import type { ChatSuggestion, SendOutcome } from "../chat-ui/types.js";
 
 export class WebAgentBubble extends HTMLElement {
   private isOpen = false;
@@ -36,6 +36,7 @@ export class WebAgentBubble extends HTMLElement {
   private _skillRegistry?: import("@cuatoi/web-agent-core").SkillRegistry;
   private _renderers?: BlockRenderer[];
   private _cues?: CuesConfig;
+  private _suggestions?: ChatSuggestion[];
   private _agentName?: string;
   private _agentShortName?: string;
   private _userAvatar?: string;
@@ -171,6 +172,17 @@ export class WebAgentBubble extends HTMLElement {
     this._cues = val;
     if (this.panelEl) {
       this.panelEl.cues = val;
+    }
+  }
+
+  get suggestions() {
+    return this._suggestions;
+  }
+
+  set suggestions(val: typeof this._suggestions) {
+    this._suggestions = val;
+    if (this.panelEl) {
+      this.panelEl.suggestions = val;
     }
   }
 
@@ -380,6 +392,7 @@ export class WebAgentBubble extends HTMLElement {
         this.panelEl.imageInput = this._imageInput;
         this.panelEl.renderers = this._renderers ?? defaultRenderers;
         if (this._cues) this.panelEl.cues = this._cues;
+        if (this._suggestions) this.panelEl.suggestions = this._suggestions;
         if (this._onCuesChange) this.panelEl.onCuesChange = this._onCuesChange;
         if (this._tools) this.panelEl.tools = this._tools;
         if (this._skills) this.panelEl.skills = this._skills;

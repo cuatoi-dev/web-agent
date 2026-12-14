@@ -43,7 +43,7 @@ what each one counts.
 Two real hosts wire it today, quoted verbatim from source:
 
 ```ts
-// apps/cat-store/src/web/agent-panel-config.ts:258-266 — full wiring
+// apps/cat-store/src/web/agent-panel-config.ts:267-275 — full wiring
 panel.toolProviders = [
   ...(domAccess
     ? domTools({
@@ -55,7 +55,7 @@ panel.toolProviders = [
     : []),
   // …mcp and openapi providers…
 ];
-// apps/cat-store/src/web/agent-panel-config.ts:227-232
+// apps/cat-store/src/web/agent-panel-config.ts:236-241
 panel.skills = [
   ...coreSkills(),
   ...chartingSkills(),

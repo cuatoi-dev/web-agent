@@ -186,7 +186,7 @@ export function enablePanelResize(bubble: HTMLElement): void {
   });
 
   // The bubble opens and closes by setting `#panel-container.style.display`
-  // (packages/web-agent-lit/src/embed/web-agent-embed.ts:343 and :410). Watching
+  // (packages/web-agent-lit/src/embed/web-agent-embed.ts:355 and :410). Watching
   // that attribute is how the host learns about open and close without reaching
   // inside the panel.
   const sync = (): void => {

@@ -18,7 +18,7 @@ import type {
 import { BlockRenderer, BlockRendererRegistry } from "../ui-blocks/renderer/types.js";
 import { generativeUiRenderer } from "../ui-blocks/renderer/generative-ui-renderer.js";
 import { createConfirmScrim } from "./confirm-scrim.js";
-import type { HostStore, PanelAppContext, PanelMenuItemDef, SendOutcome, ToolPhraseDef } from "./types.js";
+import type { ChatSuggestion, HostStore, PanelAppContext, PanelMenuItemDef, SendOutcome, ToolPhraseDef } from "./types.js";
 import type { WaMenuItem } from "../ui/types.js";
 
 /** Numbers each panel, so its attachment buttons get ids that are
@@ -53,6 +53,9 @@ export abstract class ChatPanelFields extends Component {
   protected _defaultConfirmScrim = createConfirmScrim(this);
   protected _cues?: CuesConfig;
   protected _onCuesChange?: (cues: { speed: "slow" | "fast"; enabled: boolean }) => void;
+  /** Prompt-suggestion buttons for an empty session. UI only: not part of
+   *  `buildSessionConfig()`. */
+  protected _suggestions?: ChatSuggestion[];
   protected _path?: string;
   protected _model?: string;
   protected _type?: "openai" | "anthropic" | "gemini" | "mock" | (string & {});

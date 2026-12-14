@@ -21,7 +21,7 @@ panel.hideHeader = true;
 `hideHeader` also works as the HTML attribute `hide-header`. The panel observes
 it (`chat-panel.ts:27-29`), reads any value other than `"false"` as true
 (`chat-panel.ts:40-45`), and reflects the property back to the attribute
-(`chat-panel-props.ts:188-198`), so the two stay in sync:
+(`chat-panel-props.ts:195-205`), so the two stay in sync:
 
 ```html
 <!-- header hidden -->
@@ -148,10 +148,11 @@ In addition to methods, `<agent-chat-panel>` exposes getters and properties used
 | `compacting` | `boolean` | get | True while context compaction is in flight (`src/chat-ui/chat-panel-state.ts:157-159`). A custom header uses this to show a busy spinner or disable controls during compaction. |
 | `running` | `boolean` | get | True while a turn is running (`src/chat-ui/chat-panel-state.ts:152-154`). |
 | `messages` | `SessionMessage[]` | get | The active session's messages (`src/chat-ui/chat-panel-state.ts:143-145`). |
-| `skillRegistry` | `SkillRegistry \| undefined` | get/set | Host skill registry providing skills the agent can execute, save via `create_skill`, and delete via `delete_skill` (`src/chat-ui/chat-panel-props.ts:274-281`). |
-| `attachmentProviders` | `AttachmentProvider[] \| undefined` | get/set | Host attachment providers appended to built-in providers for custom attachment pickers (`src/chat-ui/chat-panel-props.ts:290-298`). |
-| `type` | `"openai" \| "anthropic" \| "gemini" \| "mock"` | get/set | Backend provider protocol type (`src/chat-ui/chat-panel-props.ts:142-148`). Accepts `"gemini"` alongside `"openai"` and `"anthropic"`. |
+| `skillRegistry` | `SkillRegistry \| undefined` | get/set | Host skill registry providing skills the agent can execute, save via `create_skill`, and delete via `delete_skill` (`src/chat-ui/chat-panel-props.ts:281-288`). |
+| `attachmentProviders` | `AttachmentProvider[] \| undefined` | get/set | Host attachment providers appended to built-in providers for custom attachment pickers (`src/chat-ui/chat-panel-props.ts:297-305`). |
+| `type` | `"openai" \| "anthropic" \| "gemini" \| "mock"` | get/set | Backend provider protocol type (`src/chat-ui/chat-panel-props.ts:149-155`). Accepts `"gemini"` alongside `"openai"` and `"anthropic"`. |
 | `config` | `Partial<SessionConfig> \| undefined` | get/set | Session config passed to core. The panel itself also reads `persist`, `messageWindow`, `todo`, `scheduler` and `context.autoCompactPercent` from it. See [Built-in chat panel features](./chat-panel-features.md). |
+| `suggestions` | `ChatSuggestion[] \| undefined` | get/set | Prompt-suggestion buttons shown on an empty session (`src/chat-ui/chat-panel-props.ts:119-124`). See [Built-in chat panel features](./chat-panel-features.md#prompt-suggestions). |
 
 See the JSDoc comments above each method in
 `packages/web-agent-lit/src/chat-ui/chat-panel-session.ts` for the full behavior notes,
@@ -161,8 +162,8 @@ interchangeable.
 ## Authenticating requests
 
 `fetch` is a property, not a method: assign your own `fetch` to
-`panel.fetch` (`src/chat-ui/chat-panel-props.ts:150-156`) or to `<web-agent-bubble>`
-(`src/embed/web-agent-embed.ts:107-116`, forwarded at `:395`). When assigned to the bubble,
+`panel.fetch` (`src/chat-ui/chat-panel-props.ts:157-163`) or to `<web-agent-bubble>`
+(`src/embed/web-agent-embed.ts:108-117`, forwarded at `:408`). When assigned to the bubble,
 it forwards directly to the inner panel. The panel injects it into the session,
 allowing hosts to supply authentication headers or token refresh logic for
 token-gated API routes. See

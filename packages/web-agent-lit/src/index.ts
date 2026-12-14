@@ -20,6 +20,7 @@ export { AgentTodoIndicator } from "./chat-ui/todo-indicator.js";
 export type { MessagePart } from "./chat-ui/types.js";
 export type { DemoWindowState } from "./chat-ui/types.js";
 export type { SendOutcome } from "./chat-ui/types.js";
+export type { ChatSuggestion } from "./chat-ui/types.js";
 export type { ConfirmScrimDetail, PanelScreen, PanelScreenContext } from "./chat-ui/types.js";
 export { describeThing } from "./chat-ui/tool-phrases.js";
 export type { ToolPhraseDef } from "./chat-ui/types.js";

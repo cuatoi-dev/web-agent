@@ -60,6 +60,18 @@ describe("cat-store UI elements", () => {
     expect(el.firstElementChild?.localName).toBe("md-filled-button");
     expect((el.firstElementChild as HTMLElement).style.getPropertyValue("--md-filled-button-container-color")).toContain("--wa-action-color-error");
   });
+  it("wa-button renders its label in a .acme-btn-label span", () => {
+    const el = document.createElement("wa-button") as AcmeButton;
+    el.variant = "secondary"; el.label = "Show me"; document.body.append(el);
+    const span = el.querySelector("md-outlined-button > .acme-btn-label");
+    expect(span?.textContent).toBe("Show me");
+    el.label = "Track my last order";
+    expect(span?.textContent).toBe("Track my last order");
+    el.variant = "primary";
+    const labels = el.querySelectorAll("md-filled-button > .acme-btn-label");
+    expect(labels).toHaveLength(1);
+    expect(labels[0].textContent).toBe("Track my last order");
+  });
   it("wa-button moves focus to the new inner node when the variant flips", () => {
     const el = document.createElement("wa-button") as AcmeButton;
     el.variant = "secondary"; document.body.append(el);

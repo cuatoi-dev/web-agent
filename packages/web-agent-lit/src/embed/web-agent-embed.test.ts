@@ -185,6 +185,18 @@ describe("WebAgentBubble property forwarding", () => {
     expect(panel.agentName).toBe("Whiskers");
   });
 
+  it("forwards suggestions set before and after the panel exists", () => {
+    const first = [{ label: "A" }];
+    el.suggestions = first;
+    el.toggle();
+    const panel = el.shadowRoot!.querySelector("agent-chat-panel")!;
+    expect(panel.suggestions).toBe(first);
+
+    const second = [{ label: "B" }];
+    el.suggestions = second;
+    expect(panel.suggestions).toBe(second);
+  });
+
   it("forwards a property set after the panel already exists", () => {
     el.toggle();
     const panel = el.shadowRoot!.querySelector("agent-chat-panel")!;

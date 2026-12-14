@@ -9,7 +9,7 @@ agent is doing — moving to a target element, clicking, or filling text. The
 cursor itself lives in `web-agent-lit`, but the panel does not connect it to
 the tools. Your host connects it: build an `ActionCueFn` with
 `createActionCue()` and pass it to `domTools({ actionCue })`. All three hosts do
-this (`apps/cat-store/src/web/agent-panel-config.ts:262`,
+this (`apps/cat-store/src/web/agent-panel-config.ts:271`,
 `apps/docs-site/src/docs-embed.ts:61`,
 `packages/web-agent-browser/src/content.ts:109`). You never call cursor methods
 yourself.

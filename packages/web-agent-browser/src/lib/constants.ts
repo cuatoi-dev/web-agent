@@ -77,8 +77,8 @@ export const MIN_PAGE_EVAL_TIMEOUT_MS = 1_000;
 export const MAX_PAGE_EVAL_TIMEOUT_MS = 300_000;
 
 /** The side panel's own session namespace, distinct from every host app's
- *  ("cat-store" in apps/cat-store/src/web/agent-panel-config.ts:268,
- *  "web-agent-docs" in packages/web-agent-lit/src/embed/web-agent-embed.ts:398),
+ *  ("cat-store" in apps/cat-store/src/web/agent-panel-config.ts:277,
+ *  "web-agent-docs" in packages/web-agent-lit/src/embed/web-agent-embed.ts:411),
  *  so panel conversations never appear in a host app's session list. */
 export const PANEL_SESSION_NAMESPACE = "web-agent-extension-panel";
 

@@ -44,7 +44,7 @@ const session = createAgentSession({
 
 With a panel or bubble from `@cuatoi/web-agent-lit`, assign the same object to
 `panel.hooks` or `bubble.hooks`. Both host apps do this:
-`apps/cat-store/src/web/agent-panel-config.ts:312` (`panel.hooks`) and
+`apps/cat-store/src/web/agent-panel-config.ts:321` (`panel.hooks`) and
 `apps/docs-site/src/docs-embed.ts:92` (`bubble.hooks`).
 
 Core copies `hooks` into the `ToolContext` when it builds the agent

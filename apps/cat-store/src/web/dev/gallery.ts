@@ -177,7 +177,7 @@ function renderCatalog(theme: GalleryTheme) {
       // <i>chat</i> renders the icon NAME as text. Use the same glyph the
       // live launcher uses (index.ts). Guarded on agentAvatar because
       // launcherIcon takes precedence over the avatar in the component
-      // (web-agent-embed.ts:323-329), and the branded-launcher tile exists
+      // (web-agent-embed.ts:335-341), and the branded-launcher tile exists
       // to show the avatar path. B-2: the SVG glyph, not the 🐱 emoji, which
       // failed contrast (see gallery-states.ts).
       if (!gs.agentAvatar) bubble.launcherIcon = CAT_STORE_LAUNCHER_ICON;

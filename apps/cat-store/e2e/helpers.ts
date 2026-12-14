@@ -9,7 +9,7 @@ export const ARTIFACTS_DIR = path.resolve(__dirname, 'artifacts');
 /**
  * Agent-init settle gate.
  *
- * The panel is created on the FIRST launcher click (web-agent-embed.ts:346), so
+ * The panel is created on the FIRST launcher click (web-agent-embed.ts:358), so
  * `page.goto(..., { waitUntil: 'networkidle' })` cannot cover the fetches the
  * agent controller issues afterwards. `createDataSourceProvider()`
  * (packages/web-agent-core/src/datasource/provider.ts:22-34) calls

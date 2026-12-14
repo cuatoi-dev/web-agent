@@ -96,7 +96,7 @@ describe("AgentChatPanel history dropdown inside a shadow root", () => {
     } as unknown as AgentSession;
 
     // The whole point of this spec: the panel is mounted INSIDE an open shadow
-    // root, the way <web-agent-bubble> mounts it (web-agent-embed.ts:299).
+    // root, the way <web-agent-bubble> mounts it (web-agent-embed.ts:311).
     host = document.createElement("div");
     document.body.appendChild(host);
     root = host.attachShadow({ mode: "open" });

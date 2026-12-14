@@ -36,7 +36,7 @@ export class CatAgentWidget extends LitElement {
 
   // "web-agent-bubble" is not in lib.dom's HTMLElementTagNameMap, so
   // createElement returns a plain HTMLElement; WebAgentBubble is the real
-  // registered class (web-agent-embed.ts:418).
+  // registered class (web-agent-embed.ts:431).
   private readonly _bubble = document.createElement("web-agent-bubble") as WebAgentBubble;
 
   /** The hosted bubble. Live from the moment this element is connected, so the

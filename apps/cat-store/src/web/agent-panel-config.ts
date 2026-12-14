@@ -6,6 +6,7 @@ import {
   setMockScript,
   LocalStorageSkillRegistry,
   type AgentChatPanel,
+  type ChatSuggestion,
 } from "@cuatoi/web-agent-lit";
 import { SPEED_PRESETS, calcTool } from "@cuatoi/web-agent-core";
 import { ANY_MODEL_ENDPOINT_TYPE } from "./any-model-chain";
@@ -145,6 +146,13 @@ export function applyProviderEntry(
 const CUE_SPEED: "slow" | "fast" = "slow";
 const HOOK_LOG = "[cat-store hooks]";
 
+/** Prompt suggestions the cat-store assistant shows on an empty session. */
+export const CAT_STORE_SUGGESTIONS: ChatSuggestion[] = [
+  { label: "Show me the cheapest cat food" },
+  { label: "What toys are on sale?" },
+  { label: "Track my last order", prompt: "Find my most recent order and tell me its status." },
+];
+
 function buildPanelProps(
   { domAccess, memory, genui }: AgentPanelOptions,
   target?: AgentChatPanel,
@@ -199,6 +207,7 @@ function buildPanelProps(
 
   panel.imageInput = true;
   panel.renderers = [...genuiRenderers, ...chartingRenderers];
+  panel.suggestions = CAT_STORE_SUGGESTIONS;
   panel.sources = getCatSources(() => store.getState());
   panel.tools = [
     ...chartingTools(),

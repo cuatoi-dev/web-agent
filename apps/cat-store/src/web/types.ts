@@ -3,7 +3,7 @@
 
 import type { GenuiToolHost } from "./store/types";
 import type { GenuiConfig } from "./genui/genui-config";
-import type { AgentChatPanel, BlockRenderer, PanelScreen } from "@cuatoi/web-agent-lit";
+import type { AgentChatPanel, BlockRenderer, ChatSuggestion, PanelScreen } from "@cuatoi/web-agent-lit";
 import type {
   AgentHooks,
   CuesConfig,
@@ -75,6 +75,7 @@ export interface PanelProps {
   skills: SkillDef[];
   skillRegistry: SkillRegistry;
   cues?: CuesConfig;
+  suggestions?: ChatSuggestion[];
   toolProviders: ToolProvider[];
   screens: PanelScreen[];
   notify: (msg: string) => void;

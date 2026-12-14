@@ -93,6 +93,36 @@ export const ACME_PANEL_MD_STYLES = `
       --md-menu-item-label-text-color: var(--wa-label-color, #888888);
       --md-menu-item-disabled-opacity: 1;
     }
+    /* Empty-session prompt suggestions. AcmeButton renders an
+       md-outlined-button; outer CSS cannot reach into Material's shadow DOM,
+       so shape and colours use Material's supported custom properties and
+       the label span is pinned to the start edge against the host's
+       position: relative. */
+    agent-chat-panel .suggestion > md-outlined-button {
+      width: 100%;
+      --md-outlined-button-container-shape: var(--wa-border-radius-l, 8px);
+      --md-outlined-button-outline-color: var(--wa-button-border-color, #c4c7c5);
+      --md-outlined-button-pressed-outline-color: var(--wa-button-border-color-hover, #c4c7c5);
+      --md-outlined-button-label-text-color: var(--wa-button-text-color, #000000);
+      --md-outlined-button-hover-label-text-color: var(--wa-button-text-color, #000000);
+      --md-outlined-button-focus-label-text-color: var(--wa-button-text-color, #000000);
+      --md-outlined-button-pressed-label-text-color: var(--wa-button-text-color, #000000);
+      --md-outlined-button-hover-state-layer-color: var(--wa-button-background-color-hover, #e0e0e0);
+      --md-outlined-button-hover-state-layer-opacity: 1;
+      --md-outlined-button-leading-space: var(--wa-padding-l, 12px);
+      --md-outlined-button-trailing-space: var(--wa-padding-l, 12px);
+    }
+    agent-chat-panel .suggestion > md-outlined-button > .acme-btn-label {
+      position: absolute;
+      inset-inline-start: var(--wa-padding-l, 12px);
+      top: 50%;
+      transform: translateY(-50%);
+      max-width: calc(100% - var(--wa-padding-xl, 16px));
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
+    }
 `;
 
 // Wire Material Web icon-button / outlined-text-field colors to theme tokens.
