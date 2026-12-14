@@ -67,6 +67,23 @@ export function validateDraft(d: AgentDraft, origin: "brand" | "user"): AgentDra
   return errs;
 }
 
+/** The design's pruneMcpOnSave: drops every stored tool name that a listed
+ *  server no longer offers, from `tools` (when it is a list) and from
+ *  `excludeTools`. A server with no entry in `listed` (still listing, or the
+ *  listing failed) keeps its choice exactly as it is. Runs before
+ *  validateDraft, so a list that becomes empty gets the usual message. */
+export function pruneMcpOnSave(
+  mcp: Record<string, McpToolChoice>,
+  listed: ReadonlyMap<string, readonly string[]>,
+): void {
+  for (const [name, choice] of Object.entries(mcp)) {
+    const offered = listed.get(name);
+    if (offered === undefined) continue;
+    if (choice.tools !== "*") choice.tools = (choice.tools ?? []).filter((t) => offered.includes(t));
+    choice.excludeTools = (choice.excludeTools ?? []).filter((t) => offered.includes(t));
+  }
+}
+
 export function sameSet(x: string[], y: string[]): boolean {
   return x.length === y.length && x.every((n) => y.includes(n));
 }

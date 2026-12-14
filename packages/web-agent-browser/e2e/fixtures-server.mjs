@@ -10,6 +10,76 @@ const PORT = Number(process.env.FIXTURES_PORT ?? 10040);
 const LLM_LOG = new Map();
 const MTEST_LOG = new Map();
 
+/** POST /mcp-big: a real MCP Streamable HTTP endpoint with 200 test tools
+ *  (10 verbs × 20 nouns), JSON answers only. Filtering "delete" matches 20. */
+const BIG_VERBS = ["list", "get", "create", "update", "delete", "search", "archive", "export", "import", "sync"];
+const BIG_NOUNS = [
+  "repo", "branch", "issue", "pull_request", "commit", "release", "workflow", "label", "milestone", "comment",
+  "user", "team", "project", "webhook", "secret", "deployment", "package", "tag", "gist", "discussion",
+];
+const BIG_TOOLS = BIG_VERBS.flatMap((verb) => BIG_NOUNS.map((noun) => ({
+  name: `${verb}_${noun}`,
+  description: `${verb[0].toUpperCase()}${verb.slice(1)} a ${noun} (test tool)`,
+  inputSchema: { type: "object", properties: { id: { type: "string" } } },
+})));
+const BIG_NAMES = new Set(BIG_TOOLS.map((t) => t.name));
+
+function handleMcpBig(req, res) {
+  // The SDK client sends a GET after notifications/initialized to open an
+  // optional SSE stream. 405 is the only status it reads as "no stream";
+  // any other status is reported through its onerror.
+  if (req.method !== "POST") {
+    res.writeHead(405, { allow: "POST" });
+    res.end();
+    return;
+  }
+  let body = "";
+  req.on("data", (chunk) => { body += chunk; });
+  req.on("end", () => {
+    const json = (obj) => {
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(obj));
+    };
+    let msg;
+    try {
+      msg = JSON.parse(body);
+    } catch {
+      // A throw inside this callback would stop the whole fixtures server.
+      json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+      return;
+    }
+    if (msg.id === undefined) { // a notification
+      res.writeHead(202);
+      res.end();
+      return;
+    }
+    const reply = (key, value) => json({ jsonrpc: "2.0", id: msg.id, [key]: value });
+    switch (msg.method) {
+      case "initialize":
+        reply("result", {
+          protocolVersion: msg.params?.protocolVersion,
+          capabilities: { tools: {} },
+          serverInfo: { name: "mcp-big", version: "1.0.0" },
+        });
+        return;
+      case "tools/list":
+        reply("result", { tools: BIG_TOOLS }); // all 200, no paging
+        return;
+      case "tools/call": {
+        const name = msg.params?.name;
+        if (BIG_NAMES.has(name)) reply("result", { content: [{ type: "text", text: `called ${name}` }] });
+        else reply("error", { code: -32602, message: `Unknown tool: ${name}` });
+        return;
+      }
+      case "ping":
+        reply("result", {});
+        return;
+      default:
+        reply("error", { code: -32601, message: "Method not found" });
+    }
+  });
+}
+
 /** Extra response headers for individual fixture pages.
  *
  *  `page-eval-csp.html` proves the page_eval CSP refusal path. The policy
@@ -35,6 +105,11 @@ createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
   const pathname = parsedUrl.pathname;
   console.log(`[fixtures] ${req.method} ${pathname} origin=${req.headers.origin ?? "(none)"}`);
+
+  if (pathname === "/mcp-big") {
+    handleMcpBig(req, res);
+    return;
+  }
 
   if (pathname.startsWith("/api/")) {
     if (pathname === "/api/coupon" && req.method === "POST") {

@@ -1,21 +1,28 @@
 /**
- * The agent editor's "MCP servers" block: one row per server (brand servers
- * first, then the user's), a checkbox per row, and a tool list per ticked row.
+ * The agent editor's "MCP servers" section: one chip combobox that picks the
+ * servers (brand servers under "Brand", the user's under "Mine"), then one
+ * block per selected server with its own Tools and Excluded tools comboboxes,
+ * wired the same way as the editor's own Tools fields (agent-edit-form.ts).
  *
- * The block never copies the draft: a tick writes straight into
- * `draft.mcp[server]`, the same way every other editor control writes into the
- * draft. Listing tools connects once per server per editor open, through the
- * cache the caller supplies.
+ * The section never copies the draft: every change writes straight into
+ * `draft.mcp[server]`. Listing tools connects once per server per editor
+ * open, through the cache the caller supplies.
  */
 import { listMcpServerTools } from "./mcp-store";
+import { mountMultiSelect } from "./multi-select";
 import type { AgentMcpSection, AgentMcpSectionOptions } from "./agent-editor.types";
-import type { BrandMcpServer, McpToolChoice } from "./brand-mcp.types";
+import type { BrandMcpServer } from "./brand-mcp.types";
 import type { McpToolListResult } from "./mcp-store.types";
+import type { MultiSelectGroup } from "./multi-select.types";
 
 export const MCP_SECTION_TITLE = "MCP servers";
 export const MCP_EMPTY_TEXT = "No MCP servers.";
 export const MCP_ADD_LINK = "Add one on the MCP tab.";
 export const MCP_ALL_TOOLS_LABEL = "All tools (*)";
+export const MCP_ALL_TOOLS_HINT = "includes tools added later";
+export const MCP_TOOLS_LABEL = "Tools";
+export const MCP_EXCLUDED_TOOLS_LABEL = "Excluded tools";
+export const MCP_EXCLUDE_HINT = "Used only when All tools (*) is selected.";
 export const MCP_BRAND_BADGE = "Brand";
 export const MCP_MINE_BADGE = "Mine";
 export const MCP_LISTING_TEXT = "Listing tools…";
@@ -31,22 +38,12 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** The bare names the choice keeps, in the server's own order. */
-function chosenTools(listed: string[], choice: McpToolChoice): string[] {
-  return choice.tools === "*"
-    ? listed.filter((t) => !(choice.excludeTools ?? []).includes(t))
-    : listed.filter((t) => (choice.tools ?? []).includes(t));
-}
+const hasOwn = (o: object, key: string): boolean => Object.prototype.hasOwnProperty.call(o, key);
 
 export function mountAgentMcpSection(opts: AgentMcpSectionOptions): AgentMcpSection {
   const { draft, brand, store } = opts;
   const prefix = `${opts.id}-mcp`;
-
   const root = el("div", "edit-mcp");
-  const box = el("div", "edit-mcp-box");
-  box.id = prefix;
-  box.tabIndex = -1; // focusable for showErrors(); never in the tab order
-  root.append(el("div", "edit-mcp-title", MCP_SECTION_TITLE), box);
 
   const brandServers = brand.mcp ?? [];
   const brandNames = new Set(brandServers.map((s) => s.name));
@@ -62,8 +59,26 @@ export function mountAgentMcpSection(opts: AgentMcpSectionOptions): AgentMcpSect
         brand: false,
       })),
   ];
+  // Server order: brand servers in brand order, then the user's in store order.
+  const order = servers.map((s) => s.server.name);
+  const known = new Set(order);
+
+  // Open-time cleanup: a stored server that is neither a brand nor a user
+  // server is dropped from the DRAFT only. Storage changes on Save; Cancel
+  // leaves it as it was.
+  for (const name of Object.keys(draft.mcp)) {
+    if (!known.has(name)) delete draft.mcp[name];
+  }
+
+  // server name → the tool names it listed this editor open. No entry while
+  // listing, or when listing failed: pruneMcpOnSave keeps that choice as is.
+  const listed = new Map<string, string[]>();
 
   if (servers.length === 0) {
+    const box = el("div", "edit-mcp-box");
+    box.id = prefix;
+    box.tabIndex = -1; // focusable for showErrors(); never in the tab order
+    root.append(el("div", "edit-mcp-title", MCP_SECTION_TITLE), box);
     const note = el("p", "edit-mcp-empty", MCP_EMPTY_TEXT);
     if (opts.onOpenMcpTab) {
       const link = el("button", "btn link edit-mcp-open", MCP_ADD_LINK);
@@ -72,7 +87,7 @@ export function mountAgentMcpSection(opts: AgentMcpSectionOptions): AgentMcpSect
       note.append(" ", link);
     }
     box.append(note);
-    return { root, box };
+    return { root, box, listed: () => listed };
   }
 
   const listTools = (name: string): Promise<McpToolListResult> => {
@@ -97,99 +112,129 @@ export function mountAgentMcpSection(opts: AgentMcpSectionOptions): AgentMcpSect
     return pending;
   };
 
-  const renderTools = (name: string, toolsBox: HTMLElement, result: McpToolListResult): void => {
-    toolsBox.replaceChildren();
+  const selectedNames = (): string[] => order.filter((n) => hasOwn(draft.mcp, n));
+
+  // Mounts (or mounts again) one server's two tool comboboxes into `slot`.
+  // multi-select builds its option rows at mount, so the pickers are mounted
+  // again once the tool list arrives.
+  const mountPickers = (name: string, index: number, slot: HTMLElement, tools: string[], enabled: boolean): void => {
+    const choice = draft.mcp[name];
+    if (choice === undefined) return;
+    const groups: MultiSelectGroup[] = [{ heading: null, names: tools }];
+    const excluded = mountMultiSelect({
+      id: `${prefix}-${index}-exclude`,
+      label: MCP_EXCLUDED_TOOLS_LABEL,
+      groups,
+      allOption: null,
+      value: choice.excludeTools,
+      disabled: !enabled || choice.tools !== "*",
+      filter: true,
+      onChange: (v) => {
+        choice.excludeTools = v === "*" ? [] : v;
+      },
+    });
+    const toolsPicker = mountMultiSelect({
+      id: `${prefix}-${index}-tools`,
+      label: MCP_TOOLS_LABEL,
+      groups,
+      allOption: { label: MCP_ALL_TOOLS_LABEL, hint: MCP_ALL_TOOLS_HINT },
+      value: choice.tools,
+      disabled: !enabled,
+      filter: true,
+      onChange: (v) => {
+        choice.tools = v;
+        if (v === "*") {
+          excluded.setDisabled(false);
+        } else {
+          choice.excludeTools = [];
+          excluded.setValue([]);
+          excluded.setDisabled(true);
+        }
+      },
+    });
+    excluded.root.append(el("p", "hint", MCP_EXCLUDE_HINT));
+    slot.replaceChildren(toolsPicker.root, excluded.root);
+  };
+
+  const blocksEl = el("div", "edit-mcp-blocks");
+  const blocks = new Map<string, HTMLElement>();
+
+  const fill = async (name: string, index: number, block: HTMLElement, slot: HTMLElement, note: HTMLElement): Promise<void> => {
+    const result = await listTools(name);
+    if (blocks.get(name) !== block) return; // removed (or removed and added again) meanwhile
     if (!result.ok) {
-      toolsBox.append(el("span", "mcp-tool-error", mcpListError(result.reason)));
+      // The pickers stay read-only with the stored chips (user decision).
+      note.textContent = mcpListError(result.reason);
       return;
     }
-    const choices = draft.mcp;
-    const choice = choices[name];
-    if (choice === undefined) return; // unticked while the connect was pending
-    const listed = result.tools;
-    const allOn = choice.tools === "*";
-    const shown = chosenTools(listed, choice);
-
-    const allRow = el("label", "mcp-tool");
-    const allBox = document.createElement("input");
-    allBox.type = "checkbox";
-    allBox.className = "mcp-all";
-    allBox.checked = allOn;
-    allRow.append(allBox, document.createTextNode(` ${MCP_ALL_TOOLS_LABEL}`));
-
-    const toolRows: HTMLLabelElement[] = listed.map((tool) => {
-      const row = el("label", "mcp-tool");
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.dataset.tool = tool;
-      input.checked = shown.includes(tool);
-      input.disabled = allOn;
-      input.addEventListener("change", () => {
-        const current = choices[name];
-        if (current === undefined || current.tools === "*") return;
-        current.tools = listed.filter((t) =>
-          t === tool ? input.checked : (current.tools ?? []).includes(t));
-      });
-      row.append(input, document.createTextNode(` ${tool}`));
-      return row;
-    });
-
-    allBox.addEventListener("change", () => {
-      const current = choices[name];
-      if (current === undefined) return;
-      if (allBox.checked) {
-        choices[name] = { tools: "*", excludeTools: [] };
-      } else {
-        choices[name] = { tools: chosenTools(listed, current), excludeTools: [] };
-      }
-      renderTools(name, toolsBox, result); // repaint the rows from the new choice
-    });
-
-    toolsBox.append(allRow, ...toolRows);
+    listed.set(name, result.tools);
+    note.remove();
+    mountPickers(name, index, slot, result.tools, true);
   };
 
-  // Re-lists one server's tools once the connect settles. The block may be
-  // gone by then (the card was repainted), which is why it is checked.
-  const fill = async (name: string, toolsBox: HTMLElement): Promise<void> => {
-    const result = await listTools(name);
-    if (!toolsBox.isConnected) return;
-    renderTools(name, toolsBox, result);
+  const createBlock = (name: string): HTMLElement => {
+    const index = order.indexOf(name);
+    const isBrand = servers.find((s) => s.server.name === name)?.brand === true;
+    const block = el("div", "mcp-srv");
+    block.dataset.mcpName = name;
+    block.dataset.mcpKind = isBrand ? "brand" : "user";
+    const head = el("div", "mcp-srv-head");
+    head.append(
+      el("span", "mcp-name", name),
+      el("span", isBrand ? "mcp-badge brand" : "mcp-badge", isBrand ? MCP_BRAND_BADGE : MCP_MINE_BADGE),
+    );
+    const slot = el("div", "mcp-pickers");
+    const note = el("p", "mcp-tool-error", MCP_LISTING_TEXT);
+    block.append(head, slot, note);
+    mountPickers(name, index, slot, [], false); // shows the stored chips, disabled
+    blocks.set(name, block);
+    void fill(name, index, block, slot, note);
+    return block;
   };
 
-  for (const { server, brand: isBrand } of servers) {
-    const row = el("div", "mcp-srv");
-    row.dataset.mcpName = server.name;
-    row.dataset.mcpKind = isBrand ? "brand" : "user";
-
-    const head = el("label", "mcp-srv-head");
-    const check = document.createElement("input");
-    check.type = "checkbox";
-    check.className = "mcp-srv-check";
-    check.checked = Object.prototype.hasOwnProperty.call(draft.mcp, server.name);
-    const badge = el("span", isBrand ? "mcp-badge brand" : "mcp-badge",
-      isBrand ? MCP_BRAND_BADGE : MCP_MINE_BADGE);
-    head.append(check, el("span", "mcp-name", server.name), badge);
-
-    const toolsBox = el("div", "mcp-tools");
-    row.append(head, toolsBox);
-
-    check.addEventListener("change", () => {
-      if (check.checked) {
-        draft.mcp[server.name] = { tools: "*", excludeTools: [] };
-        toolsBox.replaceChildren(el("span", "mcp-tool-error", MCP_LISTING_TEXT));
-        void fill(server.name, toolsBox);
-      } else {
-        delete draft.mcp[server.name];
-        toolsBox.replaceChildren();
+  // Adds a block per newly selected server, removes the blocks of servers no
+  // longer selected, and keeps server order (Brand first, then Mine).
+  const syncBlocks = (): void => {
+    const selected = selectedNames();
+    for (const [name, block] of [...blocks]) {
+      if (!selected.includes(name)) {
+        block.remove();
+        blocks.delete(name);
       }
-    });
-
-    box.append(row);
-    if (check.checked) {
-      toolsBox.append(el("span", "mcp-tool-error", MCP_LISTING_TEXT));
-      void fill(server.name, toolsBox);
     }
-  }
+    for (const name of selected) {
+      blocksEl.append(blocks.get(name) ?? createBlock(name)); // append moves an existing block
+    }
+  };
 
-  return { root, box };
+  const brandList = servers.filter((s) => s.brand).map((s) => s.server.name);
+  const mineList = servers.filter((s) => !s.brand).map((s) => s.server.name);
+  const serverGroups: MultiSelectGroup[] = [];
+  if (brandList.length > 0) serverGroups.push({ heading: MCP_BRAND_BADGE, names: brandList });
+  if (mineList.length > 0) serverGroups.push({ heading: MCP_MINE_BADGE, names: mineList });
+
+  const serverPicker = mountMultiSelect({
+    id: `${prefix}-servers`,
+    label: MCP_SECTION_TITLE,
+    groups: serverGroups,
+    allOption: null,
+    value: selectedNames(),
+    disabled: false,
+    filter: false,
+    onChange: (v) => {
+      const value = v === "*" ? [] : v; // never "*": there is no All row
+      for (const n of value) {
+        if (!hasOwn(draft.mcp, n)) draft.mcp[n] = { tools: "*", excludeTools: [] };
+      }
+      for (const n of Object.keys(draft.mcp)) {
+        if (!value.includes(n)) delete draft.mcp[n];
+      }
+      syncBlocks();
+    },
+  });
+  serverPicker.box.setAttribute("aria-describedby", `${opts.id}-mcp-error`);
+
+  root.append(serverPicker.root, blocksEl);
+  syncBlocks();
+  return { root, box: serverPicker.box, listed: () => listed };
 }

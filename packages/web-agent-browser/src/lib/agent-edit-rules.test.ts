@@ -12,6 +12,7 @@ import {
   ERR_TOOLS,
   errMcpChoice,
   makeId,
+  pruneMcpOnSave,
   resetAgent,
   sameList,
   sameMcp,
@@ -21,6 +22,7 @@ import {
   validateDraft,
 } from "./agent-edit-rules";
 import type { AgentEdit, AgentStorage, ListedAgent, UserAgent } from "./agent-store.types";
+import type { McpToolChoice } from "./brand-mcp.types";
 import type { AgentBrand, BrandAgent } from "./types";
 import { AGENT_EDITS_KEY, USER_AGENTS_KEY } from "./agent-store";
 
@@ -451,5 +453,35 @@ describe("agent-edit-rules", () => {
         { a: { tools: "*", excludeTools: [] } },
       ),
     ).toBe(false);
+  });
+});
+
+describe("pruneMcpOnSave", () => {
+  it("P1 drops stale tools from explicit list", () => {
+    const mcp: Record<string, McpToolChoice> = { a: { tools: ["x", "old"], excludeTools: [] } };
+    pruneMcpOnSave(mcp, new Map([["a", ["x", "y"]]]));
+    expect(mcp.a).toEqual({ tools: ["x"], excludeTools: [] });
+  });
+
+  it("P2 drops stale tools from excludeTools when tools is *", () => {
+    const mcp: Record<string, McpToolChoice> = { a: { tools: "*", excludeTools: ["y", "gone"] } };
+    pruneMcpOnSave(mcp, new Map([["a", ["x", "y"]]]));
+    expect(mcp.a).toEqual({ tools: "*", excludeTools: ["y"] });
+  });
+
+  it("P3 leaves unlisted server unchanged", () => {
+    const mcp: Record<string, McpToolChoice> = { b: { tools: ["old"], excludeTools: ["z"] } };
+    const before = structuredClone(mcp);
+    pruneMcpOnSave(mcp, new Map());
+    expect(mcp).toEqual(before);
+  });
+
+  it("P4 list becoming empty triggers validateDraft error", () => {
+    const d = emptyDraft();
+    d.description = "D";
+    d.instructions = "I";
+    d.mcp = { a: { tools: ["old"], excludeTools: [] } };
+    pruneMcpOnSave(d.mcp, new Map([["a", ["x"]]]));
+    expect(validateDraft(d, "brand").mcp).toBe(errMcpChoice("a"));
   });
 });

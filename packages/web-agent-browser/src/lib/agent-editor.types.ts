@@ -58,6 +58,9 @@ export interface EditForm {
   showErrors(errors: AgentDraftErrors): void;
   /** Repaints the MCP servers section in place from the current draft and store. */
   refreshMcp(mcp: AgentMcpDeps): void;
+  /** Drops, from the draft, tool names a listed MCP server no longer offers
+   *  (pruneMcpOnSave). Called by onSave before validateDraft. */
+  pruneMcp(): void;
 }
 
 /** Passed to renderAgents to switch a card into edit mode and wire per-card switches. */
@@ -134,8 +137,12 @@ export interface AgentMcpSectionOptions extends AgentMcpDeps {
 /** What `mountAgentMcpSection` returns. */
 export interface AgentMcpSection {
   root: HTMLElement;
-  /** The focusable block that carries the validation error. */
+  /** The focusable element that carries the validation error: the server
+   *  combobox, or the empty-state block when there is no server. */
   box: HTMLElement;
+  /** server name → the tool names that server listed in this editor open.
+   *  A server still listing, or whose listing failed, has no entry. */
+  listed(): ReadonlyMap<string, readonly string[]>;
 }
 
 /** What `mountAgentEditor` resolves with. */

@@ -452,30 +452,30 @@
   .mcp-header-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-top: 6px; }
   .mcp-header-row button { margin-top: 0; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
   .mcp-dialog .mcp-add-header-btn { margin-top: 8px; font-size: 13px; padding: 4px 10px; }
-  /* Agent editor, MCP servers. Colours are theme tokens; the card's own
-     .edit-body rules are overridden only where a checkbox row differs from a
-     text field. */
-  .edit-mcp { display: grid; gap: 8px; min-width: 0; }
-  .edit-mcp-box { display: grid; gap: 8px; min-width: 0; }
+  /* Agent editor, MCP servers: the server combobox and one block per
+     selected server. Every colour is a theme token. */
+  .edit-mcp { display: grid; gap: var(--wa-padding-m); min-width: 0; }
+  .edit-mcp-box { display: grid; gap: var(--wa-padding-m); min-width: 0; }
   .edit-mcp-box:focus-visible { outline: 3px solid var(--wa-outline-color); outline-offset: 1px; }
   .edit-mcp-title { font-size: 12px; font-weight: 600; }
   .edit-mcp-empty { margin: 0; font-size: 13px; opacity: 0.82; }
   .edit-mcp-empty .edit-mcp-open { margin: 0; padding: 0; font-size: 13px; }
+  .edit-mcp-blocks { display: grid; gap: var(--wa-padding-m); min-width: 0; }
+  .edit-mcp-blocks:empty { display: none; }
   .mcp-srv {
-    display: grid; gap: 6px; padding: 8px 10px;
+    display: grid; gap: var(--wa-padding-l); min-width: 0;
+    padding: var(--wa-padding-m) var(--wa-padding-l) var(--wa-padding-l);
     border: 1px solid var(--wa-border-color);
   }
-  /* Higher specificity than `.edit-body label` (0,1,1) so flex/gap/weight apply. */
-  .edit-body label.mcp-srv-head { display: flex; align-items: center; gap: 8px; margin-top: 0; font-size: 13px; font-weight: 600; }
-  .mcp-srv-head input, .mcp-tool input { width: auto; margin: 0; padding: 0; }
+  .mcp-srv-head { display: flex; align-items: center; gap: var(--wa-padding-m); font-size: 13px; font-weight: 600; }
+  /* The two tool fields are grid items of .mcp-srv, like the fields of .edit-body. */
+  .mcp-pickers { display: contents; }
   .mcp-badge {
     font-size: 11px; font-weight: 400; padding: 1px 7px; border-radius: 999px;
     border: 1px solid var(--wa-border-color); color: var(--wa-text-color);
   }
   .mcp-badge.brand { border-color: var(--wa-action-color-info); }
-  .mcp-tools { display: grid; gap: 4px; padding-left: 22px; }
-  .edit-body label.mcp-tool { display: flex; align-items: center; gap: 6px; margin-top: 0; font-size: 13px; font-weight: 400; }
-  .mcp-tool-error { font-size: 13px; opacity: 0.82; overflow-wrap: anywhere; }
+  .mcp-tool-error { margin: 0; font-size: 13px; opacity: 0.82; overflow-wrap: anywhere; }
 </style>
 <div class="page">
   <h1>Web Agent options</h1>

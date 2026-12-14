@@ -737,6 +737,11 @@ describe("agent-editor", () => {
       brandKeys: {},
     });
 
+    const pickServer = (byId: (id: string) => HTMLElement | null, name: string) => {
+      byId("edit-tesagent-mcp-servers-box")!.click();
+      document.querySelector<HTMLElement>(`#edit-tesagent-mcp-servers-list .ms-opt[data-name="${name}"]`)!.click();
+    };
+
     it("E26 .edit-mcp is the last field block before .actions", async () => {
       const { card } = await setupEditor();
       card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
@@ -750,11 +755,9 @@ describe("agent-editor", () => {
     });
 
     it("E27 ticking a user server and saving stores mcp in agentEdits", async () => {
-      const { card, store } = await setupEditor({ getMcpStore: userServerStore, mcpConnect });
+      const { card, store, byId } = await setupEditor({ getMcpStore: userServerStore, mcpConnect });
       card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
-      const check = card("tesagent").querySelector<HTMLInputElement>('[data-mcp-name="my-orders"] .mcp-srv-check')!;
-      check.checked = true;
-      check.dispatchEvent(new Event("change"));
+      pickServer(byId, "my-orders");
       await flush();
       card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
       await flush();
@@ -765,37 +768,28 @@ describe("agent-editor", () => {
     it("E28 empty tool list for a ticked server shows mcp error and does not save", async () => {
       const { card, set, byId } = await setupEditor({ getMcpStore: userServerStore, mcpConnect });
       card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
-      const check = card("tesagent").querySelector<HTMLInputElement>('[data-mcp-name="my-orders"] .mcp-srv-check')!;
-      check.checked = true;
-      check.dispatchEvent(new Event("change"));
+      pickServer(byId, "my-orders");
       await flush();
-      const all = card("tesagent").querySelector<HTMLInputElement>(".mcp-all")!;
-      all.checked = false;
-      all.dispatchEvent(new Event("change"));
-      for (const box of card("tesagent").querySelectorAll<HTMLInputElement>("input[data-tool]")) {
-        box.checked = false;
-        box.dispatchEvent(new Event("change"));
-      }
+      byId("edit-tesagent-mcp-0-tools-box")!.querySelector<HTMLButtonElement>('.chip[data-name="*"] .x')!.click();
       card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
       await flush();
       const err = byId("edit-tesagent-mcp-error")!;
       expect(err.hidden).toBe(false);
       expect(err.textContent).toBe(errMcpChoice("my-orders"));
+      expect(byId("edit-tesagent-mcp-servers-box")!.getAttribute("aria-invalid")).toBe("true");
       expect(set).not.toHaveBeenCalled();
     });
 
     it("E29 reload() repaints a closed editor, and while open refreshes MCP without discarding other edits", async () => {
       let currentMcp: McpStore = userServerStore();
-      const { card, store, handle, type, onAgentChanged } = await setupEditor({
+      const { card, store, handle, type, byId, onAgentChanged } = await setupEditor({
         initialStore: { [AGENT_EDITS_KEY]: { tesagent: { description: "First", instructions: "I", model: null, tools: "*", excludeTools: [], skills: "*", excludeSkills: [] } } },
         getMcpStore: () => currentMcp,
         mcpConnect,
       });
       card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
       type("edit-tesagent-description", "Unsaved");
-      const check = card("tesagent").querySelector<HTMLInputElement>('[data-mcp-name="my-orders"] .mcp-srv-check')!;
-      check.checked = true;
-      check.dispatchEvent(new Event("change"));
+      pickServer(byId, "my-orders");
       await flush();
 
       // Deleting the server while the card is open removes it from the card and draft, keeping Unsaved
@@ -815,6 +809,132 @@ describe("agent-editor", () => {
       (store[AGENT_EDITS_KEY] as Record<string, { description: string }>).tesagent.description = "Updated";
       await handle.reload();
       expect(card("tesagent").textContent).toContain("Updated");
+    });
+
+    it("E30 prune on save drops stale tools", async () => {
+      const { card, store } = await setupEditor({
+        initialStore: {
+          [AGENT_EDITS_KEY]: {
+            tesagent: {
+              description: "D", instructions: "I", model: null,
+              tools: "*", excludeTools: [], skills: "*", excludeSkills: [],
+              mcp: { "my-orders": { tools: ["place_order", "old_tool"], excludeTools: [] } },
+            },
+          },
+        },
+        getMcpStore: userServerStore,
+        mcpConnect,
+      });
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      await flush();
+      card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+      await flush();
+      const edits = store[AGENT_EDITS_KEY] as Record<string, { mcp: unknown }>;
+      expect(edits.tesagent.mcp).toEqual({ "my-orders": { tools: ["place_order"], excludeTools: [] } });
+    });
+
+    it("E30b prune on save drops stale excludeTools", async () => {
+      const { card, store } = await setupEditor({
+        initialStore: {
+          [AGENT_EDITS_KEY]: {
+            tesagent: {
+              description: "D", instructions: "I", model: null,
+              tools: "*", excludeTools: [], skills: "*", excludeSkills: [],
+              mcp: { "my-orders": { tools: "*", excludeTools: ["get_order", "gone"] } },
+            },
+          },
+        },
+        getMcpStore: userServerStore,
+        mcpConnect,
+      });
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      await flush();
+      card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+      await flush();
+      const edits = store[AGENT_EDITS_KEY] as Record<string, { mcp: unknown }>;
+      expect(edits.tesagent.mcp).toEqual({ "my-orders": { tools: "*", excludeTools: ["get_order"] } });
+    });
+
+    it("E30c failed list keeps the choice", async () => {
+      const { card, store } = await setupEditor({
+        initialStore: {
+          [AGENT_EDITS_KEY]: {
+            tesagent: {
+              description: "D", instructions: "I", model: null,
+              tools: "*", excludeTools: [], skills: "*", excludeSkills: [],
+              mcp: { "my-orders": { tools: ["place_order", "old_tool"], excludeTools: [] } },
+            },
+          },
+        },
+        getMcpStore: userServerStore,
+        mcpConnect: () => Promise.reject(new Error("down")),
+      });
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      await flush();
+      card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+      await flush();
+      const edits = store[AGENT_EDITS_KEY] as Record<string, { mcp: unknown }>;
+      expect(edits.tesagent.mcp).toEqual({ "my-orders": { tools: ["place_order", "old_tool"], excludeTools: [] } });
+    });
+
+    it("E30d stale list becomes empty shows error and does not save", async () => {
+      const { card, set, byId } = await setupEditor({
+        initialStore: {
+          [AGENT_EDITS_KEY]: {
+            tesagent: {
+              description: "D", instructions: "I", model: null,
+              tools: "*", excludeTools: [], skills: "*", excludeSkills: [],
+              mcp: { "my-orders": { tools: ["old_tool"], excludeTools: [] } },
+            },
+          },
+        },
+        getMcpStore: userServerStore,
+        mcpConnect,
+      });
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      await flush();
+      card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+      await flush();
+      const err = byId("edit-tesagent-mcp-error")!;
+      expect(err.textContent).toBe(errMcpChoice("my-orders"));
+      expect(set).not.toHaveBeenCalled();
+    });
+
+    it("E31 unknown server at open: Cancel keeps storage, Save drops it", async () => {
+      const { card, store, set, byId } = await setupEditor({
+        initialStore: {
+          [AGENT_EDITS_KEY]: {
+            tesagent: {
+              description: "D", instructions: "I", model: null,
+              tools: "*", excludeTools: [], skills: "*", excludeSkills: [],
+              mcp: {
+                ghost: { tools: "*", excludeTools: [] },
+                "my-orders": { tools: "*", excludeTools: [] },
+              },
+            },
+          },
+        },
+        getMcpStore: userServerStore,
+        mcpConnect,
+      });
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      const serverChips = [...byId("edit-tesagent-mcp-servers-box")!.querySelectorAll<HTMLElement>(".chip")].map((c) => c.dataset.name);
+      expect(serverChips).toEqual(["my-orders"]);
+
+      card("tesagent").querySelector<HTMLButtonElement>(".cancel-btn")!.click();
+      expect(set).not.toHaveBeenCalled();
+      expect((store[AGENT_EDITS_KEY] as Record<string, { mcp: Record<string, unknown> }>).tesagent.mcp.ghost).toEqual({
+        tools: "*",
+        excludeTools: [],
+      });
+
+      card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+      await flush();
+      card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+      await flush();
+      expect((store[AGENT_EDITS_KEY] as Record<string, { mcp: unknown }>).tesagent.mcp).toEqual({
+        "my-orders": { tools: "*", excludeTools: [] },
+      });
     });
   });
 });

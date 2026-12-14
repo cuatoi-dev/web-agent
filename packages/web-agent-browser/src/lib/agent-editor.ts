@@ -105,6 +105,7 @@ export async function mountAgentEditor(deps: AgentEditorDeps): Promise<AgentEdit
         paint();
       },
       onSave: () => {
+        form?.pruneMcp(); // drop tool names a listed server no longer offers
         const errs = validateDraft(d, agent.origin);
         if (Object.keys(errs).length > 0) {
           form?.showErrors(errs); // keep the card open; write nothing

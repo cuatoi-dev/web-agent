@@ -12,6 +12,7 @@ import type { MultiSelect } from "./multi-select.types";
 import { mountMultiSelect } from "./multi-select";
 import { mountAgentMcpSection } from "./agent-mcp-section";
 import type { AgentMcpDeps } from "./agent-editor.types";
+import { pruneMcpOnSave } from "./agent-edit-rules";
 
 export const FIELD_ORDER: AgentDraftField[] = ["displayName", "description", "instructions", "skills", "tools", "mcp"];
 export const MODEL_DEFAULT_LABEL = "Use the options page model";
@@ -220,6 +221,8 @@ export function buildEditForm(
   // MCP servers, last: the plan's "after Skills" with the Tools fields still
   // between them, so the existing tab order does not move (e2e ED8).
   const mcpError = errorP("mcp");
+  // The current section's tool lists; replaced on every mount (refreshMcp).
+  let mcpListed: () => ReadonlyMap<string, readonly string[]> = () => new Map();
   const mountMcp = (next: AgentMcpDeps): HTMLElement => {
     const section = mountAgentMcpSection({
       id: p,
@@ -232,6 +235,7 @@ export function buildEditForm(
     });
     section.root.append(mcpError);
     controls.mcp = section.box;
+    mcpListed = () => section.listed();
     return section.root;
   };
   let mcpRoot = mountMcp(mcp);
@@ -267,6 +271,9 @@ export function buildEditForm(
       const nextRoot = mountMcp(next);
       mcpRoot.replaceWith(nextRoot);
       mcpRoot = nextRoot;
+    },
+    pruneMcp(): void {
+      pruneMcpOnSave(draft.mcp, mcpListed());
     },
     showErrors(errors: AgentDraftErrors): void {
       let first: AgentDraftField | null = null;
