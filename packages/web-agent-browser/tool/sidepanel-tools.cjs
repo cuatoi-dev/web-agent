@@ -36,6 +36,7 @@ const SIDE_PANEL_TOOL_NAMES = [
   "page_console",
   "page_snapshot",
   "page_click",
+  "page_drag",
   "page_fill_form",
   "page_select_option",
   "page_verify",
@@ -64,10 +65,11 @@ const SIDE_PANEL_TOOL_NAMES = [
   "bundle_html",
 ];
 
-/** The 18 side panel tools that require an active debugger session (start_debugging). */
+/** The 19 side panel tools that require an active debugger session (start_debugging). */
 const DEBUGGER_GATED_TOOLS = [
   "page_snapshot",
   "page_click",
+  "page_drag",
   "page_fill_form",
   "page_select_option",
   "page_hover",

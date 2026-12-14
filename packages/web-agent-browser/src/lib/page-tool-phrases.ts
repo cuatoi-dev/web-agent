@@ -62,6 +62,7 @@ const DECLINED_VERBS: Record<string, string> = {
   click: "click",
   "double-click": "double-click",
   "right-click": "right-click",
+  drag: "drag",
   fill: "fill in",
   select_option: "select an option in",
 };
@@ -76,9 +77,11 @@ function declinedPhrase(outcome: string, agent: string): string | undefined {
   return `${agent} didn't ${verb} ${thing} — you declined`;
 }
 
-/** `Warning: [ref] was covered by <desc>, so …` on a page_click result. */
+/** `Warning: [ref] was covered by <desc>, so …` on a click or drag result.
+ *  Returns the FIRST warning's element, so a drag warning names the start's
+ *  covering element when both start and drop are covered. */
 function coveredBy(outcome: string): string | undefined {
-  const m = /Warning: \[[^\]]+\] was covered by (.+?), so the click may have landed on that element instead\./.exec(outcome);
+  const m = /Warning: \[[^\]]+\] was covered by (.+?), so the (?:click may have landed|drag may have started|drop may have landed) on that element instead\./.exec(outcome);
   return m ? m[1].trim() : undefined;
 }
 
@@ -110,6 +113,24 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
         return covered ? `${base}, but ${describeThing(covered)} was on top` : base;
       },
       inProgressPhrase: (agent) => `${agent} is clicking…`,
+    },
+
+    page_drag: {
+      phrase: ({ outcomeSummary, failed }, agent) => {
+        const declined = declinedPhrase(outcomeSummary, agent);
+        if (declined) return declined;
+        if (failed) return `${agent} tried to drag an element`;
+        const to = /^Dragged \[[^\]]+\] (.+?) to \[[^\]]+\] (.+?)\.(?= Warning: |$)/.exec(outcomeSummary);
+        const by = /^Dragged \[[^\]]+\] (.+?) by -?\d/.exec(outcomeSummary);
+        const base = to
+          ? `${agent} dragged ${describeThing(to[1].trim())} to ${describeThing(to[2].trim())}`
+          : by
+            ? `${agent} dragged ${describeThing(by[1].trim())}`
+            : `${agent} dragged an element`;
+        const covered = coveredBy(outcomeSummary);
+        return covered ? `${base}, but ${describeThing(covered)} was on top` : base;
+      },
+      inProgressPhrase: (agent) => `${agent} is dragging…`,
     },
 
     page_fill_form: {
@@ -159,7 +180,8 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
           case "value":
             return `${agent} checked the value of element [${str(input.ref) ?? ""}] — ${result}`;
           case "list":
-            return `${agent} checked the list ${verifyTarget(input)} — ${result}`;
+            // verifyTarget already says "the list …" when the role is list.
+            return `${agent} checked ${str(input.role) === "list" ? verifyTarget(input) : `the list ${verifyTarget(input)}`} — ${result}`;
           default:
             return `${agent} tried to run a check`;
         }

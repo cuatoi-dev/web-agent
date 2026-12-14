@@ -122,6 +122,24 @@ describe("createHelperWorlds — context install and cache", () => {
     expect(worldCallsAfter).toBe(worldCallsBefore + 1);
   });
 
+  it("stop_debugging drops the cached context, so a later start installs the helper again", async () => {
+    const { api, session } = await startedSession({
+      "Page.getFrameTree": { frameTree: { frame: { id: "F1" } } },
+      "Page.createIsolatedWorld": { executionContextId: 2 },
+      "DOM.resolveNode": { object: { objectId: "obj1" } },
+      "Runtime.callFunctionOn": { result: { value: {} } },
+    });
+    const helper = createHelperWorlds(session, vi.fn().mockResolvedValue("SOURCE"));
+    const worlds = () => api.sendCommand.mock.calls.filter(([, m]) => m === "Page.createIsolatedWorld").length;
+
+    await helper.call(1, "7", "describe", ["7"]);
+    await session.stop(1);
+    await session.start(1);
+    await helper.call(1, "7", "describe", ["7"]);
+
+    expect(worlds()).toBe(2);
+  });
+
   it("a CHILD-frame navigation does not drop it", async () => {
     const { api, session, fireEvent } = await startedSession({
       "Page.getFrameTree": { frameTree: { frame: { id: "F1" } } },

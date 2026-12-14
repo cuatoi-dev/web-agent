@@ -71,6 +71,7 @@ const NO_VISION_NAMES = [
   "page_console",
   "page_snapshot",
   "page_click",
+  "page_drag",
   "page_fill_form",
   "page_select_option",
   "page_verify",
@@ -96,7 +97,7 @@ describe("panelPageTools", () => {
     expect(providers[0].required).toBe(false);
 
     const tools = await providers[0].load();
-    expect(tools).toHaveLength(19);
+    expect(tools).toHaveLength(20);
     expect(tools.map((tool) => tool.name)).toEqual(NO_VISION_NAMES);
     expect(tools[2].description).toBeTruthy();
     expect(tools[2].inputSchema).toBeTruthy();
@@ -175,8 +176,8 @@ describe("panelPageTools vision gate", () => {
 
 describe("createPanelPageTools — act-by-ref page tools", () => {
   function tools(options: Partial<Parameters<typeof createPanelPageTools>[0]> = {}) {
-    const [, , , pageSnapshot, pageClick, pageFillForm, pageSelectOption] = createPanelPageTools({ vfs: testVfs(), ...options });
-    return { pageSnapshot, pageClick, pageFillForm, pageSelectOption };
+    const [, , , pageSnapshot, pageClick, pageDrag, pageFillForm, pageSelectOption] = createPanelPageTools({ vfs: testVfs(), ...options });
+    return { pageSnapshot, pageClick, pageDrag, pageFillForm, pageSelectOption };
   }
 
   const APPLY_TARGET = { role: "button", name: "Apply", label: '[4] button "Apply"', isPassword: false };
@@ -1059,7 +1060,7 @@ describe("createPanelPageTools — act-by-ref page tools", () => {
 
 describe("createPanelPageTools — step phrases", () => {
   const PHRASED_NAMES = [
-    "page_snapshot", "page_click", "page_fill_form", "page_select_option",
+    "page_snapshot", "page_click", "page_drag", "page_fill_form", "page_select_option",
     "page_verify", "page_generate_locator", "page_network", "page_dialog",
     "start_recording", "stop_recording",
     "start_debugging", "stop_debugging", "page_hover", "page_press_key",

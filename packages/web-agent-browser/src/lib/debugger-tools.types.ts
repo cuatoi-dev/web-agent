@@ -109,6 +109,8 @@ export interface DebuggerSession {
     listener: (tabId: number, sessionId: string | undefined, frameId: string, isMain: boolean) => void,
   ): void;
   realClick(tabId: number, x: number, y: number, opts?: RealClickOptions): Promise<void>;
+  /** `Input.dragIntercepted` event data, while an HTML5 drag is intercepted. */
+  onDragIntercepted(tabId: number, listener: (data: Record<string, unknown>) => void): () => void;
   pressBackspace(tabId: number): Promise<void>;
   insertText(tabId: number, text: string): Promise<void>;
   /** Clear device metrics and touch emulation, restoring original userAgent if emulated. */

@@ -23,6 +23,11 @@ describe("agent-options", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it("O1b page_drag is in the Page group (the agent editor's Tools picker)", () => {
+    const page = toolGroups(base).find((g) => g.heading === "Page")!.names;
+    expect(page).toContain("page_drag");
+  });
+
   it("O2 create_skill is in Core", () => {
     expect(toolGroups(base).find((g) => g.heading === "Core")!.names).toContain("create_skill");
   });

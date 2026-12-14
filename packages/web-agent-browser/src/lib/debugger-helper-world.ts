@@ -450,6 +450,8 @@ export function createHelperWorlds(session: DebuggerSession, loadSource?: () => 
   }
 
   session.onMainFrameNavigated(forget);
+  // Nothing reports a reload while the debugger is off, so drop the cache on detach.
+  session.onDetached(forget);
   session.onFrameNavigated((tabId, sessionId, frameId) => { forgetFrame(tabId, sessionId, frameId); });
 
   const screenshot = createScreenshotBridge(session, { context, resolve }, STALE_REF);

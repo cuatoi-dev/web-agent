@@ -545,6 +545,20 @@ describe("DebuggerSession", () => {
     });
   });
 
+  it("onDragIntercepted delivers Input.dragIntercepted data for the tab and stops after unsubscribe", async () => {
+    const { api, fireEvent } = fakeDebuggerApi();
+    const session = createDebuggerSession(api);
+    await session.start(1);
+    const seen: Record<string, unknown>[] = [];
+    const off = session.onDragIntercepted(1, (d) => seen.push(d));
+    fireEvent(1, "Input.dragIntercepted", { data: { items: ["a"] } });
+    fireEvent(2, "Input.dragIntercepted", { data: { items: ["b"] } });
+    expect(seen).toEqual([{ items: ["a"] }]);
+    off();
+    fireEvent(1, "Input.dragIntercepted", { data: { items: ["c"] } });
+    expect(seen).toEqual([{ items: ["a"] }]);
+  });
+
   it("detachAll detaches only debugging tabs and clears state", async () => {
     const { api } = fakeDebuggerApi();
     const session = createDebuggerSession(api);

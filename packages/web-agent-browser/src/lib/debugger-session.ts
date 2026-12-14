@@ -141,6 +141,7 @@ export function createDebuggerSession(api: DebuggerApi = defaultDebuggerApi): De
   // A detach (the user's Cancel, a closed tab, or stop_debugging)
   // ends any recording on that tab.
   const detachedListeners: ((tabId: number, reason: string) => void)[] = [];
+  const dragListeners = new Map<number, ((data: Record<string, unknown>) => void)[]>();
 
   function pushConsole(s: TabDebugState, level: ConsoleLogLevel, raw: string): void {
     const text = raw.length > PAGE_CONSOLE_ENTRY_CHARS ? raw.slice(0, PAGE_CONSOLE_ENTRY_CHARS) : raw;
@@ -197,6 +198,7 @@ export function createDebuggerSession(api: DebuggerApi = defaultDebuggerApi): De
       const s = state.get(tabId);
       if (!s || s.status !== "debugging") return;
       const p = isRecord(params) ? params : {};
+      if (method === "Input.dragIntercepted") { const data = isRecord(p.data) ? p.data : {}; for (const l of dragListeners.get(tabId) ?? []) l(data); return; }
       // Child iframe targets and per-frame execution contexts.
       if (method.startsWith("Target.") || method.startsWith("Runtime.executionContext")) {
         const child = frames.applyEvent(tabId, sessionId, method, p);
@@ -295,10 +297,7 @@ export function createDebuggerSession(api: DebuggerApi = defaultDebuggerApi): De
     try {
       url = await api.tabUrl(tabId);
     } catch {
-      return {
-        content: `No tab with ID ${tabId}. Call read_tabs and pass the ID it reports.`,
-        isError: true,
-      };
+      return { content: `No tab with ID ${tabId}. Call read_tabs and pass the ID it reports.`, isError: true };
     }
     try {
       await api.attach(tabId);
@@ -495,5 +494,6 @@ export function createDebuggerSession(api: DebuggerApi = defaultDebuggerApi): De
     onBindingCalled: (l) => { bindingListeners.push(l); },
     onNavigatedWithinDocument: (l) => { withinDocListeners.push(l); },
     onDetached: (l) => { detachedListeners.push(l); },
+    onDragIntercepted: (tabId, l) => { const list = dragListeners.get(tabId) ?? []; dragListeners.set(tabId, list); list.push(l); return () => { const i = list.indexOf(l); if (i >= 0) list.splice(i, 1); }; },
   };
 }

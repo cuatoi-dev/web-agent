@@ -556,9 +556,9 @@ describe("compileBrand", () => {
         }
       });
 
-      it("DEBUGGER_GATED_TOOLS exports the 18 expected tools matching SIDE_PANEL_TOOL_NAMES", () => {
-        expect(DEBUGGER_GATED_TOOLS).toHaveLength(18);
-        expect(new Set(DEBUGGER_GATED_TOOLS).size).toBe(18);
+      it("DEBUGGER_GATED_TOOLS exports the 19 expected tools matching SIDE_PANEL_TOOL_NAMES", () => {
+        expect(DEBUGGER_GATED_TOOLS).toHaveLength(19);
+        expect(new Set(DEBUGGER_GATED_TOOLS).size).toBe(19);
         expect(DEBUGGER_GATED_TOOLS).not.toContain("start_debugging");
         for (const name of DEBUGGER_GATED_TOOLS) {
           expect(SIDE_PANEL_TOOL_NAMES).toContain(name);

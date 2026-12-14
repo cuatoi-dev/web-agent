@@ -64,7 +64,7 @@ extension turned on for that origin:
    `Debugging stopped on tab #<id>: the user pressed Cancel on Chrome's bar.
    Call start_debugging to continue.` until `start_debugging` runs again.
 
-The ref tools (`page_snapshot`, `page_click`, `page_fill_form`,
+The ref tools (`page_snapshot`, `page_click`, `page_drag`, `page_fill_form`,
 `page_select_option`, `page_hover`, `page_verify`, `page_generate_locator`,
 `page_upload_file`, and `page_screenshot` with a `ref`) run through Chrome's
 debugger as well, so they need `start_debugging` and not the extension turned

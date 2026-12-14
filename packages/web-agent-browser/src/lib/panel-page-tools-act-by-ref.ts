@@ -1,4 +1,4 @@
-// The four act-by-ref page tools: page_snapshot, page_click,
+// The five act-by-ref page tools: page_snapshot, page_click, page_drag,
 // page_fill_form, page_select_option. Split out of panel-page-tools.ts on
 // 2026-09-17 to stay under that file's 500-line cap (eslint.config.mjs
 // max-lines) — `createPanelPageTools` spreads `createActByRefPageTools(options)`
@@ -29,6 +29,7 @@ import { renderAxSnapshot } from "./ax-snapshot";
 import { collectAxFrames } from "./panel-frame-snapshot";
 import type { HelperDescribe, HitTestResult } from "./helper-api";
 import type { SelectPrepareResult } from "./helper-api-actions";
+import { createPageDragTool } from "./panel-page-tools-drag";
 import type { PanelPageToolsOptions } from "./types";
 
 export function createActByRefPageTools(options: PanelPageToolsOptions): CustomToolDef[] {
@@ -365,5 +366,5 @@ export function createActByRefPageTools(options: PanelPageToolsOptions): CustomT
     },
   };
 
-  return [pageSnapshot, pageClick, pageFillForm, pageSelectOption];
+  return [pageSnapshot, pageClick, createPageDragTool(options, session, helper, commandFailure), pageFillForm, pageSelectOption];
 }

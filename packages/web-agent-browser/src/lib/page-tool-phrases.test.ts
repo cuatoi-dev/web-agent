@@ -24,7 +24,7 @@ function progressFor(name: string): string {
 }
 
 const TOOL_NAMES = [
-  "page_snapshot", "page_click", "page_fill_form", "page_select_option",
+  "page_snapshot", "page_click", "page_drag", "page_fill_form", "page_select_option",
   "page_verify", "page_generate_locator", "page_network", "page_dialog",
   "start_recording", "stop_recording",
   "start_debugging", "stop_debugging", "page_hover", "page_press_key",
@@ -189,6 +189,51 @@ describe("pageToolPhrases — done lines", () => {
       .toBe('tesagent right-clicked the button "Version 4.2"');
   });
 
+  it("page_drag to a target", () => {
+    expect(phraseFor("page_drag", {}, 'Dragged [4] listitem "Task A" to [9] list "Done".'))
+      .toBe('tesagent dragged the listitem "Task A" to the list "Done"');
+  });
+
+  it("page_drag by an offset", () => {
+    expect(phraseFor("page_drag", {}, 'Dragged [4] slider "Volume" by 120, 0.'))
+      .toBe('tesagent dragged the slider "Volume"');
+  });
+
+  it("page_drag declined", () => {
+    expect(
+      phraseFor("page_drag", {}, 'Action "drag" on [5] "Task B" was not confirmed by the user; not performed.'),
+    ).toBe('tesagent didn\'t drag "Task B" — you declined');
+  });
+
+  it("page_drag covered start and drop name the element on top", () => {
+    expect(
+      phraseFor(
+        "page_drag",
+        {},
+        'Dragged [4] listitem "Task A" to [9] list "Done". Warning: [4] was covered by button "Overlay", so the drag may have started on that element instead. Warning: [9] was covered by button "Overlay", so the drop may have landed on that element instead.',
+      ),
+    ).toBe('tesagent dragged the listitem "Task A" to the list "Done", but the button "Overlay" was on top');
+  });
+
+  it("page_drag covered drop alone names the element on top", () => {
+    expect(
+      phraseFor(
+        "page_drag",
+        {},
+        'Dragged [4] listitem "Task A" to [9] list "Done". Warning: [9] was covered by button "Overlay", so the drop may have landed on that element instead.',
+      ),
+    ).toBe('tesagent dragged the listitem "Task A" to the list "Done", but the button "Overlay" was on top');
+  });
+
+  it("page_drag keeps names with a dot whole", () => {
+    expect(phraseFor("page_drag", {}, 'Dragged [4] button "Version 4.2" to [5] list "Done".'))
+      .toBe('tesagent dragged the button "Version 4.2" to the list "Done"');
+    expect(phraseFor("page_drag", {}, 'Dragged [4] listitem "Task A" to [5] button "Version 4.2".'))
+      .toBe('tesagent dragged the listitem "Task A" to the button "Version 4.2"');
+    expect(phraseFor("page_drag", {}, 'Dragged [4] button "Version 4.2" by 10, 0.'))
+      .toBe('tesagent dragged the button "Version 4.2"');
+  });
+
   it("page_hover keeps a name with a dot whole", () => {
     expect(phraseFor("page_hover", {}, 'Hovered [4] button "Version 4.2".'))
       .toBe('tesagent hovered over the button "Version 4.2"');
@@ -244,7 +289,7 @@ describe("pageToolPhrases — done lines", () => {
 
   it("page_verify: list", () => {
     expect(phraseFor("page_verify", { kind: "list", role: "list", name: "Cart" }, "PASS List matches."))
-      .toBe('tesagent checked the list the list "Cart" — PASS');
+      .toBe('tesagent checked the list "Cart" — PASS');
   });
 
   it("page_generate_locator", () => {
@@ -435,6 +480,7 @@ describe.each(TOOL_NAMES)("%s — not-on and timeout failures, in-progress", (na
   const FAILED_LINES: Record<string, string> = {
     page_snapshot: "tesagent tried to read the page outline",
     page_click: "tesagent tried to click an element",
+    page_drag: "tesagent tried to drag an element",
     page_fill_form: "tesagent tried to fill in 0 fields",
     page_select_option: "tesagent tried to select an option",
     page_verify: "tesagent tried to run a check",
@@ -455,6 +501,7 @@ describe.each(TOOL_NAMES)("%s — not-on and timeout failures, in-progress", (na
   const IN_PROGRESS_LINES: Record<string, string> = {
     page_snapshot: "tesagent is reading the page outline…",
     page_click: "tesagent is clicking…",
+    page_drag: "tesagent is dragging…",
     page_fill_form: "tesagent is filling in fields…",
     page_select_option: "tesagent is selecting an option…",
     page_verify: "tesagent is running a check…",

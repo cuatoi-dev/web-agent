@@ -471,7 +471,7 @@ export interface PanelPageToolsOptions
    *  stop_recording save what they produce into it. */
   vfs: VfsHandle;
   /** The panel's own confirm gate for the "ask" permission tier on
-   *  `page_click`, `page_fill_form` and `page_select_option`. Absent
+   *  `page_click`, `page_drag`, `page_fill_form` and `page_select_option`. Absent
    *  means every "ask"-tier action proceeds unconfirmed. */
   confirmInteraction?: (detail: ConfirmInteractionDetail) => Promise<boolean>;
   /** Called with a tab's origin the moment a tool has confirmed it,
