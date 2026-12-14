@@ -112,6 +112,16 @@ describe("pageToolPhrases — done lines", () => {
       .toBe('tesagent clicked the button "Apply"');
   });
 
+  it("page_click double-click", () => {
+    expect(phraseFor("page_click", {}, 'Double-clicked [2] cell "Alice".'))
+      .toBe('tesagent double-clicked the cell "Alice"');
+  });
+
+  it("page_click right-click", () => {
+    expect(phraseFor("page_click", {}, 'Right-clicked [3] row "Invoice 42".'))
+      .toBe('tesagent right-clicked the row "Invoice 42"');
+  });
+
   it("page_fill_form: 1 field", () => {
     expect(phraseFor("page_fill_form", {}, 'Filled 1 field: [3] textbox "Coupon".'))
       .toBe("tesagent filled 1 field");

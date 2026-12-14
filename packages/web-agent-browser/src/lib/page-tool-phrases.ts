@@ -71,6 +71,10 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
     page_click: {
       phrase: ({ outcomeSummary, failed }, agent) => {
         if (failed) return `${agent} tried to click an element`;
+        const dbl = /^Double-clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
+        if (dbl) return `${agent} double-clicked ${describeThing(dbl[1].trim())}`;
+        const right = /^Right-clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
+        if (right) return `${agent} right-clicked ${describeThing(right[1].trim())}`;
         const m = /^Clicked \[[^\]]+\] ([^.]+)\./.exec(outcomeSummary);
         return m ? `${agent} clicked ${describeThing(m[1].trim())}` : `${agent} clicked an element`;
       },

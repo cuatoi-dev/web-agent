@@ -97,39 +97,63 @@ export function createActByRefPageTools(options: PanelPageToolsOptions): CustomT
   const pageClick: CustomToolDef = {
     name: "page_click",
     description:
-      "Click an element in a browser tab by its ref from page_snapshot. Call read_tabs first and pass the tab ID it reports. An element with an \"ask\" interaction policy shows the user a confirm dialog first; an element with a \"block\" policy refuses. Needs start_debugging on the tab first.",
+      "Click an element in a browser tab by its ref from page_snapshot. Set doubleClick to double-click, or button \"right\" to right-click. Call read_tabs first and pass the tab ID it reports. An element with an \"ask\" interaction policy shows the user a confirm dialog first; an element with a \"block\" policy refuses. Needs start_debugging on the tab first.",
     inputSchema: z.object({
       tabId: z.number().describe("The ID of the tab. Call read_tabs first and pass the ID it reports."),
       ref: z.string().describe('A ref from a page_snapshot call, e.g. "3".'),
+      doubleClick: z
+        .boolean()
+        .optional()
+        .describe("Double-click instead of a single click. Works with the left button only."),
+      // z.string(), not z.enum: core validates zod schemas BEFORE execute
+      // (packages/web-agent-core/src/tools/build-tools.ts:70-74), so an enum
+      // would answer "middle" with zod's text instead of the planned
+      // 'button must be "left" or "right".' (manager refine review, 2026-12-14).
+      button: z
+        .string()
+        .optional()
+        .describe('Which mouse button to click with: "left" (default) or "right". Use "right" to open a context menu.'),
     }),
     summarize: (input) => {
       const tabIdText =
         typeof input.tabId === "number" || typeof input.tabId === "string" ? String(input.tabId) : "(none)";
       const ref = typeof input.ref === "string" ? input.ref : "";
-      return `Click [${ref}] in tab #${tabIdText}`;
+      const verb = input.doubleClick === true ? "Double-click" : input.button === "right" ? "Right-click" : "Click";
+      return `${verb} [${ref}] in tab #${tabIdText}`;
     },
     execute: async (input) => {
       const tabId = Number(input.tabId);
       const ref = typeof input.ref === "string" ? input.ref : "";
+      const doubleClick = input.doubleClick === true;
+      const rawButton = input.button ?? "left";
 
       const gate = session.gate(tabId);
       if (!gate.ok) return { content: gate.error, isError: true };
+
+      if (rawButton !== "left" && rawButton !== "right") {
+        return { content: 'button must be "left" or "right".', isError: true };
+      }
+      const button: "left" | "right" = rawButton;
+      if (doubleClick && button === "right") {
+        return { content: "doubleClick works with the left button only.", isError: true };
+      }
 
       const d = await helper.call<HelperDescribe>(tabId, ref, "describe", [ref]);
       if (!d.ok) return { content: d.error, isError: true };
       if (!d.value.connected) return { content: STALE_REF(ref), isError: true };
       if (d.value.refusal !== undefined) return { content: d.value.refusal, isError: true };
 
+      const action = doubleClick ? "double-click" : button === "right" ? "right-click" : "click";
       if (d.value.permission === "ask" && options.confirmInteraction) {
         const ok = await options.confirmInteraction({
-          action: "click",
+          action,
           ref,
           name: d.value.name,
           reason: d.value.reason,
         });
         if (!ok) {
           return {
-            content: `Action "click" on [${ref}]${d.value.name ? ` "${d.value.name}"` : ""} was not confirmed by the user; not performed.`,
+            content: `Action "${action}" on [${ref}]${d.value.name ? ` "${d.value.name}"` : ""} was not confirmed by the user; not performed.`,
           };
         }
       }
@@ -139,14 +163,15 @@ export function createActByRefPageTools(options: PanelPageToolsOptions): CustomT
 
       await options.recording?.pause(tabId);
       try {
-        await session.realClick(tabId, c.x, c.y);
+        await session.realClick(tabId, c.x, c.y, { button, clickCount: doubleClick ? 2 : 1 });
       } catch (err) {
         return { content: commandFailure(tabId, err), isError: true };
       } finally {
         await options.recording?.resume(tabId);
       }
 
-      return { content: `Clicked [${ref}] ${d.value.desc}.` };
+      const verb = doubleClick ? "Double-clicked" : button === "right" ? "Right-clicked" : "Clicked";
+      return { content: `${verb} [${ref}] ${d.value.desc}.` };
     },
   };
 

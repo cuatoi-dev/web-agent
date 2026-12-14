@@ -396,6 +396,160 @@ describe("createPanelPageTools — act-by-ref page tools", () => {
       expect(pageClick.description).toMatch(/Needs start_debugging on the tab first\.$/);
       expect(pageClick.description).not.toMatch(/activated/);
     });
+
+    it("double-click happy path dispatches clickCount 1 then clickCount 2 pairs", async () => {
+      const { api, session } = started();
+      await session.start(1);
+
+      const call = callQueue({
+        describe: [{ ok: true, value: { connected: true, name: "Alice", desc: 'cell "Alice"', permission: "allow", disabled: false } }],
+      });
+      const centre = vi.fn().mockResolvedValue({ ok: true, x: 40, y: 50 });
+      const { pageClick } = tools({ debuggerSession: session, helper: fakeHelper({ call, centre }) });
+
+      const result = await pageClick.execute({ tabId: 1, ref: "4", doubleClick: true }, toolCtx());
+      expect(result).toEqual({ content: 'Double-clicked [4] cell "Alice".' });
+      const mouseCalls = api.sendCommand.mock.calls
+        .filter((c) => c[1] === "Input.dispatchMouseEvent")
+        .map((c) => c[2]);
+      expect(mouseCalls).toEqual([
+        { type: "mouseMoved", x: 40, y: 50 },
+        { type: "mousePressed", x: 40, y: 50, button: "left", clickCount: 1 },
+        { type: "mouseReleased", x: 40, y: 50, button: "left", clickCount: 1 },
+        { type: "mousePressed", x: 40, y: 50, button: "left", clickCount: 2 },
+        { type: "mouseReleased", x: 40, y: 50, button: "left", clickCount: 2 },
+      ]);
+    });
+
+    it("right-click happy path dispatches right-button press and release", async () => {
+      const { api, session } = started();
+      await session.start(1);
+
+      const call = callQueue({
+        describe: [{ ok: true, value: { connected: true, name: "Invoice 42", desc: 'row "Invoice 42"', permission: "allow", disabled: false } }],
+      });
+      const centre = vi.fn().mockResolvedValue({ ok: true, x: 40, y: 50 });
+      const { pageClick } = tools({ debuggerSession: session, helper: fakeHelper({ call, centre }) });
+
+      const result = await pageClick.execute({ tabId: 1, ref: "5", button: "right" }, toolCtx());
+      expect(result).toEqual({ content: 'Right-clicked [5] row "Invoice 42".' });
+      const mouseCalls = api.sendCommand.mock.calls
+        .filter((c) => c[1] === "Input.dispatchMouseEvent")
+        .map((c) => c[2]);
+      expect(mouseCalls).toEqual([
+        { type: "mouseMoved", x: 40, y: 50 },
+        { type: "mousePressed", x: 40, y: 50, button: "right", clickCount: 1 },
+        { type: "mouseReleased", x: 40, y: 50, button: "right", clickCount: 1 },
+      ]);
+    });
+
+    it("rejects doubleClick with right button before calling describe", async () => {
+      const { api, session } = started();
+      await session.start(1);
+
+      const call = vi.fn();
+      const centre = vi.fn();
+      const { pageClick } = tools({ debuggerSession: session, helper: fakeHelper({ call, centre }) });
+
+      const result = await pageClick.execute({ tabId: 1, ref: "4", doubleClick: true, button: "right" }, toolCtx());
+      expect(result).toEqual({ content: "doubleClick works with the left button only.", isError: true });
+      expect(call).not.toHaveBeenCalled();
+      expect(centre).not.toHaveBeenCalled();
+      expect(api.sendCommand).not.toHaveBeenCalledWith(1, "Input.dispatchMouseEvent", expect.anything());
+    });
+
+    it("rejects invalid button middle before calling describe", async () => {
+      const { api, session } = started();
+      await session.start(1);
+
+      const call = vi.fn();
+      const centre = vi.fn();
+      const { pageClick } = tools({ debuggerSession: session, helper: fakeHelper({ call, centre }) });
+
+      const result = await pageClick.execute({ tabId: 1, ref: "4", button: "middle" }, toolCtx());
+      expect(result).toEqual({ content: 'button must be "left" or "right".', isError: true });
+      expect(call).not.toHaveBeenCalled();
+      expect(centre).not.toHaveBeenCalled();
+      expect(api.sendCommand).not.toHaveBeenCalledWith(1, "Input.dispatchMouseEvent", expect.anything());
+    });
+
+    it("confirmInteraction receives double-click and right-click actions", async () => {
+      const { api, session } = started();
+      await session.start(1);
+
+      const call = callQueue({
+        describe: [
+          { ok: true, value: { connected: true, name: "Bob", desc: 'cell "Bob"', permission: "ask", reason: "Opens a customer record", disabled: false } },
+          { ok: true, value: { connected: true, name: "Bob", desc: 'cell "Bob"', permission: "ask", reason: "Opens a customer record", disabled: false } },
+        ],
+      });
+      const confirmInteraction = vi.fn().mockResolvedValue(false);
+      const { pageClick } = tools({ debuggerSession: session, helper: fakeHelper({ call }), confirmInteraction });
+
+      const dblResult = await pageClick.execute({ tabId: 1, ref: "6", doubleClick: true }, toolCtx());
+      expect(confirmInteraction).toHaveBeenCalledWith({
+        action: "double-click",
+        ref: "6",
+        name: "Bob",
+        reason: "Opens a customer record",
+      });
+      expect(dblResult).toEqual({
+        content: 'Action "double-click" on [6] "Bob" was not confirmed by the user; not performed.',
+      });
+      expect(api.sendCommand).not.toHaveBeenCalledWith(1, "Input.dispatchMouseEvent", expect.anything());
+
+      const rightResult = await pageClick.execute({ tabId: 1, ref: "6", button: "right" }, toolCtx());
+      expect(confirmInteraction).toHaveBeenCalledWith({
+        action: "right-click",
+        ref: "6",
+        name: "Bob",
+        reason: "Opens a customer record",
+      });
+      expect(rightResult).toEqual({
+        content: 'Action "right-click" on [6] "Bob" was not confirmed by the user; not performed.',
+      });
+      expect(api.sendCommand).not.toHaveBeenCalledWith(1, "Input.dispatchMouseEvent", expect.anything());
+    });
+
+    it("recording pauses before realClick and resumes after during double-click", async () => {
+      const { session } = started();
+      await session.start(1);
+
+      const call = callQueue({
+        describe: [{ ok: true, value: { connected: true, name: "Alice", desc: 'cell "Alice"', permission: "allow", disabled: false } }],
+      });
+      const centre = vi.fn().mockResolvedValue({ ok: true, x: 40, y: 50 });
+      const events: string[] = [];
+      const recording = {
+        pause: vi.fn(() => {
+          events.push("pause");
+          return Promise.resolve();
+        }),
+        resume: vi.fn(() => {
+          events.push("resume");
+          return Promise.resolve();
+        }),
+      };
+      const { pageClick } = tools({ debuggerSession: session, helper: fakeHelper({ call, centre }), recording });
+      const originalRealClick = session.realClick.bind(session);
+      session.realClick = vi.fn(async (...args) => {
+        events.push("realClick");
+        return originalRealClick(...args);
+      });
+
+      const result = await pageClick.execute({ tabId: 1, ref: "4", doubleClick: true }, toolCtx());
+      expect(result).toEqual({ content: 'Double-clicked [4] cell "Alice".' });
+      expect(recording.pause).toHaveBeenCalledWith(1);
+      expect(recording.resume).toHaveBeenCalledWith(1);
+      expect(events).toEqual(["pause", "realClick", "resume"]);
+    });
+
+    it("summarize formats click, double-click, and right-click", () => {
+      const { pageClick } = tools();
+      expect(pageClick.summarize({ tabId: 3, ref: "2" })).toBe("Click [2] in tab #3");
+      expect(pageClick.summarize({ tabId: 3, ref: "2", doubleClick: true })).toBe("Double-click [2] in tab #3");
+      expect(pageClick.summarize({ tabId: 3, ref: "2", button: "right" })).toBe("Right-click [2] in tab #3");
+    });
   });
 
   describe("page_fill_form", () => {

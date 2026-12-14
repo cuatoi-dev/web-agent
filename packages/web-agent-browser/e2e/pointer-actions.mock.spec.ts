@@ -1,0 +1,308 @@
+// Mock-tier proof for idea 141 task 001: page_click double-click and right-click.
+import { test, expect, getTabId } from "./extension.fixture";
+import type { BrowserContext, Page, Worker } from "@playwright/test";
+
+const ORIGIN = "http://localhost:10040";
+const FIXTURE_URL = `${ORIGIN}/pointer-actions.html`;
+
+async function getWorker(context: BrowserContext): Promise<Worker> {
+  let [worker] = context.serviceWorkers();
+  if (!worker) worker = await context.waitForEvent("serviceworker");
+  return worker;
+}
+
+async function chooseAgent(page: Page, id: string): Promise<void> {
+  await page.locator("#agent-combo").click();
+  await expect(page.locator("#agent-list")).toBeVisible();
+  await page.locator(`#agent-option-${id}`).click();
+}
+
+async function sendMessage(page: Page, text: string): Promise<void> {
+  const inputArea = page.locator("agent-chat-panel:not([hidden]) #input");
+  await inputArea.click();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+}
+
+interface PlannedCall {
+  name: string;
+  input: Record<string, unknown>;
+}
+
+type ToolResult = { tool: string; text: string; isError: boolean };
+
+async function openPanel(context: BrowserContext, extensionId: string, tabId: number, plan: PlannedCall[]): Promise<Page> {
+  const panelPage = await context.newPage();
+  await panelPage.addInitScript((id: number) => {
+    window.__WA_MOCK_SCRIPT__ = (opts) => {
+      const lastMsg = opts.messages[opts.messages.length - 1];
+      const lastText = typeof lastMsg?.content === "string" ? lastMsg.content : "";
+      if (lastText.includes("Summarize the following conversation as a short UI title")) {
+        return { text: "Pointer actions" };
+      }
+      const queue = window.__PLAN__ ?? [];
+      const results = window.__TOOL_RESULTS__ ?? [];
+      const seen = window.__SEEN_TOOL_IDS__ ?? new Set();
+      for (const msg of opts.messages) {
+        if (!Array.isArray(msg?.content)) continue;
+        for (const part of msg.content) {
+          if (part && typeof part === "object" && part.type === "tool-result" && !seen.has(part.toolCallId)) {
+            seen.add(part.toolCallId);
+            const output = part.output;
+            const text =
+              typeof output === "string"
+                ? output
+                : typeof output === "object" && output !== null && typeof output.content === "string"
+                  ? output.content
+                  : JSON.stringify(output);
+            results.push({ tool: part.toolName, text, isError: !!part.isError });
+          }
+        }
+      }
+      window.__SEEN_TOOL_IDS__ = seen;
+      window.__TOOL_RESULTS__ = results;
+      function refFor(label: string): string {
+        const snap = [...results].reverse().find((r) => r.tool === "page_snapshot");
+        const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const m = snap?.text.match(new RegExp(`"${escaped}"[^\\n]*\\[ref=(\\d+)\\]`));
+        return m ? m[1] : "missing";
+      }
+      function resolveRefs(input: Record<string, unknown>): Record<string, unknown> {
+        const out: Record<string, unknown> = { ...input };
+        if (typeof out.ref === "string" && out.ref.startsWith("@")) out.ref = refFor(out.ref.slice(1));
+        return out;
+      }
+      if (results.length < queue.length) {
+        const next = queue[results.length];
+        return {
+          toolCalls: [{ id: `tc_${results.length}`, name: next.name, input: { tabId: id, ...resolveRefs(next.input) } }],
+        };
+      }
+      return { text: results.map((r) => r.text).join("\n") };
+    };
+  }, tabId);
+  panelPage.on("console", (m) => console.log("PANEL LOG:", m.text()));
+  panelPage.on("pageerror", (err) => console.error("PANEL ERROR:", err));
+  await panelPage.setViewportSize({ width: 400, height: 700 });
+  await panelPage.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panelPage.locator("#agent-row")).toBeVisible();
+  await chooseAgent(panelPage, "tesagent");
+  await panelPage.evaluate((p: PlannedCall[]) => {
+    window.__PLAN__ = p;
+    window.__TOOL_RESULTS__ = [];
+    window.__SEEN_TOOL_IDS__ = new Set();
+  }, plan);
+  return panelPage;
+}
+
+async function runPlan(panelPage: Page, prompt: string, count: number): Promise<ToolResult[]> {
+  await sendMessage(panelPage, prompt);
+  await panelPage.waitForFunction((n: number) => (window.__TOOL_RESULTS__?.length ?? 0) >= n, count, { timeout: 30_000 });
+  return panelPage.evaluate(() => window.__TOOL_RESULTS__ ?? []);
+}
+
+async function appendPlan(panelPage: Page, extra: PlannedCall[], prompt: string, count: number): Promise<ToolResult[]> {
+  await panelPage.evaluate((p: PlannedCall[]) => {
+    window.__PLAN__ = [...(window.__PLAN__ ?? []), ...p];
+  }, extra);
+  return runPlan(panelPage, prompt, count);
+}
+
+function confirmScrim(panelPage: Page) {
+  return panelPage.locator("agent-chat-panel:not([hidden]) .wa-confirm-scrim");
+}
+
+async function allow(panelPage: Page): Promise<void> {
+  const scrim = confirmScrim(panelPage);
+  await expect(scrim).toBeVisible({ timeout: 15_000 });
+  await scrim.locator("button:has-text('Allow'), md-filled-button:has-text('Allow')").first().click();
+  await expect(scrim).toHaveCount(0, { timeout: 5000 });
+}
+
+async function reject(panelPage: Page): Promise<void> {
+  const scrim = confirmScrim(panelPage);
+  await expect(scrim).toBeVisible({ timeout: 15_000 });
+  await scrim.locator("button:has-text('Reject'), md-outlined-button:has-text('Reject')").first().click();
+  await expect(scrim).toHaveCount(0, { timeout: 5000 });
+}
+
+test.describe("pointer actions mock e2e — page_click double-click and right-click", () => {
+  test("single-click regression on Alice", async ({ context, extensionId }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Alice" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Start debugging, snapshot, then click Alice once.", 3);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(/^Clicked \[\d+\] cell "Alice"\.$/);
+    expect(await sitePage.locator("#alice-status").textContent()).toBe("click: 1 · dblclick: 0");
+    const phrases = await panelPage.locator("agent-chat-panel:not([hidden]) .tool-step-phrase").allTextContents();
+    expect(phrases).toContain('Tesagent clicked the cell "Alice"');
+
+    await context.close();
+  });
+
+  test("double-click on Alice and right-click on Invoice 42 with side panel phrases", async ({
+    context,
+    extensionId,
+  }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Alice", doubleClick: true } },
+      { name: "page_click", input: { ref: "@Invoice 42", button: "right" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Double-click Alice and right-click Invoice 42.", 4);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(/^Double-clicked \[\d+\] cell "Alice"\.$/);
+    expect(await sitePage.locator("#alice-status").textContent()).toBe("click: 2 · dblclick: 1");
+
+    expect(results[3].isError).toBe(false);
+    expect(results[3].text).toMatch(/^Right-clicked \[/);
+    expect(results[3].text).toContain('"Invoice 42"');
+    expect(await sitePage.locator("#invoice-status").textContent()).toBe("contextmenu: 1");
+    await expect(sitePage.locator("#context-menu")).toBeVisible();
+    await expect(sitePage.locator("#context-menu #menu-open")).toHaveText("Open");
+    await expect(sitePage.locator("#context-menu #menu-delete")).toHaveText("Delete");
+
+    const phrases = await panelPage.locator("agent-chat-panel:not([hidden]) .tool-step-phrase").allTextContents();
+    expect(phrases).toContain('Tesagent double-clicked the cell "Alice"');
+    expect(phrases.some((l) => l.startsWith("Tesagent right-clicked the ") && l.includes('"Invoice 42"'))).toBe(true);
+
+    await context.close();
+  });
+
+  test("refuses doubleClick with right button and invalid middle button through the real tool path", async ({
+    context,
+    extensionId,
+  }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Alice", doubleClick: true, button: "right" } },
+      { name: "page_click", input: { ref: "@Alice", button: "middle" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Try the refused pointer inputs.", 4);
+
+    expect(results[2]).toEqual({
+      tool: "page_click",
+      text: "doubleClick works with the left button only.",
+      isError: true,
+    });
+    expect(results[3]).toEqual({
+      tool: "page_click",
+      text: 'button must be "left" or "right".',
+      isError: true,
+    });
+    expect(await sitePage.locator("#alice-status").textContent()).toBe("click: 0 · dblclick: 0");
+    expect(await sitePage.locator("#invoice-status").textContent()).toBe("contextmenu: 0");
+
+    await context.close();
+  });
+
+  test("confirm dialog on Bob (ask): Cancel keeps dblclick 0, Allow makes it 1", async ({
+    context,
+    extensionId,
+  }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Bob", doubleClick: true } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    await sendMessage(panelPage, "Double-click Bob.");
+
+    const scrim = confirmScrim(panelPage);
+    await expect(scrim).toBeVisible({ timeout: 15_000 });
+    await expect(scrim).toContainText("double-click");
+    await expect(scrim).toContainText("Bob");
+    await reject(panelPage);
+
+    await panelPage.waitForFunction(() => (window.__TOOL_RESULTS__?.length ?? 0) >= 3, undefined, { timeout: 30_000 });
+    const afterCancel: ToolResult[] = await panelPage.evaluate(() => window.__TOOL_RESULTS__ ?? []);
+    expect(afterCancel[2].isError).toBe(false);
+    expect(afterCancel[2].text).toContain('Action "double-click" on [');
+    expect(afterCancel[2].text).toContain("was not confirmed by the user; not performed.");
+    expect(await sitePage.locator("#bob-status").textContent()).toBe("dblclick: 0");
+
+    await panelPage.evaluate((p: PlannedCall[]) => {
+      window.__PLAN__ = [...(window.__PLAN__ ?? []), ...p];
+    }, [{ name: "page_click", input: { ref: "@Bob", doubleClick: true } }]);
+    await sendMessage(panelPage, "Double-click Bob again.");
+    await allow(panelPage);
+    await panelPage.waitForFunction(() => (window.__TOOL_RESULTS__?.length ?? 0) >= 4, undefined, { timeout: 30_000 });
+    const afterAllow: ToolResult[] = await panelPage.evaluate(() => window.__TOOL_RESULTS__ ?? []);
+    expect(afterAllow[3].isError).toBe(false);
+    expect(afterAllow[3].text).toMatch(/^Double-clicked \[\d+\] cell "Bob"\.$/);
+    expect(await sitePage.locator("#bob-status").textContent()).toBe("dblclick: 1");
+
+    await context.close();
+  });
+
+  test("double-click while a recording runs records no step", async ({ context, extensionId }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const panelPage = await openPanel(context, extensionId, tabId, [
+      { name: "start_debugging", input: {} },
+      { name: "start_recording", input: {} },
+    ]);
+    await sendMessage(panelPage, "Start debugging and record my actions.");
+    await allow(panelPage);
+    await panelPage.waitForFunction(() => (window.__TOOL_RESULTS__?.length ?? 0) >= 2, undefined, { timeout: 30_000 });
+
+    const results = await appendPlan(
+      panelPage,
+      [
+        { name: "page_snapshot", input: {} },
+        { name: "page_click", input: { ref: "@Alice", doubleClick: true } },
+      ],
+      "Snapshot and double-click Alice.",
+      4,
+    );
+    expect(results[3].isError).toBe(false);
+    expect(await sitePage.locator("#alice-status").textContent()).toBe("click: 2 · dblclick: 1");
+
+    // The user clicks Alice once while recording runs.
+    await sitePage.locator("#cell-alice").click();
+    await sitePage.waitForTimeout(500);
+    expect(await sitePage.locator("#alice-status").textContent()).toBe("click: 3 · dblclick: 1");
+
+    const stopped = await appendPlan(panelPage, [{ name: "stop_recording", input: {} }], "Stop recording.", 5);
+    const stopText = stopped[4].text;
+    const lines = stopText.split("\n").filter((l) => !l.startsWith("  "));
+    expect(lines[0]).toBe("Recorded 1 step on localhost:10040:");
+    expect(lines[1]).toMatch(/click/);
+    expect(stopText).not.toMatch(/double-click|dblclick/i);
+
+    await context.close();
+  });
+});

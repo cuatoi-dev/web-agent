@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Pointer actions fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; color: #1f2937; background: #ffffff; }
+    h1 { font-size: 20px; margin: 0 0 16px; }
+    table { border-collapse: collapse; width: 420px; margin-bottom: 16px; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; }
+    th { background: #f1f5f9; }
+    tbody tr:hover { background: #f8fafc; }
+    .status { font-family: ui-monospace, monospace; font-size: 14px; margin: 6px 0; }
+    #context-menu {
+      position: fixed;
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      padding: 4px;
+      min-width: 140px;
+      z-index: 10;
+    }
+    #context-menu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    #context-menu button:hover { background: #e2e8f0; }
+    #cell-alice { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Pointer actions</h1>
+  <table>
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr id="row-alice">
+        <td id="cell-alice">Alice</td>
+        <td>Customer</td>
+      </tr>
+      <tr id="row-invoice" aria-label="Invoice 42">
+        <td id="cell-invoice">Invoice 42</td>
+        <td>Pending</td>
+      </tr>
+      <tr id="row-bob">
+        <td id="cell-bob" data-agent-permission="ask" data-agent-permission-reason="Opens a customer record">Bob</td>
+        <td>VIP</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div id="alice-status" class="status">click: 0 · dblclick: 0</div>
+  <div id="invoice-status" class="status">contextmenu: 0</div>
+  <div id="bob-status" class="status">dblclick: 0</div>
+
+  <div id="context-menu" role="menu" hidden>
+    <button type="button" role="menuitem" id="menu-open">Open</button>
+    <button type="button" role="menuitem" id="menu-delete">Delete</button>
+  </div>
+
+  <script>
+    let aliceClicks = 0;
+    let aliceDblClicks = 0;
+    let invoiceContextMenus = 0;
+    let bobDblClicks = 0;
+
+    const aliceCell = document.getElementById("cell-alice");
+    const aliceStatus = document.getElementById("alice-status");
+    const invoiceRow = document.getElementById("row-invoice");
+    const invoiceStatus = document.getElementById("invoice-status");
+    const contextMenu = document.getElementById("context-menu");
+    const bobCell = document.getElementById("cell-bob");
+    const bobStatus = document.getElementById("bob-status");
+
+    function renderAlice() {
+      aliceStatus.textContent = `click: ${aliceClicks} · dblclick: ${aliceDblClicks}`;
+    }
+
+    aliceCell.addEventListener("click", () => {
+      aliceClicks += 1;
+      renderAlice();
+    });
+    aliceCell.addEventListener("dblclick", () => {
+      aliceDblClicks += 1;
+      renderAlice();
+    });
+
+    invoiceRow.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      invoiceContextMenus += 1;
+      invoiceStatus.textContent = `contextmenu: ${invoiceContextMenus}`;
+      contextMenu.style.left = `${event.clientX}px`;
+      contextMenu.style.top = `${event.clientY}px`;
+      contextMenu.hidden = false;
+    });
+
+    bobCell.addEventListener("dblclick", () => {
+      bobDblClicks += 1;
+      bobStatus.textContent = `dblclick: ${bobDblClicks}`;
+    });
+  </script>
+</body>
+</html>

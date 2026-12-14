@@ -449,6 +449,102 @@ describe("DebuggerSession", () => {
     expect(api.sendCommand).toHaveBeenCalledWith(1, "Input.insertText", { text: "SAVE10" });
   });
 
+  it("realClick without options dispatches mouseMoved, left press, left release, then settle wait", async () => {
+    const { api } = fakeDebuggerApi();
+    const session = createDebuggerSession(api);
+
+    await session.realClick(1, 10, 20);
+    expect(api.sendCommand).toHaveBeenCalledTimes(4);
+    expect(api.sendCommand).toHaveBeenNthCalledWith(1, 1, "Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: 10,
+      y: 20,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(2, 1, "Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: 10,
+      y: 20,
+      button: "left",
+      clickCount: 1,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(3, 1, "Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: 10,
+      y: 20,
+      button: "left",
+      clickCount: 1,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(4, 1, "Runtime.evaluate", expect.objectContaining({ awaitPromise: true }));
+  });
+
+  it("realClick with clickCount 2 dispatches one move then clickCount 1 and 2 press/release pairs", async () => {
+    const { api } = fakeDebuggerApi();
+    const session = createDebuggerSession(api);
+
+    await session.realClick(1, 10, 20, { button: "left", clickCount: 2 });
+    expect(api.sendCommand).toHaveBeenCalledTimes(6);
+    expect(api.sendCommand).toHaveBeenNthCalledWith(1, 1, "Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: 10,
+      y: 20,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(2, 1, "Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: 10,
+      y: 20,
+      button: "left",
+      clickCount: 1,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(3, 1, "Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: 10,
+      y: 20,
+      button: "left",
+      clickCount: 1,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(4, 1, "Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: 10,
+      y: 20,
+      button: "left",
+      clickCount: 2,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(5, 1, "Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: 10,
+      y: 20,
+      button: "left",
+      clickCount: 2,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(6, 1, "Runtime.evaluate", expect.objectContaining({ awaitPromise: true }));
+  });
+
+  it("realClick with right button dispatches right-button press and release", async () => {
+    const { api } = fakeDebuggerApi();
+    const session = createDebuggerSession(api);
+
+    await session.realClick(1, 10, 20, { button: "right", clickCount: 1 });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(1, 1, "Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: 10,
+      y: 20,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(2, 1, "Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: 10,
+      y: 20,
+      button: "right",
+      clickCount: 1,
+    });
+    expect(api.sendCommand).toHaveBeenNthCalledWith(3, 1, "Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: 10,
+      y: 20,
+      button: "right",
+      clickCount: 1,
+    });
+  });
+
   it("detachAll detaches only debugging tabs and clears state", async () => {
     const { api } = fakeDebuggerApi();
     const session = createDebuggerSession(api);

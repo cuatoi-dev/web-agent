@@ -13,10 +13,11 @@ import type {
   DebuggerGate,
   DebuggerSession,
   DebuggerToolText,
+  RealClickOptions,
   TabDebugState,
 } from "./debugger-tools.types";
 
-export type { DebuggerApi, DebuggerSession, TabDebugState } from "./debugger-tools.types";
+export type { DebuggerApi, DebuggerSession, RealClickOptions, TabDebugState } from "./debugger-tools.types";
 
 const PROTOCOL_VERSION = "1.3";
 const MAX_DIALOGS = 50;
@@ -422,10 +423,13 @@ export function createDebuggerSession(api: DebuggerApi = defaultDebuggerApi): De
       ? api.sendCommand(tabId, method, params, sessionId)
       : api.sendCommand(tabId, method, params);
 
-  async function realClick(tabId: number, x: number, y: number): Promise<void> {
+  async function realClick(tabId: number, x: number, y: number, opts: RealClickOptions = {}): Promise<void> {
+    const { button = "left", clickCount = 1 } = opts;
     await send(tabId, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-    await send(tabId, "Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
-    await send(tabId, "Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+    for (let n = 1; n <= clickCount; n++) {
+      await send(tabId, "Input.dispatchMouseEvent", { type: "mousePressed", x, y, button, clickCount: n });
+      await send(tabId, "Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button, clickCount: n });
+    }
     // CDP's response confirms the event was dispatched into the renderer, not
     // that the page's own click handler has finished running — measured
     // 2026-09-19: a page_verify called immediately after page_click could

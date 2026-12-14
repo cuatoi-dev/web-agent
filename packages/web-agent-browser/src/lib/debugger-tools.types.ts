@@ -86,6 +86,11 @@ export type DebuggerGate =
   | { ok: true; state: TabDebugState }
   | { ok: false; error: string };
 
+export interface RealClickOptions {
+  button?: "left" | "right";
+  clickCount?: 1 | 2;
+}
+
 export interface DebuggerSession {
   /** Attach (recovering a stale attach), enable Page, Runtime and Network, record state. */
   start(tabId: number): Promise<DebuggerToolText>;
@@ -103,7 +108,7 @@ export interface DebuggerSession {
   onFrameNavigated(
     listener: (tabId: number, sessionId: string | undefined, frameId: string, isMain: boolean) => void,
   ): void;
-  realClick(tabId: number, x: number, y: number): Promise<void>;
+  realClick(tabId: number, x: number, y: number, opts?: RealClickOptions): Promise<void>;
   pressBackspace(tabId: number): Promise<void>;
   insertText(tabId: number, text: string): Promise<void>;
   /** Clear device metrics and touch emulation, restoring original userAgent if emulated. */
