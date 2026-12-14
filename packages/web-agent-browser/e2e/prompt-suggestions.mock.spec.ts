@@ -1,14 +1,5 @@
 import { test, expect, openOptions } from "./extension.fixture";
 import type { BrowserContext, Page } from "@playwright/test";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import fs from "node:fs/promises";
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ARTIFACTS_DIR = path.resolve(
-  HERE,
-  "../../../../../tasks/artifacts/2026-12-14-204920-002-extension-agent-prompt-suggestions",
-);
 
 const VISIBLE_PANEL = "#chat agent-chat-panel:not([hidden])";
 const TESAGENT = '#agent-cards .card[data-agent-id="tesagent"]';
@@ -56,7 +47,17 @@ async function openPanelRaw(context: BrowserContext, extensionId: string): Promi
   const page = await context.newPage();
   await page.setViewportSize({ width: 400, height: 700 });
   await page.addInitScript(() => {
-    window.__WA_MOCK_SCRIPT__ = () => ({ text: "Mock reply" });
+    window.__WA_MOCK_SCRIPT__ = (opts) => {
+      const last = opts.messages[opts.messages.length - 1];
+      const content = last?.content;
+      const text = typeof content === "string"
+        ? content
+        : Array.isArray(content)
+          ? content.map((p) => ("text" in p && typeof p.text === "string" ? p.text : "")).join(" ")
+          : "";
+      if (text.includes("slow task")) return { text: "Slow task done.", delayMs: 60_000 };
+      return { text: "Mock reply" };
+    };
   });
   await page.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await expect(page.locator("#agent-row")).toBeVisible();
@@ -96,7 +97,7 @@ test.describe("Prompt suggestions", () => {
     await panel.close();
   });
 
-  test("PS2: editor section placement, alignment, hover-only tooltip, screenshots", async ({ context, extensionId }) => {
+  test("PS2: editor section placement, alignment, hover-only tooltip, screenshots", async ({ context, extensionId }, testInfo) => {
     const page = await context.newPage();
     await page.setViewportSize({ width: 900, height: 1200 });
     await openAgents(page, extensionId);
@@ -143,10 +144,9 @@ test.describe("Prompt suggestions", () => {
     await expect(tip).toBeVisible();
     await expect(tip).toHaveText(HELP_TEXT);
 
-    await fs.mkdir(ARTIFACTS_DIR, { recursive: true });
-    await page.screenshot({ path: path.join(ARTIFACTS_DIR, "01-editor-hover-light.png"), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("01-editor-hover-light.png"), fullPage: true });
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.screenshot({ path: path.join(ARTIFACTS_DIR, "02-editor-hover-dark.png"), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("02-editor-hover-dark.png"), fullPage: true });
     await page.emulateMedia({ colorScheme: "light" });
   });
 
@@ -255,6 +255,51 @@ test.describe("Prompt suggestions", () => {
     await selectAgent(panel, "helper", "Helper");
     await expect(panel.locator(SUGGESTION)).toHaveCount(1);
     expect(await panel.locator(SUGGESTION).allTextContents()).toEqual(["Check links"]);
+    await panel.close();
+  });
+
+  test("PS5: New chat in the open panel shows a list saved in the options page", async ({ context, extensionId }) => {
+    const panel = await openPanelRaw(context, extensionId);
+    await selectAgent(panel, "tesagent", "Tesagent");
+    await expect(panel.locator(SUGGESTION)).toHaveCount(3);
+    expect(await panel.locator(SUGGESTION).allTextContents()).toEqual(BRAND_TESAGENT_LABELS);
+
+    // Save a changed list in another tab while the panel stays open.
+    const options = await context.newPage();
+    await openAgents(options, extensionId);
+    await editTesagent(options);
+    await options.locator("#edit-tesagent-sug-2-label").fill("Write login test cases");
+    await options.locator("#edit-tesagent-sug-2-prompt").fill("Write BDD test cases for login.");
+    await options.locator("#edit-tesagent-sug-3-label").fill("");
+    await saveAgent(options);
+
+    // "New session" in the still-open panel starts a new chat and re-reads the list.
+    await panel.bringToFront();
+    await panel.locator(VISIBLE_PANEL).getByRole("button", { name: "New session", exact: true }).click();
+    await expect(panel.locator(SUGGESTION)).toHaveCount(2);
+    expect(await panel.locator(SUGGESTION).allTextContents()).toEqual([
+      "Explore this site",
+      "Write login test cases",
+    ]);
+    await panel.close();
+  });
+
+  test("PS6: New chat clears the Turn was aborted banner", async ({ context, extensionId }) => {
+    const panel = await openPanelRaw(context, extensionId);
+    await selectAgent(panel, "tesagent", "Tesagent");
+
+    const input = panel.locator(`${VISIBLE_PANEL} #input`);
+    await input.click();
+    await panel.keyboard.type("Run the slow task");
+    await panel.keyboard.press("Enter");
+    const stop = panel.locator(VISIBLE_PANEL).getByRole("button", { name: "Stop", exact: true });
+    await expect(stop).toBeVisible();
+    await stop.click();
+    await expect(panel.locator(`${VISIBLE_PANEL} .wa-notice-msg`)).toContainText("Turn was aborted.");
+
+    await panel.locator(VISIBLE_PANEL).getByRole("button", { name: "New session", exact: true }).click();
+    await expect(panel.locator(`${VISIBLE_PANEL} .wa-notice`)).toHaveCount(0);
+    await expect(panel.locator(SUGGESTION)).toHaveCount(3);
     await panel.close();
   });
 });

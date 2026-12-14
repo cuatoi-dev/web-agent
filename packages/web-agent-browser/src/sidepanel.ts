@@ -29,7 +29,12 @@ import {
   type PanelMemorySync,
 } from "./lib/panel-memory";
 import { requestBrand } from "./lib/brand-request";
-import { readAgentStore, chromeAgentStorage, mergedBrand } from "./lib/agent-store";
+import {
+  readAgentStore,
+  chromeAgentStorage,
+  mergedBrand,
+  agentSuggestions,
+} from "./lib/agent-store";
 import { applyTheme, registerBrandThemes } from "./lib/theme";
 import { applyPanelSettings, type PanelLike } from "./lib/panel-setup";
 import {
@@ -319,9 +324,25 @@ function buildAgentPanel(
       panel.toolProviders = buildProviders(Boolean(panel.imageInput));
     },
   });
+  // A saved suggestions list reaches a new chat without reopening the panel:
+  // a new session id re-reads the agent's stored suggestions. Only the
+  // suggestions refresh; the other agent settings still load at panel open.
+  let shownSessionId = "";
+  const refreshSuggestions = (sessionId: string): void => {
+    if (sessionId === shownSessionId) return;
+    shownSessionId = sessionId;
+    void agentSuggestions(brand, agent.id).then((suggestions) => {
+      if (panel.session?.getState()?.activeSessionId === sessionId) {
+        panel.suggestions = suggestions;
+      }
+    });
+  };
   registerSync(agent.id, memorySync);
   queueMicrotask(() => {
-    panel.session?.subscribe((s) => memorySync.onSessionState(s));
+    panel.session?.subscribe((s) => {
+      memorySync.onSessionState(s);
+      if (s.activeSessionId !== "") refreshSuggestions(s.activeSessionId);
+    });
   });
 
   // Same store the in-page agents reach through bridge.js — an extension page
@@ -352,7 +373,8 @@ async function main(): Promise<void> {
   ]);
   // A stored edit or user agent reaches the panel through the
   // merged brand, read once here; a change saved while the panel is open
-  // shows the next time it opens. The model list too.
+  // shows the next time it opens, except suggestions, which a new chat
+  // re-reads (buildAgentPanel). The model list too.
   const merged = mergedBrand(brand, store);
   const models: ModelContext = { entries: listModels(brand, modelStore), store: modelStore };
   registerBrandThemes(brand.themes, { linkCss: true });
@@ -428,7 +450,7 @@ async function main(): Promise<void> {
       buildPanel: (a) =>
         buildAgentPanel(
           a,
-          merged,
+          brand,
           models,
           mcpStore,
           refreshTabState,

@@ -1,3 +1,4 @@
+import type { ChatSuggestion } from "@cuatoi/web-agent-lit";
 import type { AgentBrand } from "./types";
 import type {
   AgentEdit,
@@ -121,4 +122,16 @@ export function mergedBrand(brand: AgentBrand, store: AgentStore): AgentBrand {
     ...brand,
     agents: listAgents(brand, store.edits, store.users),
   };
+}
+
+/** The merged prompt suggestions for one agent, read fresh from storage.
+ *  A side panel calls this when a new chat starts, so a list saved in the
+ *  options page while the panel is open shows without reopening the panel. */
+export async function agentSuggestions(
+  brand: AgentBrand,
+  agentId: string,
+  storage: AgentStorage = chromeAgentStorage,
+): Promise<ChatSuggestion[]> {
+  const store = await readAgentStore(storage);
+  return mergedBrand(brand, store).agents.find((a) => a.id === agentId)?.suggestions ?? [];
 }

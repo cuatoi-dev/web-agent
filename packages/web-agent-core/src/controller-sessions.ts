@@ -226,6 +226,9 @@ export async function createSession(st: SessionRuntime): Promise<void> {
     st.compactionRows = [];
     st.activeCompactionRowId = undefined;
     st.queuedMessages = [];
+    // A new session starts with no banner from the old one (for example
+    // "Turn was aborted." left behind when the user stopped a turn).
+    st.error = undefined;
     st.flushedJournalLength = 0;
     st.flushedSeq = 0;
     st.cm = new ContextManager(st.agentConfig.context);

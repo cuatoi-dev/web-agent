@@ -3,6 +3,7 @@ import {
   readAgentStore,
   listAgents,
   mergedBrand,
+  agentSuggestions,
   AGENT_EDITS_KEY,
   USER_AGENTS_KEY,
 } from "./agent-store";
@@ -267,6 +268,41 @@ describe("listAgents", () => {
     ]);
     expect(users.find((a) => a.id === "analyst")?.suggestions).toEqual([{ label: "U1" }]);
     expect(users.find((a) => a.id === "u2")?.suggestions).toEqual([]);
+  });
+
+  it("U15: agentSuggestions re-reads stored edits on every call", async () => {
+    const b = brand();
+    const withSug: AgentBrand = {
+      ...b,
+      agents: [
+        { ...b.agents[0], suggestions: [{ label: "Brand C" }] },
+        { ...b.agents[1], suggestions: [{ label: "Brand T" }] },
+      ],
+    };
+    const { storage } = fakeStorage({});
+    expect(await agentSuggestions(withSug, "chromagent", storage)).toEqual([{ label: "Brand C" }]);
+    expect(await agentSuggestions(withSug, "tesagent", storage)).toEqual([{ label: "Brand T" }]);
+    expect(await agentSuggestions(withSug, "missing", storage)).toEqual([]);
+
+    await storage.set({
+      [AGENT_EDITS_KEY]: {
+        chromagent: { ...TESAGENT_EDIT, suggestions: [{ label: "Saved" }] },
+      },
+    });
+    expect(await agentSuggestions(withSug, "chromagent", storage)).toEqual([{ label: "Saved" }]);
+
+    await storage.set({
+      [AGENT_EDITS_KEY]: {
+        chromagent: { ...TESAGENT_EDIT, suggestions: [] },
+      },
+    });
+    expect(await agentSuggestions(withSug, "chromagent", storage)).toEqual([]);
+
+    await storage.set({
+      [AGENT_EDITS_KEY]: {},
+      [USER_AGENTS_KEY]: [{ ...USER_AGENT, suggestions: [{ label: "Mine" }] }],
+    });
+    expect(await agentSuggestions(withSug, "analyst", storage)).toEqual([{ label: "Mine" }]);
   });
 });
 

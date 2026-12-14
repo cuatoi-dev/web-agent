@@ -5072,6 +5072,24 @@ describe("compaction UI signal", () => {
       expect(state.error).toBeDefined();
       expect(assistantTexts(state).every((t) => t === "")).toBe(true);
     });
+
+    it("createSession clears the error left by an aborted turn", async () => {
+      const d = deferredFetch();
+      const session = createAgentSession({ ...base, fetch: d.fn });
+      await session.initPromise;
+
+      const sending = session.send([{ type: "text", text: "hi" }]);
+      await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(1));
+      session.abort();
+      await sending;
+      expect(session.getState().error).toBe("Turn was aborted.");
+
+      await session.createSession();
+      const state = session.getState();
+      expect(state.error).toBeUndefined();
+      expect(state.messages).toEqual([]);
+      session.dispose();
+    });
   });
 
   describe("State and message reference identity caching", () => {
