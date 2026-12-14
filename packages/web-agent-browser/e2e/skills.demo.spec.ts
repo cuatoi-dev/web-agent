@@ -1,4 +1,5 @@
 import { test, expect, ask, expectCall } from "./demo-helpers";
+import { extensionWorker } from "./extension.fixture";
 import type { Page } from "@playwright/test";
 
 const SITE_A = "http://localhost:10040/plain.html";
@@ -43,7 +44,7 @@ test.describe("Skills — live proof", () => {
 
   test("skills: found on another site", async ({ demoExtension }) => {
     test.setTimeout(300_000);
-    const [worker] = demoExtension.context.serviceWorkers();
+    const worker = await extensionWorker(demoExtension.context);
     await worker.evaluate(() => chrome.storage.local.set({
       enabledOrigins: ["http://localhost:10040", "http://127.0.0.1:10040"],
     }));
@@ -70,7 +71,7 @@ test.describe("Skills — live proof", () => {
 
   test("skills: delete", async ({ demoExtension }) => {
     test.setTimeout(240_000);
-    const [worker] = demoExtension.context.serviceWorkers();
+    const worker = await extensionWorker(demoExtension.context);
     await worker.evaluate(() => chrome.storage.local.set({
       savedSkills: [{ name: "pirate_speak", description: "Answer like a pirate", definition: "Always answer in pirate voice." }],
     }));

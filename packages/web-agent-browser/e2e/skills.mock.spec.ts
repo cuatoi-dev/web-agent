@@ -1,4 +1,4 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 import { chromium, type BrowserContext, type Locator, type Page, type Worker } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,8 +20,7 @@ const PIRATE_SKILL = {
 
 test.describe("Extension shared skill storage", () => {
   test.beforeEach(async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
         enabledOrigins: ["http://localhost:10040", "http://127.0.0.1:10040"],
@@ -90,8 +89,7 @@ test.describe("Extension shared skill storage", () => {
     context,
     extensionId,
   }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     // Count chrome.storage.local writes from the service worker's own
     // listener.
@@ -408,8 +406,7 @@ test.describe("Extension shared skill storage", () => {
   });
 
   test("declining the confirm leaves storage unchanged", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const before = await worker.evaluate(() => chrome.storage.local.get("savedSkills"));
 
     const page = await context.newPage();
@@ -587,9 +584,7 @@ function installOwnerMock(page: Page, call: ScriptedCall): Promise<void> {
 }
 
 async function serviceWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function seedSkills(context: BrowserContext, skills: Record<string, unknown>[]): Promise<void> {

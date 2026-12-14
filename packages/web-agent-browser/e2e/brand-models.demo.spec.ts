@@ -1,4 +1,5 @@
 import { test, expect, ask, normalizeBrandReply } from "./demo-helpers";
+import { extensionWorker } from "./extension.fixture";
 import { chromium } from "@playwright/test";
 import { patchedExtension, removePatchedExtension } from "./fixtures/patched-extension";
 import fs from "node:fs/promises";
@@ -43,8 +44,7 @@ test.describe("Brand models — live proof", () => {
       args: [`--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`],
     });
 
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const extensionId = worker.url().split("/")[2];
 
     const setModel = (m: (typeof PROOF_MODELS)[number]) =>

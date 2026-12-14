@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Locator, Page, Worker } from "@playwright/test";
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 
 // Run-time folder mounts. Real OPFS handles, the real extension, a
 // mock model. No handle and no dialog is faked.
@@ -34,9 +34,7 @@ interface CallResult {
 type Seed = Record<string, string | { b64: string }>;
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 /** Self-contained (serialised by addInitScript). The queue pattern of

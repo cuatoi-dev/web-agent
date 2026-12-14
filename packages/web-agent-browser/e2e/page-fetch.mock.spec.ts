@@ -1,9 +1,8 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 
 test.describe("Page fetch tool mock e2e", () => {
   test.beforeEach(async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
     });

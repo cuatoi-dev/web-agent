@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium, type BrowserContext, type Page, type Worker } from "@playwright/test";
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXTENSION = path.resolve(HERE, "../dist");
@@ -16,9 +16,7 @@ interface PlannedCall {
 }
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function chooseAgent(page: Page, id: string): Promise<void> {
@@ -266,8 +264,7 @@ test.describe("VFS extension wiring", () => {
       args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
     });
     try {
-      let [newWorker] = newContext.serviceWorkers();
-      if (!newWorker) newWorker = await newContext.waitForEvent("serviceworker");
+      const newWorker = await extensionWorker(newContext);
       const newExtensionId = newWorker.url().split("/")[2];
       const newPanelPage = await openPanel(newContext, newExtensionId);
       const missing = await runPlanOnPanel(

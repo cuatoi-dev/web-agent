@@ -1,7 +1,7 @@
 import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 import { watchPanel } from "./panel-ready";
 import { bodyOf, expectSavedRecording } from "./saved-files";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
@@ -12,9 +12,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ARTIFACTS_DIR = path.resolve(HERE, "../../../temp/artifacts/recording-watch-me-and-cleanup");
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function chooseAgent(page: Page, id: string): Promise<void> {

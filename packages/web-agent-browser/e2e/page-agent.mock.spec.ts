@@ -1,9 +1,8 @@
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 
 test.describe("Side panel page agent tools mock e2e", () => {
   test("toggle_page_agent turns bubble ON and send_to_page_agent delivers message", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     // Clear enabledOrigins
     await worker.evaluate(() => chrome.storage.local.clear());
@@ -116,8 +115,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
   });
 
   test("send_to_page_agent re-opens a bubble the user opened and then closed", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(() => chrome.storage.local.clear());
 
     const sitePage = await context.newPage();
@@ -236,8 +234,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
   });
 
   test("send_to_page_agent against a tab where the bubble is off reports error naming toggle_page_agent", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(() => chrome.storage.local.clear());
 
     const sitePage = await context.newPage();
@@ -304,8 +301,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
   });
 
   test("toggle_page_agent on nested-agent.html reports page already has its own agent", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(() => chrome.storage.local.clear());
 
     const hostPage = await context.newPage();
@@ -372,8 +368,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
   });
 
   test("page-agent tools against extension sidepanel tab returns unreachable error under 10s", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const panelPage = await context.newPage();
     await panelPage.setViewportSize({ width: 400, height: 700 });
@@ -439,8 +434,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
   });
 
   test("toggle_page_agent twice toggles OFF", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(() => chrome.storage.local.clear());
 
     const sitePage = await context.newPage();
@@ -518,8 +512,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
     // exercises the real, unstubbed `sleep`. No condition wait, no polling.
     test.setTimeout(90_000);
 
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(() => chrome.storage.local.clear());
 
     const sitePage = await context.newPage();
@@ -606,8 +599,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
   });
 
   test("read_page_agent rejects an invalid wait value without sleeping or reading", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const panelPage = await context.newPage();
     await panelPage.setViewportSize({ width: 400, height: 700 });
@@ -674,8 +666,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
   });
 
   test("send_to_page_agent reports not delivered after the page removes the bubble", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(() => chrome.storage.local.clear());
 
     const sitePage = await context.newPage();
@@ -747,8 +738,7 @@ test.describe("Side panel page agent tools mock e2e", () => {
   });
 
   test("the toggle mounts on the first press after the page removed the bubble", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(() => chrome.storage.local.clear());
 
     const sitePage = await context.newPage();

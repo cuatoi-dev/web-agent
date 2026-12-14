@@ -1,4 +1,4 @@
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 
 const URL = "http://localhost:10040/host-wa-button.html";
 
@@ -29,8 +29,7 @@ test.describe("Lazy element registration on a host page", () => {
   });
 
   test("page agent toggled on: findForeignAgent still blocks mounting", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const page = await context.newPage();
     await page.goto(URL);

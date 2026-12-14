@@ -1,4 +1,4 @@
-import { test, expect, openOptions, optionsReady } from "./extension.fixture";
+import { test, expect, openOptions, optionsReady, extensionWorker } from "./extension.fixture";
 import { chromium, type Locator, type Page, type Worker } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,8 +11,7 @@ const ARTIFACTS_005 = path.resolve(HERE, "../../../temp/artifacts/saved-skills-l
 
 test.describe("Options page", () => {
   test("has no Token field; Save stores the theme", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const page = await context.newPage();
 
@@ -57,8 +56,7 @@ test.describe("Options page", () => {
   });
 
   test("the default model reaches the bubble on a page", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const options = await context.newPage();
     await openOptions(options, extensionId);
@@ -101,8 +99,7 @@ const EMPTY_TEXT = "No skills saved yet. Ask the agent to create one and it appe
 
 test.describe("Saved skills", () => {
   test("E1-E3: seeds two skills under light and renders them; dark screenshot", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const sw = worker;
 
     await sw.evaluate(async (skills) => {
@@ -131,8 +128,7 @@ test.describe("Saved skills", () => {
   });
 
   test("E4-E6: deleting one row removes it from the page and from storage", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const sw = worker;
 
     await sw.evaluate(async (skills) => {
@@ -167,8 +163,7 @@ test.describe("Saved skills", () => {
   });
 
   test("E7: deleting the last row shows the empty note and storage holds an empty array", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const sw = worker;
 
     await sw.evaluate(async (skills) => {
@@ -305,8 +300,7 @@ test.describe("Saved skills", () => {
   // T1 and A1 cover the basics; these three prove the rest of the
   // "Agents tab" behaviour end to end.
   test("A2: a stored edit shows Edited, the stored description, resolved model, and tool count", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
         agentEdits: {
@@ -335,8 +329,7 @@ test.describe("Saved skills", () => {
   });
 
   test("A3: an unknown stored model id shows Options page model", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
         agentEdits: {
@@ -362,8 +355,7 @@ test.describe("Saved skills", () => {
   });
 
   test("A4: a stored user agent shows Added by you and no Default tag", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
         userAgents: [
@@ -458,8 +450,7 @@ test.describe("Brand model list", () => {
     const dir = await patchedBrand(TWO_MODELS, { models: TWO_ENTRIES });
     const ctx = await launchExtensionContext(dir);
     try {
-      let [worker] = ctx.serviceWorkers();
-      if (!worker) worker = await ctx.waitForEvent("serviceworker");
+      const worker = await extensionWorker(ctx);
       const id = worker.url().split("/")[2];
       const page = await ctx.newPage();
       await openOptions(page, id);
@@ -474,8 +465,7 @@ test.describe("Brand model list", () => {
     const dir = await patchedBrand(TWO_MODELS, { models: TWO_ENTRIES });
     const ctx = await launchExtensionContext(dir);
     try {
-      let [worker] = ctx.serviceWorkers();
-      if (!worker) worker = await ctx.waitForEvent("serviceworker");
+      const worker = await extensionWorker(ctx);
       const id = worker.url().split("/")[2];
       const page = await ctx.newPage();
       await openOptions(page, id);
@@ -500,8 +490,7 @@ test.describe("Brand model list", () => {
     const dir = await patchedBrand(LOCKED, { options: { lockModel: true } });
     const ctx = await launchExtensionContext(dir);
     try {
-      let [worker] = ctx.serviceWorkers();
-      if (!worker) worker = await ctx.waitForEvent("serviceworker");
+      const worker = await extensionWorker(ctx);
       const id = worker.url().split("/")[2];
       const page = await ctx.newPage();
       await openOptions(page, id);
@@ -532,8 +521,7 @@ test.describe("Brand model list", () => {
     });
     const oneCtx = await launchExtensionContext(oneDir);
     try {
-      let [worker] = oneCtx.serviceWorkers();
-      if (!worker) worker = await oneCtx.waitForEvent("serviceworker");
+      const worker = await extensionWorker(oneCtx);
       await worker.evaluate(async () => {
         await chrome.storage.local.set({
           modelStore: {
@@ -580,8 +568,7 @@ test.describe("Brand model list", () => {
     const dir = await patchedBrand(LOCKED, { options: { lockModel: true } });
     const ctx = await launchExtensionContext(dir);
     try {
-      let [worker] = ctx.serviceWorkers();
-      if (!worker) worker = await ctx.waitForEvent("serviceworker");
+      const worker = await extensionWorker(ctx);
       const id = worker.url().split("/")[2];
       const page = await ctx.newPage();
       await openOptions(page, id);
@@ -697,8 +684,7 @@ test.describe("Options page full-width flex layout", () => {
   });
 
   test("skills tab rows stretch to full width with delete and owner at the right edge", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async (skills) => {
       await chrome.storage.local.set({ savedSkills: skills });
     }, SEED_SKILLS);
@@ -807,8 +793,7 @@ test.describe("Options page full-width flex layout", () => {
   });
 
   test("full-window screenshots of all four tabs at 1280 and 1024 in light and dark", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async (skills) => {
       await chrome.storage.local.set({ savedSkills: skills });
     }, SEED_SKILLS);
@@ -1036,8 +1021,7 @@ test.describe("Options page: General tab and shared spacing", () => {
   });
 
   test("G2: an unsaved theme change does not reach a new side panel; Save stores it", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ agentSettings: { theme: "wa2-light" } });
     });
@@ -1073,8 +1057,7 @@ test.describe("Options page: General tab and shared spacing", () => {
   });
 
   test("M1: twelve models read Enabled 12/12, one switch off reads Enabled 11/12 after reload", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const page = await context.newPage();
     await page.setViewportSize({ width: 1280, height: 800 });
     await openOptions(page, extensionId);
@@ -1098,8 +1081,7 @@ test.describe("Options page: General tab and shared spacing", () => {
   });
 
   test("M2: the toolbar buttons share a top edge and the count sits right-aligned in both themes", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const page = await context.newPage();
     await openOptions(page, extensionId);
     await seedNineCustom(page, worker);
@@ -1154,8 +1136,7 @@ test.describe("Options page: General tab and shared spacing", () => {
     const dir = await patchedBrand(path.join(TEMP_137_002, "lock-model"), { options: { lockModel: true } });
     const ctx = await launchExtensionContext(dir);
     try {
-      let [worker] = ctx.serviceWorkers();
-      if (!worker) worker = await ctx.waitForEvent("serviceworker");
+      const worker = await extensionWorker(ctx);
       const id = worker.url().split("/")[2];
       const page = await ctx.newPage();
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -1248,15 +1229,14 @@ test.describe("Options page: General tab and shared spacing", () => {
     }
 
     // Cancel kept the store untouched.
-    const [worker] = context.serviceWorkers();
+    const worker = await extensionWorker(context);
     const stored = await worker.evaluate(async () => (await chrome.storage.local.get("modelStore")).modelStore);
     expect(stored).toBeUndefined();
     await fs.writeFile(path.join(ARTIFACTS_137_002, "geometry-dialogs-part1.json"), JSON.stringify(measured, null, 2));
   });
 
   test("D2: the model delete and agent delete confirms share the action row", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
         userAgents: [
@@ -1318,8 +1298,7 @@ test.describe("Options page: General tab and shared spacing", () => {
     const dir = await patchedBrand(path.join(TEMP_137_002, "add-model"), { options: { builtInProviders: true } });
     const ctx = await launchExtensionContext(dir);
     try {
-      let [worker] = ctx.serviceWorkers();
-      if (!worker) worker = await ctx.waitForEvent("serviceworker");
+      const worker = await extensionWorker(ctx);
       const id = worker.url().split("/")[2];
       const page = await ctx.newPage();
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -1393,8 +1372,7 @@ test.describe("Options page: General tab and shared spacing", () => {
   });
 
   test("R1: no Skills or Agents button moves against the removed page-wide margin", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async (skills) => {
       await chrome.storage.local.set({ savedSkills: skills });
     }, SEED_SKILLS);
@@ -1484,8 +1462,7 @@ test.describe("Model table capabilities and ID badge", () => {
     context,
     extensionId,
   }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
         modelStore: {
@@ -1741,8 +1718,7 @@ test.describe("API keys encrypted at rest", () => {
         args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
       });
       try {
-        let [worker] = ctx1.serviceWorkers();
-        if (!worker) worker = await ctx1.waitForEvent("serviceworker");
+        const worker = await extensionWorker(ctx1);
         const extId = worker.url().split("/")[2];
 
         const page = await ctx1.newPage();
@@ -1787,8 +1763,7 @@ test.describe("API keys encrypted at rest", () => {
         args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
       });
       try {
-        let [worker2] = ctx2.serviceWorkers();
-        if (!worker2) worker2 = await ctx2.waitForEvent("serviceworker");
+        const worker2 = await extensionWorker(ctx2);
         const extId2 = worker2.url().split("/")[2];
 
         const page2 = await ctx2.newPage();

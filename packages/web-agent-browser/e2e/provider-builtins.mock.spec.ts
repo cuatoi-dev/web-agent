@@ -1,4 +1,4 @@
-import { test, expect, openOptions, optionsReady } from "./extension.fixture";
+import { test, expect, openOptions, optionsReady, extensionWorker } from "./extension.fixture";
 import { chromium, type BrowserContext, type Worker } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,8 +26,7 @@ async function launch(): Promise<{ ctx: BrowserContext; id: string; worker: Work
     channel: "chromium",
     args: [`--disable-extensions-except=${BRAND_EXT}`, `--load-extension=${BRAND_EXT}`],
   });
-  let [worker] = ctx.serviceWorkers();
-  if (!worker) worker = await ctx.waitForEvent("serviceworker");
+  const worker = await extensionWorker(ctx);
   return { ctx, id: worker.url().split("/")[2], worker };
 }
 

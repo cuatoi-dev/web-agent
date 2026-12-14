@@ -1,4 +1,5 @@
 import { test, expect, ask, expectOrder, normalizeBrandReply, type AuditCall } from "./demo-helpers";
+import { extensionWorker } from "./extension.fixture";
 
 const calls = (...names: string[]): AuditCall[] =>
   names.map((name) => ({ name, input: {}, outcomeSummary: "" }));
@@ -93,13 +94,13 @@ test("a timed-out turn reports only its own tool trace", async ({ page }) => {
 });
 
 test("first demo profile writes a storage marker", async ({ demoExtension }) => {
-  const worker = demoExtension.context.serviceWorkers()[0];
+  const worker = await extensionWorker(demoExtension.context);
   await worker.evaluate(() => chrome.storage.local.set({ demoProfileMarker: "first", savedSkills: [{ name: "marker" }] }));
   expect(await worker.evaluate(() => chrome.storage.local.get("demoProfileMarker"))).toEqual({ demoProfileMarker: "first" });
 });
 
 test("next demo profile has no storage marker", async ({ demoExtension }) => {
-  const worker = demoExtension.context.serviceWorkers()[0];
+  const worker = await extensionWorker(demoExtension.context);
   expect(await worker.evaluate(() => chrome.storage.local.get(["demoProfileMarker", "savedSkills"]))).toEqual({});
 });
 

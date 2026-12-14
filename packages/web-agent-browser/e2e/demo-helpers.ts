@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs/promises";
+import { extensionWorker } from "./extension.fixture";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXTENSION = path.resolve(HERE, "../dist");
@@ -43,8 +44,7 @@ export const test = base.extend<{ demoExtension: DemoExtensionFixture }>({
           args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
         });
 
-        let [worker] = context.serviceWorkers();
-        if (!worker) worker = await context.waitForEvent("serviceworker");
+        const worker = await extensionWorker(context);
         const extensionId = worker.url().split("/")[2];
 
         const modelChoice = process.env.DEMO_MODEL;

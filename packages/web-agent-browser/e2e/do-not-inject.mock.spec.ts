@@ -1,9 +1,8 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 
 test.describe("Do-not-inject rules and shadow root detection", () => {
   test("does not inject on page with nested agent in shadow root", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
     });
@@ -21,8 +20,7 @@ test.describe("Do-not-inject rules and shadow root detection", () => {
   });
 
   test("removes extension bubble when host mounts agent late", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
     });
@@ -39,8 +37,7 @@ test.describe("Do-not-inject rules and shadow root detection", () => {
   });
 
   test("does not mistake own open panel for foreign agent on DOM mutation", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
     });

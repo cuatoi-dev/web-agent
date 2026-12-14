@@ -1,14 +1,12 @@
 // Mock-tier proof for idea 141 task 001: page_click double-click and right-click.
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 
 const ORIGIN = "http://localhost:10040";
 const FIXTURE_URL = `${ORIGIN}/pointer-actions.html`;
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function chooseAgent(page: Page, id: string): Promise<void> {

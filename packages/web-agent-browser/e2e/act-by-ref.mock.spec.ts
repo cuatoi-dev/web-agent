@@ -1,4 +1,4 @@
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 
 const CHECKOUT_URL = "http://localhost:10040/checkout.html";
@@ -10,9 +10,7 @@ async function enableOrigin(worker: Worker, origins: string[]): Promise<void> {
 }
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function chooseAgent(page: Page, id: string): Promise<void> {

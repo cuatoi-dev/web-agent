@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 import { bodyOf, captionOf, savedPathOf } from "./saved-files";
 import { routeCrossSiteFrames } from "./cross-site-frames";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
@@ -22,9 +22,7 @@ interface ToolResult {
 }
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function sendMessage(page: Page, text: string): Promise<void> {

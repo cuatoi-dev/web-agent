@@ -1,4 +1,4 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 import { chromium } from "@playwright/test";
 import path from "node:path";
 import fs from "node:fs/promises";
@@ -16,8 +16,7 @@ const NO_TOOLS_EXT = path.resolve(HERE, "../temp/e2e-extensions/agent-defaults-n
 // the page can read the property).
 test.describe("Extension agent defaults", () => {
   test.beforeEach(async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
     });
@@ -65,8 +64,7 @@ test.describe("Extension agent defaults", () => {
       args: [`--disable-extensions-except=${NO_TOOLS_EXT}`, `--load-extension=${NO_TOOLS_EXT}`],
     });
     try {
-      let [worker] = ctx.serviceWorkers();
-      if (!worker) worker = await ctx.waitForEvent("serviceworker");
+      const worker = await extensionWorker(ctx);
       await worker.evaluate(async () => {
         await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
       });

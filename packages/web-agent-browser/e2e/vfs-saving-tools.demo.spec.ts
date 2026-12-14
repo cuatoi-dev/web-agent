@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test, expect, ask, expectCall } from "./demo-helpers";
+import { extensionWorker } from "./extension.fixture";
 import { bodyOf, captionOf, savedPathOf, SAVED_PNG_PATH, SAVED_RECORDING_PATH } from "./saved-files";
 
 // The saving tools against the real model. No mock script anywhere:
@@ -33,7 +34,7 @@ async function openPanel(
 ): Promise<import("@playwright/test").Page> {
   // demo-helpers enables only the fixture origin; the proof runs on the
   // deployed cat-store, so its origin is enabled the same way.
-  const [worker] = context.serviceWorkers();
+  const worker = await extensionWorker(context);
   await worker.evaluate(async (o: string) => {
     await chrome.storage.local.set({ enabledOrigins: [o] });
   }, SITE_ORIGIN);

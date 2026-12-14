@@ -1,4 +1,4 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 import { chromium, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,8 +28,7 @@ async function launchPatchedContext(dir: string) {
     channel: "chromium",
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });
-  let [worker] = ctx.serviceWorkers();
-  if (!worker) worker = await ctx.waitForEvent("serviceworker");
+  const worker = await extensionWorker(ctx);
   const extensionId = worker.url().split("/")[2];
   return { ctx, worker, extensionId };
 }
@@ -480,8 +479,7 @@ test.describe("Agent switcher mock e2e", () => {
   // --- The side panel reads the merged agent store --------------------------
 
   test("stored agent edits and user agents reflect in side panel combo and panel setup", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
@@ -525,8 +523,7 @@ test.describe("Agent switcher mock e2e", () => {
   });
 
   test("a stored edit's model routes the panel to that model entry's endpoint and model", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async (description) => {
       await chrome.storage.local.set({
         agentEdits: {
@@ -558,8 +555,7 @@ test.describe("Agent switcher mock e2e", () => {
   });
 
   test("a stored edit's tools filter the panel to exactly those two of its own tool providers", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async (description) => {
       await chrome.storage.local.set({
         agentEdits: {
@@ -589,8 +585,7 @@ test.describe("Agent switcher mock e2e", () => {
   });
 
   test("selecting a stored user agent opens a panel using its stored instructions", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
         userAgents: [

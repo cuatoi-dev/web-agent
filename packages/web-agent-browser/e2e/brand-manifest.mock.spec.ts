@@ -1,4 +1,4 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs/promises";
@@ -26,8 +26,7 @@ test("LP3: <all_urls> grants cross-origin fetch with no permission prompt", asyn
   });
 
   try {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const fetchStatus = await worker.evaluate(async () => {
       const res = await fetch("https://example.com/");

@@ -1,4 +1,4 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 import { chromium, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,8 +26,7 @@ async function launchPatchedContext(dir: string) {
     channel: "chromium",
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });
-  let [worker] = ctx.serviceWorkers();
-  if (!worker) worker = await ctx.waitForEvent("serviceworker");
+  const worker = await extensionWorker(ctx);
   const extensionId = worker.url().split("/")[2];
   return { ctx, worker, extensionId };
 }

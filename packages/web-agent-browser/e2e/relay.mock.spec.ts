@@ -1,9 +1,8 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 
 test.describe("Relay worker key verification", () => {
   test("the worker reaches the gateway with the brand key in the format header", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const statuses = await worker.evaluate(async () => {
       const brand = await (await fetch(chrome.runtime.getURL("brand.json"))).json();

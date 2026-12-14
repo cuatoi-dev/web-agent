@@ -1,4 +1,4 @@
-import { test, expect, openOptions, optionsReady } from "./extension.fixture";
+import { test, expect, openOptions, optionsReady, extensionWorker } from "./extension.fixture";
 import { chromium, type BrowserContext, type Locator, type Page, type Worker } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,9 +10,7 @@ const RUN = `mt${Date.now()}`;
 const BASE = `http://localhost:10040/api/mtest/${RUN}`;
 
 async function worker(context: BrowserContext): Promise<Worker> {
-  let [w] = context.serviceWorkers();
-  if (!w) w = await context.waitForEvent("serviceworker");
-  return w;
+  return extensionWorker(context);
 }
 
 async function storeSnapshot(w: Worker): Promise<string> {

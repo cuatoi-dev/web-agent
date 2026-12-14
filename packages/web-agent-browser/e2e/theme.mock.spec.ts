@@ -1,4 +1,4 @@
-import { test, expect, openOptions, optionsReady } from "./extension.fixture";
+import { test, expect, openOptions, optionsReady, extensionWorker } from "./extension.fixture";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs/promises";
@@ -23,8 +23,7 @@ test.describe("Theme picker and injection", () => {
   });
 
   test("wa2-dark on an unthemed site", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await writeSettings(worker, "wa2-dark");
 
     const page = await context.newPage();
@@ -40,8 +39,7 @@ test.describe("Theme picker and injection", () => {
   });
 
   test("wa2-light on an unthemed site", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await writeSettings(worker, "wa2-light");
 
     const page = await context.newPage();
@@ -57,8 +55,7 @@ test.describe("Theme picker and injection", () => {
   });
 
   test("auto resolves from the media query at load", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await writeSettings(worker, "auto");
 
     const page = await context.newPage();
@@ -68,8 +65,7 @@ test.describe("Theme picker and injection", () => {
   });
 
   test("auto follows a live media-query change with no reload", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await writeSettings(worker, "auto");
 
     const page = await context.newPage();
@@ -87,8 +83,7 @@ test.describe("Theme picker and injection", () => {
   });
 
   test("a fixed choice ignores the system", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await writeSettings(worker, "wa2-dark");
 
     const page = await context.newPage();
@@ -98,8 +93,7 @@ test.describe("Theme picker and injection", () => {
   });
 
   test("the do-not-theme rule on a site that supplies its own tokens", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await writeSettings(worker, "wa2-dark");
 
     const page = await context.newPage();
@@ -116,8 +110,7 @@ test.describe("Theme picker and injection", () => {
   });
 
   test("the injected stylesheet is present and did not restyle the page", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await writeSettings(worker, "wa2-dark");
 
     const page = await context.newPage();
@@ -128,8 +121,7 @@ test.describe("Theme picker and injection", () => {
   });
 
   test("stylesheet came from the manifest, not an appended style element", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await writeSettings(worker, "wa2-dark");
 
     const page = await context.newPage();
@@ -147,8 +139,7 @@ test.describe("Theme picker and injection", () => {
     await page.click("#save");
     await expect(page.locator("#status")).toContainText("Saved.");
 
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const stored = await worker.evaluate(async () => {
       function isRecord(value: unknown): value is Record<string, unknown> {
         return typeof value === "object" && value !== null;

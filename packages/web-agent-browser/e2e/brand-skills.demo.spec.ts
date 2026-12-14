@@ -1,4 +1,5 @@
 import { test, expect, ask } from "./demo-helpers";
+import { extensionWorker } from "./extension.fixture";
 import { chromium } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,8 +30,7 @@ test.describe("Brand skills — live proof", () => {
       args: [`--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`],
     });
 
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(() => chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] }));
 
     const page = await context.newPage();

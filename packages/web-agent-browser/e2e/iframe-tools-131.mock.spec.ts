@@ -3,7 +3,7 @@
 // copied from ref-tools-131.mock.spec.ts:1-136, with CHECKOUT_URL pointed at
 // the new fixture, routeCrossSiteFrames applied, and refFor extended to also
 // match an "f<k>:" prefixed ref.
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 import { captionOf, expectSavedPng } from "./saved-files";
 import { routeCrossSiteFrames } from "./cross-site-frames";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
@@ -12,9 +12,7 @@ const ORIGIN = "http://localhost:10040";
 const CHECKOUT_URL = `${ORIGIN}/checkout-frames.html`;
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function chooseAgent(page: Page, id: string): Promise<void> {

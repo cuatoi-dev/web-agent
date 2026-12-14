@@ -4,7 +4,7 @@
 // network-dialog.mock.spec.ts, debugger-tools-002.mock.spec.ts) already
 // proves an R item, it is proven again here so the R-list maps one-to-one
 // onto this file.
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 import { captionOf, expectSavedPng } from "./saved-files";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 
@@ -12,9 +12,7 @@ const ORIGIN = "http://localhost:10040";
 const CHECKOUT_URL = `${ORIGIN}/checkout.html`;
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function chooseAgent(page: Page, id: string): Promise<void> {

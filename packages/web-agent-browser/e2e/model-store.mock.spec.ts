@@ -1,4 +1,4 @@
-import { test, expect, openOptions, optionsReady } from "./extension.fixture";
+import { test, expect, openOptions, optionsReady, extensionWorker } from "./extension.fixture";
 import { chromium, type Locator, type Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,8 +26,7 @@ async function launchPatchedContext(dir: string) {
     channel: "chromium",
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });
-  let [worker] = ctx.serviceWorkers();
-  if (!worker) worker = await ctx.waitForEvent("serviceworker");
+  const worker = await extensionWorker(ctx);
   const extensionId = worker.url().split("/")[2];
   return { ctx, worker, extensionId };
 }
@@ -77,8 +76,7 @@ test.describe("Model store, relay and switchers", () => {
   });
 
   test("K1: Key dialog, then the side panel request carries the key; clearing it brings the provided key back", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const brandKey = await worker.evaluate(
       async () =>
@@ -167,8 +165,7 @@ test.describe("Model store, relay and switchers", () => {
   });
 
   test("S1: Side panel switcher: 3 items with icons; a switch mid-chat goes to the new endpoint and keeps history", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const anthropicRequests: any[] = [];
     const openaiRequests: any[] = [];
@@ -256,8 +253,7 @@ test.describe("Model store, relay and switchers", () => {
   });
 
   test("S2: Turning a model off removes it from the side panel switcher, the bubble switcher and the agent editor select after each is reopened", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const page = await context.newPage();
     await openOptions(page, extensionId);
@@ -302,8 +298,7 @@ test.describe("Model store, relay and switchers", () => {
   });
 
   test("S3: Agent card fallback", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
@@ -793,8 +788,7 @@ test.describe("Custom providers, multi-select delete and Refresh from /models", 
   });
 
   test("D1: Ticking a provider selects its models; Delete asks first, then removes them", async ({ context, extensionId, }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const page = await context.newPage();
     await page.setViewportSize({ width: 1280, height: 800 });
     await openOptions(page, extensionId);
@@ -826,8 +820,7 @@ test.describe("Custom providers, multi-select delete and Refresh from /models", 
   });
 
   test("D2: Deleting the default moves it; deleting every enabled model is refused", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     const page = await context.newPage();
     await openOptions(page, extensionId);
     await page.locator("#tab-btn-models").click();

@@ -3,16 +3,14 @@
 // check is gone. The CSP page proves page_eval is not blocked by a page's own
 // policy; the timeout case proves a stuck script is stopped and the tab
 // recovers.
-import { test, expect, getTabId } from "./extension.fixture";
+import { test, expect, getTabId, extensionWorker } from "./extension.fixture";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 
 const ORIGIN = "http://localhost:10040";
 const CDP_URL = `${ORIGIN}/page-eval-cdp.html`;
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 async function chooseAgent(page: Page, id: string): Promise<void> {

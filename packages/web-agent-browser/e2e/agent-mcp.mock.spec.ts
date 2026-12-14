@@ -2,7 +2,7 @@ import { test as base, chromium, expect, type BrowserContext, type Locator, type
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs/promises";
-import { openOptions } from "./extension.fixture";
+import { openOptions, extensionWorker } from "./extension.fixture";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXT = path.resolve(HERE, "../dist");
@@ -59,8 +59,7 @@ const test = base.extend<{ withServers: boolean; extension: Extension }>({
       channel: "chromium",
       args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
     });
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await use({ context, extensionId: worker.url().split("/")[2] });
     await context.close();
     await fs.rm(dir, { recursive: true, force: true });

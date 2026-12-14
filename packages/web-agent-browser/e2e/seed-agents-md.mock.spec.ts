@@ -1,7 +1,7 @@
 import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 
 // The brand's starter AGENTS.md. The real extension, real
@@ -18,9 +18,7 @@ interface PlannedCall {
 }
 
 async function getWorker(context: BrowserContext): Promise<Worker> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
-  return worker;
+  return extensionWorker(context);
 }
 
 /** Records every user message the model receives into __USER_TEXTS__, then

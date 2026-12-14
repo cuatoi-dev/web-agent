@@ -1,4 +1,4 @@
-import { test, expect, getTabId, openOptions } from "./extension.fixture";
+import { test, expect, getTabId, openOptions, extensionWorker } from "./extension.fixture";
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -180,8 +180,7 @@ test.describe("Side panel mock e2e", () => {
 
   test("active tab sync: switch and reload", async ({ context, extensionId }) => {
     await fs.mkdir(SYNC_ARTIFACTS_DIR, { recursive: true });
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: [] });
     });
@@ -231,8 +230,7 @@ test.describe("Side panel mock e2e", () => {
 
   test("active tab sync: host to plain navigation", async ({ context, extensionId }) => {
     await fs.mkdir(SYNC_ARTIFACTS_DIR, { recursive: true });
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: [] });
     });
@@ -270,7 +268,7 @@ test.describe("Side panel mock e2e", () => {
   });
 
   test("the options page default model and theme reach the panel element", async ({ context, extensionId }) => {
-    if (context.serviceWorkers().length === 0) await context.waitForEvent("serviceworker");
+    await extensionWorker(context);
 
     // Configure options via options.html
     const optionsPage = await context.newPage();
@@ -309,8 +307,7 @@ test.describe("Side panel mock e2e", () => {
     context,
     extensionId,
   }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     // Clean storage
     await worker.evaluate(async () => {
@@ -379,8 +376,7 @@ test.describe("Side panel mock e2e", () => {
     context,
     extensionId,
   }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: [] });
@@ -656,8 +652,7 @@ test.describe("Side panel tab tools mock e2e", () => {
     context,
     extensionId,
   }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const sitePage = await context.newPage();
     await sitePage.goto("http://localhost:10040/plain.html");
@@ -708,8 +703,7 @@ test.describe("Side panel tab tools mock e2e", () => {
   });
 
   test("close_tab execution with user decline leaves the tab open", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const sitePage = await context.newPage();
     await sitePage.goto("http://localhost:10040/plain.html");
@@ -757,8 +751,7 @@ test.describe("Side panel tab tools mock e2e", () => {
   });
 
   test("close_tab execution with user allow closes the tab", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const sitePage = await context.newPage();
     await sitePage.goto("http://localhost:10040/plain.html");

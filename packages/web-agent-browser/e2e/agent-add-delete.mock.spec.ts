@@ -1,4 +1,4 @@
-import { test, expect, openOptions } from "./extension.fixture";
+import { test, expect, openOptions, extensionWorker } from "./extension.fixture";
 import type { BrowserContext, Page } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,8 +36,7 @@ const skill = (name: string, owner?: string) => ({
 });
 
 async function seed(context: BrowserContext, items: Record<string, unknown>): Promise<void> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent("serviceworker");
+  const worker = await extensionWorker(context);
   await worker.evaluate(async (i) => { await chrome.storage.local.set(i); }, items);
 }
 

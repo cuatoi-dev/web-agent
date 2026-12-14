@@ -1,4 +1,4 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 import { chromium } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,8 +39,7 @@ async function launchPatchedContext(dir: string) {
     channel: "chromium",
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });
-  let [worker] = ctx.serviceWorkers();
-  if (!worker) worker = await ctx.waitForEvent("serviceworker");
+  const worker = await extensionWorker(ctx);
   await worker.evaluate(async () => {
     await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
   });
@@ -155,8 +154,7 @@ test.describe("Brand skills and feature flags", () => {
   });
 
   test("E1: default dist/ exposes exactly today's built-in skills", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
     });
@@ -512,8 +510,7 @@ test.describe("Brand skills and feature flags", () => {
   });
 
   test("E14: the in-page bubble's search_skills does not list test_plan", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
     });

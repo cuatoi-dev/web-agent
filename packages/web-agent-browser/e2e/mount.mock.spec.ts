@@ -1,4 +1,4 @@
-import { test, expect } from "./extension.fixture";
+import { test, expect, extensionWorker } from "./extension.fixture";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs/promises";
@@ -9,8 +9,7 @@ const ARTIFACTS_DIR = path.resolve(HERE, "../../../temp/artifacts/web-agent-brow
 test.describe("Extension mount and toggle", () => {
   test("mount lifecycle on plain page", async ({ context }) => {
     // 1. Extension loads
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     expect(worker.url()).toMatch(/^chrome-extension:\/\//);
 
     const page = await context.newPage();
@@ -67,8 +66,7 @@ test.describe("Extension mount and toggle", () => {
   });
 
   test("programmatic toolbar action toggles extension bubble on and off", async ({ context }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
 
     const page = await context.newPage();
     await page.goto("http://localhost:10040/plain.html");

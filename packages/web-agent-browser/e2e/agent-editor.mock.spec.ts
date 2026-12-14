@@ -1,4 +1,4 @@
-import { test, expect, openOptions } from "./extension.fixture";
+import { test, expect, openOptions, extensionWorker } from "./extension.fixture";
 import { chromium, type Page, type BrowserContext } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,8 +54,7 @@ async function launchPatched(dir: string, patch: Record<string, unknown>): Promi
     channel: "chromium",
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });
-  let [worker] = ctx.serviceWorkers();
-  if (!worker) worker = await ctx.waitForEvent("serviceworker");
+  const worker = await extensionWorker(ctx);
   return { ctx, id: worker.url().split("/")[2] };
 }
 
@@ -314,8 +313,7 @@ test.describe("Agent card editor", () => {
   });
 
   test("ED20: Reset removes the stored edit and shows the brand description", async ({ context, extensionId }) => {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent("serviceworker");
+    const worker = await extensionWorker(context);
     await worker.evaluate(async () => {
       await chrome.storage.local.set({
         agentEdits: {
