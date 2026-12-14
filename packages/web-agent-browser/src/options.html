@@ -476,6 +476,50 @@
   }
   .mcp-badge.brand { border-color: var(--wa-action-color-info); }
   .mcp-tool-error { margin: 0; font-size: 13px; opacity: 0.82; overflow-wrap: anywhere; }
+  /* Agent editor, Prompt suggestions (rules 0001 and 0002). Every colour,
+     spacing and radius comes from a --wa-* token. Tooltip shows on :hover only. */
+  .edit-suggestions { display: grid; gap: var(--wa-padding-s); min-width: 0; }
+  .sug-head { display: flex; align-items: center; gap: var(--wa-padding-m); flex-wrap: wrap; }
+  .sug-head h3 { margin: 0; font-size: var(--wa-font-size-s); font-weight: 600; color: var(--wa-text-color); }
+  .sug-help {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    width: var(--wa-padding-xl); height: var(--wa-padding-xl);
+    border-radius: var(--wa-border-radius-xl);
+    border: 1px solid var(--wa-border-color);
+    background: var(--wa-background-color);
+    color: var(--wa-text-color);
+    font-size: var(--wa-font-size-s); font-weight: 600; line-height: 1; cursor: help;
+  }
+  .sug-help .sug-tip {
+    display: none; position: absolute; left: calc(100% + var(--wa-padding-s)); top: 0;
+    width: 260px; max-width: min(260px, 60vw); z-index: 10;
+    padding: var(--wa-padding-m); border-radius: var(--wa-border-radius-m);
+    background: var(--wa-text-color); color: var(--wa-input-background-color);
+    font-size: var(--wa-font-size-s); font-weight: 400; line-height: 1.45;
+    pointer-events: none;
+  }
+  .sug-help:hover .sug-tip { display: block; }
+  .sug-reset { margin-left: auto; font-size: var(--wa-font-size-s); padding: var(--wa-padding-xs) var(--wa-padding-s); }
+  .sug-cols {
+    display: grid; grid-template-columns: 24px 1fr 1.6fr; gap: var(--wa-padding-m);
+    font-size: var(--wa-font-size-s); color: var(--wa-label-color);
+  }
+  .sug-row {
+    display: grid; grid-template-columns: 24px 1fr 1.6fr; gap: var(--wa-padding-m);
+    align-items: center; min-width: 0;
+  }
+  .sug-num { text-align: right; font-size: var(--wa-font-size-s); color: var(--wa-label-color); }
+  .sug-input {
+    min-width: 0; width: 100%; box-sizing: border-box;
+    height: calc(var(--wa-padding-xl) * 2);
+    padding: var(--wa-padding-s) var(--wa-padding-m);
+    border-radius: var(--wa-border-radius-m);
+    border: 1px solid var(--wa-border-color);
+    background: var(--wa-input-background-color);
+    color: var(--wa-text-color);
+    font-size: var(--wa-font-size-m); line-height: 1.25;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
 </style>
 <div class="page">
   <h1>Web Agent options</h1>

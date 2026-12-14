@@ -12,11 +12,14 @@ import {
   ERR_TOOLS,
   errMcpChoice,
   makeId,
+  padSuggestions,
   pruneMcpOnSave,
   resetAgent,
+  rowsFromDraft,
   sameList,
   sameMcp,
   sameSet,
+  sameSuggestions,
   saveAgent,
   takenIds,
   validateDraft,
@@ -131,22 +134,22 @@ describe("agent-edit-rules", () => {
   });
 
   it("R4 equalsBrand", () => {
-    expect(equalsBrand(editFromDraft(validDraft()), TESAGENT)).toBe(true);
+    expect(equalsBrand(editFromDraft(validDraft(), TESAGENT), TESAGENT)).toBe(true);
 
     const withModel = { ...validDraft(), model: "anthropic-sonnet" };
-    expect(equalsBrand(editFromDraft(withModel), TESAGENT)).toBe(false);
+    expect(equalsBrand(editFromDraft(withModel, TESAGENT), TESAGENT)).toBe(false);
 
     const emptyTools = { ...validDraft(), tools: [] };
-    expect(equalsBrand(editFromDraft(emptyTools), TESAGENT)).toBe(false);
+    expect(equalsBrand(editFromDraft(emptyTools, TESAGENT), TESAGENT)).toBe(false);
 
     const spacesDesc = { ...validDraft(), description: `  ${TESAGENT.description}  ` };
-    expect(equalsBrand(editFromDraft(spacesDesc), TESAGENT)).toBe(true);
+    expect(equalsBrand(editFromDraft(spacesDesc, TESAGENT), TESAGENT)).toBe(true);
 
     const tesWithModel: BrandAgent = { ...TESAGENT, model: "anthropic-sonnet" };
     const draftBrandModel = { ...validDraft(), model: "brand:anthropic-sonnet" };
-    expect(equalsBrand(editFromDraft(draftBrandModel), tesWithModel)).toBe(true);
+    expect(equalsBrand(editFromDraft(draftBrandModel, tesWithModel), tesWithModel)).toBe(true);
     const draftRawModel = { ...validDraft(), model: "anthropic-sonnet" };
-    expect(equalsBrand(editFromDraft(draftRawModel), tesWithModel)).toBe(false);
+    expect(equalsBrand(editFromDraft(draftRawModel, tesWithModel), tesWithModel)).toBe(false);
   });
 
   it("Correction 2: brand agent whose instructions end in a newline, saved unchanged, stores no edit", async () => {
@@ -177,7 +180,7 @@ describe("agent-edit-rules", () => {
 
     // The draft has trimmed or untrimmed instructions; editFromDraft trims it.
     const draft = draftFromAgent(agentListed);
-    const edit = editFromDraft(draft);
+    const edit = editFromDraft(draft, brandWithNewline);
     expect(equalsBrand(edit, brandWithNewline)).toBe(true);
 
     const { storage, set } = fakeStorage({
@@ -291,6 +294,7 @@ describe("agent-edit-rules", () => {
       skills: "*",
       excludeSkills: [],
       mcp: {},
+      suggestions: [],
     });
     expect(savedUsers[1]).toBe(other);
   });
@@ -373,7 +377,7 @@ describe("agent-edit-rules", () => {
     expect(store.userAgents).toEqual([
       CT,
       { id: "checkout-tester-2", displayName: "Checkout tester", description: "D", instructions: "I", model: null,
-        tools: ["read_tabs", "page_eval"], excludeTools: [], skills: "*", excludeSkills: [], mcp: {} },
+        tools: ["read_tabs", "page_eval"], excludeTools: [], skills: "*", excludeSkills: [], mcp: {}, suggestions: [] },
     ]);
     const second = await addAgent(storage, b, { ...emptyDraft(), displayName: "Tesagent", description: "d", instructions: "i" });
     expect(second).toBe("tesagent-2");
@@ -381,7 +385,8 @@ describe("agent-edit-rules", () => {
 
   it("R14 emptyDraft defaults", () => {
     expect(emptyDraft()).toEqual({ displayName: "", description: "", instructions: "", model: null,
-      tools: "*", excludeTools: [], skills: "*", excludeSkills: [], mcp: {} });
+      tools: "*", excludeTools: [], skills: "*", excludeSkills: [], mcp: {},
+      suggestions: [{ label: "", prompt: "" }, { label: "", prompt: "" }, { label: "", prompt: "" }] });
   });
 
   it("R15 draftFromAgent copies mcp deeply", () => {
@@ -453,6 +458,155 @@ describe("agent-edit-rules", () => {
         { a: { tools: "*", excludeTools: [] } },
       ),
     ).toBe(false);
+  });
+
+  it("R19 padSuggestions / draftFromAgent", () => {
+    const empty = padSuggestions();
+    expect(empty).toEqual([
+      { label: "", prompt: "" },
+      { label: "", prompt: "" },
+      { label: "", prompt: "" },
+    ]);
+
+    const one = padSuggestions([{ label: "A", prompt: "P" }]);
+    expect(one).toEqual([
+      { label: "A", prompt: "P" },
+      { label: "", prompt: "" },
+      { label: "", prompt: "" },
+    ]);
+
+    const three = padSuggestions([
+      { label: "A" },
+      { label: "B", prompt: "P" },
+      { label: "C" },
+    ]);
+    expect(three).toEqual([
+      { label: "A", prompt: "" },
+      { label: "B", prompt: "P" },
+      { label: "C", prompt: "" },
+    ]);
+
+    // Fresh rows: mutating a padded row never changes the input array.
+    const input = [{ label: "A", prompt: "P" }];
+    const padded = padSuggestions(input);
+    padded[0].label = "changed";
+    expect(input[0].label).toBe("A");
+
+    const withSug: ListedAgent = { ...listed, suggestions: [{ label: "A" }] };
+    const d = draftFromAgent(withSug);
+    expect(d.suggestions).toEqual([
+      { label: "A", prompt: "" },
+      { label: "", prompt: "" },
+      { label: "", prompt: "" },
+    ]);
+  });
+
+  it("R20 rowsFromDraft", () => {
+    const d = {
+      ...emptyDraft(),
+      suggestions: [
+        { label: "  A  ", prompt: "  Do  " },
+        { label: "   ", prompt: "orphan" },
+        { label: " B ", prompt: "   " },
+      ],
+    };
+    const rows = rowsFromDraft(d);
+    expect(rows).toEqual([{ label: "A", prompt: "Do" }, { label: "B" }]);
+    expect("prompt" in rows[1]).toBe(false);
+  });
+
+  it("R21 sameSuggestions", () => {
+    expect(sameSuggestions([{ label: "A" }], [{ label: "A", prompt: "" }])).toBe(true);
+    expect(
+      sameSuggestions([{ label: "A" }, { label: "B" }], [{ label: "B" }, { label: "A" }]),
+    ).toBe(false);
+    expect(sameSuggestions([{ label: "A" }], [{ label: "A" }, { label: "B" }])).toBe(false);
+    expect(
+      sameSuggestions([{ label: "A", prompt: "x" }], [{ label: "A", prompt: "y" }]),
+    ).toBe(false);
+  });
+
+  it("R22 editFromDraft & equalsBrand with suggestions", async () => {
+    const SUGGESTED: BrandAgent = {
+      ...TESAGENT,
+      suggestions: [
+        { label: "A", prompt: "Do A" },
+        { label: "B" },
+      ],
+    };
+    const suggestedBrand: AgentBrand = { ...brand, agents: [SUGGESTED] };
+    const suggestedListed: ListedAgent = { ...SUGGESTED, origin: "brand", edited: false };
+
+    const draft = draftFromAgent(suggestedListed);
+    const equalEdit = editFromDraft(draft, SUGGESTED);
+    expect("suggestions" in equalEdit).toBe(false);
+    expect(equalsBrand(equalEdit, SUGGESTED)).toBe(true);
+
+    const emptied = {
+      ...draft,
+      suggestions: [
+        { label: "", prompt: "" },
+        { label: "", prompt: "" },
+        { label: "", prompt: "" },
+      ],
+    };
+    const emptiedEdit = editFromDraft(emptied, SUGGESTED);
+    expect(emptiedEdit.suggestions).toEqual([]);
+    expect(equalsBrand(emptiedEdit, SUGGESTED)).toBe(false);
+
+    // Brand save: description changed, suggestions still equal brand → no suggestions key.
+    const { storage, set } = fakeStorage({});
+    await saveAgent(storage, suggestedBrand, suggestedListed, {
+      ...draft,
+      description: "New description",
+    });
+    const stored = (set.mock.calls[0][0][AGENT_EDITS_KEY] as Record<string, unknown>).tesagent as AgentEdit;
+    expect(stored.description).toBe("New description");
+    expect("suggestions" in stored).toBe(false);
+
+    // User agent addAgent stores rowsFromDraft(draft).
+    const added = fakeStorage({});
+    await addAgent(added.storage, brand, {
+      ...emptyDraft(),
+      displayName: "Helper",
+      description: "D",
+      instructions: "I",
+      suggestions: [
+        { label: " Check ", prompt: " Do " },
+        { label: "", prompt: "" },
+        { label: "Only", prompt: "   " },
+      ],
+    });
+    const addedUsers = added.store[USER_AGENTS_KEY] as UserAgent[];
+    expect(addedUsers[0].suggestions).toEqual([
+      { label: "Check", prompt: "Do" },
+      { label: "Only" },
+    ]);
+
+    // User agent saveAgent stores rowsFromDraft(draft).
+    const analyst: UserAgent = {
+      id: "analyst",
+      displayName: "Data Analyst",
+      description: "ad",
+      instructions: "ai",
+      model: null,
+      tools: "*",
+      excludeTools: [],
+      skills: "*",
+      excludeSkills: [],
+    };
+    const savedUser = fakeStorage({ [USER_AGENTS_KEY]: [analyst] });
+    const agent: ListedAgent = { ...analyst, origin: "user", edited: false, model: undefined, mcp: {} };
+    await saveAgent(savedUser.storage, brand, agent, {
+      ...draftFromAgent(agent),
+      suggestions: [
+        { label: "New", prompt: "Prompt" },
+        { label: "", prompt: "" },
+        { label: "", prompt: "" },
+      ],
+    });
+    const savedUsers = savedUser.set.mock.calls[0][0][USER_AGENTS_KEY] as UserAgent[];
+    expect(savedUsers[0].suggestions).toEqual([{ label: "New", prompt: "Prompt" }]);
   });
 });
 

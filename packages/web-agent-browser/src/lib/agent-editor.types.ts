@@ -1,7 +1,8 @@
 // The shapes for the agent card editor (agent-edit-rules.ts,
 // agent-edit-form.ts, agent-editor.ts, and the view hook in agent-cards.ts).
 
-import type { AgentBrand, ModelStore } from "./types";
+import type { ChatSuggestion } from "@cuatoi/web-agent-lit";
+import type { AgentBrand, BrandAgent, ModelStore } from "./types";
 import type { AgentStorage, ListedAgent } from "./agent-store.types";
 import type { MultiSelectGroup, MultiSelectValue } from "./multi-select.types";
 import type { McpToolChoice } from "./brand-mcp.types";
@@ -19,6 +20,8 @@ export interface AgentDraft {
   excludeSkills: string[];
   /** server name → tool choice. Always present; `{}` = no MCP servers. */
   mcp: Record<string, McpToolChoice>;
+  /** Always 3 rows in the editor form (padded with `{ label: "", prompt: "" }`). */
+  suggestions: ChatSuggestion[];
 }
 
 /** The fields validation can report on, in form order. */
@@ -143,6 +146,16 @@ export interface AgentMcpSection {
   /** server name → the tool names that server listed in this editor open.
    *  A server still listing, or whose listing failed, has no entry. */
   listed(): ReadonlyMap<string, readonly string[]>;
+}
+
+/** Options for `mountAgentSuggestionsSection` (`agent-suggestions-section.ts`). */
+export interface AgentSuggestionsSectionOptions {
+  /** Prefix for every element id, e.g. `edit-tesagent`. */
+  id: string;
+  /** Read and written in place: the section never copies the draft. */
+  draft: AgentDraft;
+  /** The brand.json entry for a brand agent, or undefined for a user agent. */
+  brandAgent?: BrandAgent;
 }
 
 /** What `mountAgentEditor` resolves with. */

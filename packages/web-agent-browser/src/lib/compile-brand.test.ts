@@ -1552,4 +1552,116 @@ describe("compileBrand", () => {
     const brand = compileBrand(tempDir);
     expect(brand.options).toEqual({ lockModel: false, builtInProviders: false, lockMcp: false });
   });
+
+  describe("suggestions", () => {
+    it("the default brand compiles tesagent and chromagent suggestions", () => {
+      const brand = compileBrand(BRAND_DIR) as {
+        agents: { id: string; suggestions?: { label: string; prompt?: string }[] }[];
+      };
+      const tesagent = brand.agents.find((a) => a.id === "tesagent");
+      const chromagent = brand.agents.find((a) => a.id === "chromagent");
+      expect(tesagent?.suggestions).toEqual([
+        {
+          label: "Explore this site",
+          prompt:
+            "Explore the app in the active tab and write a short summary of its main pages and flows.",
+        },
+        {
+          label: "Write test cases for this page",
+          prompt: "Write BDD test cases for the page in the active tab.",
+        },
+        { label: "Run the test suite" },
+      ]);
+      expect(chromagent?.suggestions).toEqual([
+        { label: "Summarize this page" },
+        { label: "Find the main links on this page" },
+        { label: "Explain what this page is for" },
+      ]);
+    });
+
+    it("an agent yml without suggestions builds cleanly and has no suggestions key", () => {
+      const tempDir = makeTempDir();
+      writeDefaultAgent(tempDir);
+      writePlugin(tempDir, "defaultAgent: chromagent\n");
+      const brand = compileBrand(tempDir) as { agents: object[] };
+      expect("suggestions" in brand.agents[0]).toBe(false);
+    });
+
+    it("trims label and prompt and omits a whitespace-only prompt", () => {
+      const tempDir = makeTempDir();
+      writeAgent(
+        tempDir,
+        "chromagent.yml",
+        `${VALID_AGENT_YAML}suggestions:\n`
+          + `  - label: ${JSON.stringify("  A  ")}\n`
+          + `    prompt: ${JSON.stringify("  Do  ")}\n`
+          + `  - label: ${JSON.stringify(" B ")}\n`
+          + `    prompt: ${JSON.stringify("   ")}\n`,
+      );
+      writePlugin(tempDir, "defaultAgent: chromagent\n");
+      const brand = compileBrand(tempDir) as {
+        agents: { suggestions?: { label: string; prompt?: string }[] }[];
+      };
+      expect(brand.agents[0].suggestions).toEqual([
+        { label: "A", prompt: "Do" },
+        { label: "B" },
+      ]);
+      expect("prompt" in brand.agents[0].suggestions![1]).toBe(false);
+    });
+
+    it("a list of 4 throws the exact error", () => {
+      const tempDir = makeTempDir();
+      writeAgent(
+        tempDir,
+        "tesagent.yml",
+        `${VALID_AGENT_YAML}suggestions:\n  - label: A\n  - label: B\n  - label: C\n  - label: D\n`,
+      );
+      writePlugin(tempDir, "defaultAgent: tesagent\n");
+      expect(() => compileBrand(tempDir)).toThrow(
+        "brand/agents/tesagent.yml suggestions must be a list of up to 3 { label, prompt? }",
+      );
+    });
+
+    it("a non-list throws the exact error", () => {
+      for (const yaml of [
+        "suggestions: hello\n",
+        "suggestions:\n  label: a\n",
+      ]) {
+        const tempDir = makeTempDir();
+        writeAgent(tempDir, "tesagent.yml", `${VALID_AGENT_YAML}${yaml}`);
+        writePlugin(tempDir, "defaultAgent: tesagent\n");
+        expect(() => compileBrand(tempDir)).toThrow(
+          "brand/agents/tesagent.yml suggestions must be a list of up to 3 { label, prompt? }",
+        );
+      }
+    });
+
+    it("an item with a missing, non-string or blank label throws the exact error", () => {
+      for (const yaml of [
+        "suggestions:\n  - prompt: x\n",
+        "suggestions:\n  - label: 123\n",
+        'suggestions:\n  - label: "  "\n',
+      ]) {
+        const tempDir = makeTempDir();
+        writeAgent(tempDir, "tesagent.yml", `${VALID_AGENT_YAML}${yaml}`);
+        writePlugin(tempDir, "defaultAgent: tesagent\n");
+        expect(() => compileBrand(tempDir)).toThrow(
+          "brand/agents/tesagent.yml suggestions must be a list of up to 3 { label, prompt? }",
+        );
+      }
+    });
+
+    it("an item with a non-string prompt throws the exact error", () => {
+      const tempDir = makeTempDir();
+      writeAgent(
+        tempDir,
+        "tesagent.yml",
+        `${VALID_AGENT_YAML}suggestions:\n  - label: A\n    prompt: 123\n`,
+      );
+      writePlugin(tempDir, "defaultAgent: tesagent\n");
+      expect(() => compileBrand(tempDir)).toThrow(
+        "brand/agents/tesagent.yml suggestions must be a list of up to 3 { label, prompt? }",
+      );
+    });
+  });
 });

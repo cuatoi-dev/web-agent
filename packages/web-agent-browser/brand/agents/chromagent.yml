@@ -8,6 +8,10 @@ instructions: |
 tools: "*"
 skills: "*"
 memory: true
+suggestions:
+  - label: Summarize this page
+  - label: Find the main links on this page
+  - label: Explain what this page is for
 # mcp: the MCP servers from plugin.yml this agent uses. "*" means every tool;
 # a mapping lists tools (without the server prefix) and may exclude some.
 # mcp:

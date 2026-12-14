@@ -2,6 +2,7 @@
 // alias lives here or in sibling *.types.ts files, kept acyclic.
 
 import type { ConfirmInteractionDetail, CustomToolDef, SkillDef, ToolContext } from "@cuatoi/web-agent-core";
+import type { ChatSuggestion } from "@cuatoi/web-agent-lit";
 import type { VfsHandle } from "@cuatoi/web-agent-vfs";
 import type { CaptureApi, PageScreenshotToolOptions } from "./page-screenshot-tool.types";
 import type { SkillsRequestMessage, SkillsResultMessage } from "./skill-registry.types";
@@ -173,6 +174,8 @@ export interface BrandAgent {
   excludeSkills?: string[];
   /** The agent file's `mcp`: server name → tool choice. `{}` = no MCP. */
   mcp: Record<string, McpToolChoice>;
+  /** Up to 3 empty-session prompt-suggestion buttons. Absent means none. */
+  suggestions?: ChatSuggestion[];
 }
 
 /** The owner fields a saved-skill row needs. `BrandAgent` satisfies this

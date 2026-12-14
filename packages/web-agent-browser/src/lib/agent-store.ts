@@ -80,6 +80,7 @@ export function listAgents(
         excludeSkills: e.excludeSkills,
         // An edit written before this field existed means "the brand's choice".
         mcp: e.mcp ?? a.mcp ?? {},
+        suggestions: e.suggestions ?? a.suggestions ?? [],
         origin: "brand",
         edited: true,
       });
@@ -90,6 +91,7 @@ export function listAgents(
         // merged list works in ModelRefs.
         ...(a.model ? { model: brandRef(a.model) } : {}),
         mcp: a.mcp ?? {},
+        suggestions: a.suggestions ?? [],
         origin: "brand",
         edited: false,
       });
@@ -104,6 +106,7 @@ export function listAgents(
       model: u.model ?? undefined,
       // A user agent's own choice, never the brand's.
       mcp: u.mcp ?? {},
+      suggestions: u.suggestions ?? [],
       origin: "user",
       edited: false,
     });

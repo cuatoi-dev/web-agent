@@ -233,6 +233,41 @@ describe("listAgents", () => {
     delete (noMcpBrand.agents[0] as unknown as Record<string, unknown>).mcp;
     expect(listAgents(noMcpBrand, {}, [])[0].mcp).toEqual({});
   });
+
+  it("U14: effective suggestions per origin and edit fallback", () => {
+    const b = brand();
+    const withSug = {
+      ...b,
+      agents: [
+        { ...b.agents[0], suggestions: [{ label: "C" }] },
+        { ...b.agents[1] },
+      ],
+    };
+    // Brand with suggestions, no edit -> brand suggestions
+    expect(listAgents(withSug, {}, [])[0].suggestions).toEqual([{ label: "C" }]);
+    // Brand with no suggestions, no edit -> []
+    expect(listAgents(withSug, {}, [])[1].suggestions).toEqual([]);
+    // Stored edit omitting suggestions -> brand fallback
+    expect(listAgents(withSug, { chromagent: TESAGENT_EDIT }, [])[0].suggestions).toEqual([
+      { label: "C" },
+    ]);
+    // Stored edit with suggestions -> edit wins
+    expect(
+      listAgents(withSug, { chromagent: { ...TESAGENT_EDIT, suggestions: [{ label: "Custom" }] } }, [])[0]
+        .suggestions,
+    ).toEqual([{ label: "Custom" }]);
+    // Stored edit with [] -> suppresses brand suggestions
+    expect(
+      listAgents(withSug, { chromagent: { ...TESAGENT_EDIT, suggestions: [] } }, [])[0].suggestions,
+    ).toEqual([]);
+    // User agent with suggestions vs without
+    const users = listAgents(b, {}, [
+      { ...USER_AGENT, suggestions: [{ label: "U1" }] },
+      { ...USER_AGENT, id: "u2" },
+    ]);
+    expect(users.find((a) => a.id === "analyst")?.suggestions).toEqual([{ label: "U1" }]);
+    expect(users.find((a) => a.id === "u2")?.suggestions).toEqual([]);
+  });
 });
 
 describe("mergedBrand", () => {

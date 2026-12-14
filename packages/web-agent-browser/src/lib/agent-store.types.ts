@@ -3,6 +3,7 @@
 // types.ts) per `wa/types-in-types-file` — types.ts is already at the
 // 500-line eslint cap.
 
+import type { ChatSuggestion } from "@cuatoi/web-agent-lit";
 import type { BrandAgent, AgentBrand } from "./types";
 import type { McpToolChoice } from "./brand-mcp.types";
 
@@ -24,6 +25,8 @@ export interface AgentEdit {
   excludeSkills: string[];
   /** server name → tool choice. Absent = "use the brand agent's `mcp`". */
   mcp?: Record<string, McpToolChoice>;
+  /** Empty-session prompt suggestions. Absent = use the brand agent's `suggestions`. */
+  suggestions?: ChatSuggestion[];
 }
 
 /** A full agent record the user added (`userAgents` in
@@ -41,6 +44,8 @@ export interface UserAgent {
   excludeSkills: string[];
   /** server name → tool choice. Absent = `{}`, no MCP servers. */
   mcp?: Record<string, McpToolChoice>;
+  /** Empty-session prompt suggestions. Absent = none. */
+  suggestions?: ChatSuggestion[];
 }
 
 /** A brand agent merged with any stored edit, or a stored user agent, in the

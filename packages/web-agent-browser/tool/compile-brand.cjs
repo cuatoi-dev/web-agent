@@ -530,6 +530,36 @@ function compileAgentMcp(file, value, serverNames) {
 }
 
 /**
+ * Compiles one agent file's `suggestions` key: up to 3 prompt-suggestion
+ * buttons shown on an empty side panel session.
+ *
+ * Absent returns `undefined` so `compileAgents` omits the key. A list of 4,
+ * a non-list, or an item without a non-empty string `label` throws.
+ *
+ * @param {string} file - the agent file name, for example "tesagent.yml"
+ * @param {unknown} value - the raw value of the agent file's `suggestions`
+ * @returns {{label: string, prompt?: string}[] | undefined}
+ * @throws {Error} with `brand/agents/<file> suggestions must be a list of up to 3 { label, prompt? }`
+ */
+function compileAgentSuggestions(file, value) {
+  if (value === undefined) return undefined;
+  const err = `brand/agents/${file} suggestions must be a list of up to 3 { label, prompt? }`;
+  if (!Array.isArray(value) || value.length > 3) {
+    throw new Error(err);
+  }
+  return value.map((item) => {
+    if (!isMapping(item) || typeof item.label !== "string" || item.label.trim() === "") {
+      throw new Error(err);
+    }
+    if (item.prompt !== undefined && typeof item.prompt !== "string") {
+      throw new Error(err);
+    }
+    const prompt = typeof item.prompt === "string" ? item.prompt.trim() : "";
+    return prompt !== "" ? { label: item.label.trim(), prompt } : { label: item.label.trim() };
+  });
+}
+
+/**
  * Compiles every `brand/agents/<id>.yml` file into the agent list
  * `dist/brand.json` carries.
  *
@@ -668,6 +698,8 @@ function compileAgents(brandDir, modelIds, skillNames, toolNames, mcpServerNames
     if (doc.memory !== undefined) agent.memory = doc.memory;
     if (doc.excludeTools !== undefined) agent.excludeTools = doc.excludeTools;
     if (doc.excludeSkills !== undefined) agent.excludeSkills = doc.excludeSkills;
+    const suggestions = compileAgentSuggestions(file, doc.suggestions);
+    if (suggestions !== undefined) agent.suggestions = suggestions;
 
     // The optional starter file. A folder that holds anything other
     // than one plain AGENTS.md fails the build, so a brand owner never ships a
@@ -798,6 +830,7 @@ module.exports = {
   compileHosts,
   compileMcp,
   compileAgentMcp,
+  compileAgentSuggestions,
   compileThemes,
   emptyBrand,
   AGENT_PROMPT_KEYS,

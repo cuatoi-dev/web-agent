@@ -81,6 +81,7 @@ skills: "*"
 | `excludeSkills` | No | A list of skill names removed from an otherwise-allowed set. |
 | `memory` | No | `true` or `false`. When `true`, the agent card on the options page shows a **Memory** switch (off by default). |
 | `mcp` | No | A mapping from a server `name` in `plugin.yml` `mcp` to `"*"` (every tool) or to `{ tools, excludeTools }`. `tools` is `"*"` or a list of tool names without the server prefix; `excludeTools` is a list. An agent without `mcp` gets no MCP servers. Tool names are not checked at build time; a listed tool the server does not offer is ignored. |
+| `suggestions` | No | A list of up to 3 `{ label, prompt? }` entries shown as buttons on an empty side panel session. `label` is a non-empty string; `prompt` is an optional string sent on click (when omitted or blank, `label` is sent). |
 
 At least one file is required. The default brand ships `chromagent.yml`, the
 default agent, and `tesagent.yml`. Chromagent has every tool and skill.
@@ -103,9 +104,28 @@ The build fails, and writes no `dist/`, when:
 - `mcp` is not a mapping, names a server that is not in `plugin.yml` `mcp`,
   or gives a value that is not `"*"` or `{ tools, excludeTools }` with
   `tools` `"*"` or a list of names
+- `suggestions` is set and is not a list of up to 3 mappings with a non-empty
+  string `label` and an optional string `prompt`
 
 The failure message names the file, the key, and — for an unknown name — the
 name and a sample of the accepted ones.
+
+### Prompt suggestions
+
+Add `suggestions` to `brand/agents/<id>.yml` to show up to 3 buttons on an
+empty side panel session:
+
+```yaml
+suggestions:
+  - label: Explore this site
+    prompt: Explore the app in the active tab and write a short summary of its main pages and flows.
+  - label: Run the test suite
+```
+
+Each entry requires a non-empty `label`. When `prompt` is omitted or blank,
+clicking the button sends `label`. Users can replace the list for an agent in
+the options page **Agents** tab and restore the brand list with **Reset to
+brand suggestions**.
 
 ### Starter file
 

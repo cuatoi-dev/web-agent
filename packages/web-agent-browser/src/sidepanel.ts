@@ -264,6 +264,7 @@ function buildAgentPanel(
   });
 
   panel.screens = [filesScreen(vfs.vfs)];
+  panel.suggestions = agent.suggestions ?? [];
 
   if (recordingController) {
     const watchMe = createWatchMeProvider({

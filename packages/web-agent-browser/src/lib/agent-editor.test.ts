@@ -13,6 +13,7 @@ import type { AgentBrand, BrandAgent } from "./types";
 import type { AgentStorage } from "./agent-store.types";
 import type { McpConnectFn, McpStore } from "./mcp-store.types";
 import { AGENT_EDITS_KEY, USER_AGENTS_KEY } from "./agent-store";
+import { SUGGESTIONS_HELP } from "./agent-suggestions-section";
 import { mapMcpToolToCustomToolDef } from "@cuatoi/web-agent-mcp";
 
 beforeAll(() => {
@@ -97,6 +98,7 @@ function brand(options: { lockModel?: boolean } = {}): AgentBrand {
 async function setupEditor(overrides?: {
   initialStore?: Record<string, unknown>;
   brandOptions?: { lockModel?: boolean };
+  brandAgents?: BrandAgent[];
   modelStore?: any;
   memoryEnabled?: Record<string, boolean>;
   onMemoryToggle?: (agentId: string, on: boolean) => void;
@@ -110,6 +112,7 @@ async function setupEditor(overrides?: {
   document.body.append(addButton, el);
   const { store, calls, storage, get, set, remove } = fakeStorage(overrides?.initialStore);
   const b = brand(overrides?.brandOptions);
+  if (overrides?.brandAgents !== undefined) b.agents = overrides.brandAgents;
   const deleteDatabase = vi.fn();
   const onAgentDeleted = vi.fn(() => Promise.resolve());
   const onAgentChanged = vi.fn(() => Promise.resolve());
@@ -936,5 +939,87 @@ describe("agent-editor", () => {
         "my-orders": { tools: "*", excludeTools: [] },
       });
     });
+  });
+
+  it("E32 brand agent shows Prompt suggestions section after Instructions with 3 brand rows, Reset button, and help tooltip", async () => {
+    const suggested: BrandAgent = {
+      ...TESAGENT,
+      suggestions: [
+        { label: "First", prompt: "Do first" },
+        { label: "Second" },
+      ],
+    };
+    const { card, byId } = await setupEditor({ brandAgents: [CHROMAGENT, suggested] });
+    card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+
+    const section = byId("edit-tesagent-suggestions")!;
+    expect(section).not.toBeNull();
+    const instructionsField = byId("edit-tesagent-instructions")!.closest(".field")!;
+    expect(instructionsField.nextElementSibling).toBe(section);
+    expect(section.querySelector("h3")!.textContent).toBe("Prompt suggestions");
+
+    const rows = [...section.querySelectorAll(".sug-row")];
+    expect(rows).toHaveLength(3);
+    expect((byId("edit-tesagent-sug-1-label") as HTMLInputElement).value).toBe("First");
+    expect((byId("edit-tesagent-sug-1-prompt") as HTMLInputElement).value).toBe("Do first");
+    expect((byId("edit-tesagent-sug-2-label") as HTMLInputElement).value).toBe("Second");
+    expect((byId("edit-tesagent-sug-2-prompt") as HTMLInputElement).value).toBe("");
+    expect((byId("edit-tesagent-sug-3-label") as HTMLInputElement).value).toBe("");
+    expect((byId("edit-tesagent-sug-3-prompt") as HTMLInputElement).value).toBe("");
+    expect(section.querySelector(".sug-help .sug-tip")!.textContent).toBe(SUGGESTIONS_HELP);
+    expect(section.querySelector(".sug-reset")!.textContent).toBe("Reset to brand suggestions");
+    expect(section.querySelector(".hint")).toBeNull();
+  });
+
+  it("E33 Reset to brand suggestions refills inputs without saving until Save agent", async () => {
+    const suggested: BrandAgent = {
+      ...TESAGENT,
+      suggestions: [{ label: "Brand one", prompt: "P1" }],
+    };
+    const { card, byId, type, set, store } = await setupEditor({
+      brandAgents: [CHROMAGENT, suggested],
+    });
+    card("tesagent").querySelector<HTMLButtonElement>(".card-edit-btn")!.click();
+
+    type("edit-tesagent-sug-1-label", "Changed");
+    expect((byId("edit-tesagent-sug-1-label") as HTMLInputElement).value).toBe("Changed");
+    card("tesagent").querySelector<HTMLButtonElement>(".sug-reset")!.click();
+    expect((byId("edit-tesagent-sug-1-label") as HTMLInputElement).value).toBe("Brand one");
+    expect((byId("edit-tesagent-sug-1-prompt") as HTMLInputElement).value).toBe("P1");
+    expect(set).not.toHaveBeenCalled();
+
+    card("tesagent").querySelector<HTMLButtonElement>(".save-btn")!.click();
+    await flush();
+    expect(set).toHaveBeenCalled();
+    const edits = store[AGENT_EDITS_KEY] as Record<string, unknown>;
+    expect(edits.tesagent).toBeUndefined();
+  });
+
+  it("E34 user agent shows 3 empty rows, no Reset link, and saves entered rows", async () => {
+    const { card, byId, type, store, addButton } = await setupEditor();
+    addButton.click();
+
+    const section = byId("edit-_new-suggestions")!;
+    expect(section).not.toBeNull();
+    expect([...section.querySelectorAll(".sug-row")]).toHaveLength(3);
+    for (const i of [1, 2, 3]) {
+      expect((byId(`edit-_new-sug-${i}-label`) as HTMLInputElement).value).toBe("");
+      expect((byId(`edit-_new-sug-${i}-prompt`) as HTMLInputElement).value).toBe("");
+    }
+    expect(section.querySelector(".sug-reset")).toBeNull();
+
+    type("edit-_new-displayName", "Helper");
+    type("edit-_new-description", "Helps");
+    type("edit-_new-instructions", "Be helpful.");
+    type("edit-_new-sug-1-label", "Check links");
+    type("edit-_new-sug-1-prompt", "List broken links on this page.");
+    card("_new").querySelector<HTMLButtonElement>(".save-btn")!.click();
+    await flush();
+
+    const users = store[USER_AGENTS_KEY] as { id: string; suggestions?: unknown }[];
+    expect(users[0].id).toBe("helper");
+    expect(users[0].suggestions).toEqual([
+      { label: "Check links", prompt: "List broken links on this page." },
+    ]);
   });
 });

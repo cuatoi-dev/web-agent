@@ -19,3 +19,9 @@ excludeTools:
   - toggle_page_agent
   - send_to_page_agent
   - read_page_agent
+suggestions:
+  - label: Explore this site
+    prompt: Explore the app in the active tab and write a short summary of its main pages and flows.
+  - label: Write test cases for this page
+    prompt: Write BDD test cases for the page in the active tab.
+  - label: Run the test suite

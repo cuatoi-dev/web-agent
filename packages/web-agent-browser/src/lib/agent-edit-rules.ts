@@ -1,3 +1,4 @@
+import type { ChatSuggestion } from "@cuatoi/web-agent-lit";
 import type { AgentBrand, BrandAgent } from "./types";
 import type { AgentEdit, AgentStorage, AgentStore, ListedAgent, UserAgent } from "./agent-store.types";
 import type { AgentDraft, AgentDraftErrors } from "./agent-editor.types";
@@ -33,6 +34,39 @@ export function copyMcp(m: Record<string, McpToolChoice>): Record<string, McpToo
   return out;
 }
 
+export const SUGGESTION_SLOTS = 3;
+
+/** Always returns 3 fresh rows for the editor form, copying the first 3 entries
+ *  and padding remaining slots with `{ label: "", prompt: "" }`. */
+export function padSuggestions(rows?: readonly ChatSuggestion[]): ChatSuggestion[] {
+  const out: ChatSuggestion[] = [];
+  for (let i = 0; i < SUGGESTION_SLOTS; i++) {
+    const r = rows?.[i];
+    out.push({ label: r?.label ?? "", prompt: r?.prompt ?? "" });
+  }
+  return out;
+}
+
+/** Extracts non-empty suggestion rows from a draft, trimming label and prompt
+ *  and omitting `prompt` when blank. */
+export function rowsFromDraft(d: AgentDraft): ChatSuggestion[] {
+  return d.suggestions
+    .map((r) => ({ label: r.label.trim(), prompt: (r.prompt ?? "").trim() }))
+    .filter((r) => r.label !== "")
+    .map((r) => (r.prompt ? { label: r.label, prompt: r.prompt } : { label: r.label }));
+}
+
+/** Order-sensitive equality for two suggestion lists. */
+export function sameSuggestions(
+  x: readonly ChatSuggestion[],
+  y: readonly ChatSuggestion[],
+): boolean {
+  if (x.length !== y.length) return false;
+  return x.every(
+    (a, i) => a.label === y[i].label && (a.prompt ?? "") === (y[i].prompt ?? ""),
+  );
+}
+
 /** The design's onEdit draft. Copies every list so typing never changes the store. */
 export function draftFromAgent(a: ListedAgent): AgentDraft {
   return {
@@ -45,6 +79,7 @@ export function draftFromAgent(a: ListedAgent): AgentDraft {
     skills: copy(a.skills),
     excludeSkills: [...(a.excludeSkills ?? [])],
     mcp: copyMcp(a.mcp ?? {}),
+    suggestions: padSuggestions(a.suggestions),
   };
 }
 
@@ -121,11 +156,15 @@ export function equalsBrand(edit: AgentEdit, b: BrandAgent): boolean {
     sameSet(edit.excludeTools, b.excludeTools ?? []) &&
     sameList(edit.skills, b.skills) &&
     sameSet(edit.excludeSkills, b.excludeSkills ?? []) &&
-    sameMcp(edit.mcp ?? {}, b.mcp ?? {})
+    sameMcp(edit.mcp ?? {}, b.mcp ?? {}) &&
+    edit.suggestions === undefined
   );
 }
 
-export function editFromDraft(d: AgentDraft): AgentEdit {
+export function editFromDraft(d: AgentDraft, brandAgent?: BrandAgent): AgentEdit {
+  const rows = rowsFromDraft(d);
+  const matchesBrand =
+    brandAgent !== undefined && sameSuggestions(rows, brandAgent.suggestions ?? []);
   return {
     description: d.description.trim(),
     instructions: d.instructions.trim(),
@@ -135,6 +174,7 @@ export function editFromDraft(d: AgentDraft): AgentEdit {
     skills: d.skills,
     excludeSkills: d.excludeSkills,
     mcp: copyMcp(d.mcp),
+    ...(matchesBrand ? {} : { suggestions: rows }),
   };
 }
 
@@ -148,11 +188,11 @@ export async function saveAgent(
   draft: AgentDraft,
 ): Promise<void> {
   if (agent.origin === "brand") {
-    const edit = editFromDraft(draft);
+    const brandAgent = brand.agents.find((b) => b.id === agent.id);
+    const edit = editFromDraft(draft, brandAgent);
     const got = await storage.get(AGENT_EDITS_KEY);
     const raw = got[AGENT_EDITS_KEY];
     const edits: Record<string, unknown> = isRecord(raw) ? { ...raw } : {};
-    const brandAgent = brand.agents.find((b) => b.id === agent.id);
     if (brandAgent !== undefined && equalsBrand(edit, brandAgent)) {
       delete edits[agent.id];
     } else {
@@ -199,6 +239,7 @@ export function emptyDraft(): AgentDraft {
     excludeSkills: [],
     // A new agent starts with no MCP servers (plan, "Decisions").
     mcp: {},
+    suggestions: padSuggestions(),
   };
 }
 

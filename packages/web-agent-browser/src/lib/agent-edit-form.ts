@@ -11,6 +11,7 @@ import type {
 import type { MultiSelect } from "./multi-select.types";
 import { mountMultiSelect } from "./multi-select";
 import { mountAgentMcpSection } from "./agent-mcp-section";
+import { mountAgentSuggestionsSection } from "./agent-suggestions-section";
 import type { AgentMcpDeps } from "./agent-editor.types";
 import { pruneMcpOnSave } from "./agent-edit-rules";
 
@@ -114,6 +115,11 @@ export function buildEditForm(
   }
   root.append(textField("description", "Description", false));
   root.append(textField("instructions", "System instructions", true));
+
+  const brandAgent = agent.origin === "brand"
+    ? brand.agents.find((b) => b.id === agent.id)
+    : undefined;
+  root.append(mountAgentSuggestionsSection({ id: p, draft, brandAgent }));
 
   // Model
   const modelWrap = div("field");
