@@ -108,6 +108,8 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
       await runCompaction(st.cm, st.agent, st.agentConfig, {
         observer: st.compactionObserver,
       });
+      // The session changed while the compaction ran, so this turn is over.
+      if (st.sessionEpoch !== sessionEpoch) return;
     }
 
     const onStep = () => {
@@ -176,21 +178,24 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
           await runCompaction(st.cm, st.agent, st.agentConfig, {
             observer: st.compactionObserver,
           });
-          flushTurn(st);
+          if (st.sessionEpoch === sessionEpoch) flushTurn(st);
           // The follow-up runs as an ordinary queued text turn, so
           // maybeDrainQueue() below picks it up AFTER the compaction settled
-          // and it sees the compacted context. No new machinery.
-          if (st.compactionFollowUp) {
+          // and it sees the compacted context. No new machinery. A session
+          // change clears it, so it never runs in another session.
+          if (st.sessionEpoch === sessionEpoch && st.compactionFollowUp) {
             st.enqueueInput(st.compactionFollowUp, []);
           }
         } catch (e: unknown) {
-          const message = (e as { message?: string }).message || String(e);
-          st.error = message;
-          const lastEntry = st.cm.journal[st.cm.journal.length - 1];
-          if (lastEntry) {
-            lastEntry.meta.failed = { message, retryable: false };
+          if (st.sessionEpoch === sessionEpoch) {
+            const message = (e as { message?: string }).message || String(e);
+            st.error = message;
+            const lastEntry = st.cm.journal[st.cm.journal.length - 1];
+            if (lastEntry) {
+              lastEntry.meta.failed = { message, retryable: false };
+            }
+            flushTurn(st);
           }
-          flushTurn(st);
           console.error("Compaction failed:", e);
           // Deliberately do NOT queue the follow-up here. The agent
           // asked for room before doing the work; if the room was not made,
@@ -213,8 +218,10 @@ export async function runUserTurn(
   const agent = st.agent;
   const cm = st.cm;
   const ctx = st.ctx;
-  await driveTurn(st, (signal, onStep) =>
-    runTurn(
+  st.pendingInput = userInput;
+  await driveTurn(st, (signal, onStep) => {
+    st.pendingInput = undefined; // `runTurn` journals it from here on
+    return runTurn(
       agent,
       cm,
       ctx,
@@ -222,7 +229,8 @@ export async function runUserTurn(
       signal,
       st.agentConfig,
       onStep,
-    ));
+    );
+  });
 }
 
 export async function send(

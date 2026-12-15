@@ -3,6 +3,7 @@
 // share exactly the same state. Every field here was a closure variable of
 // `createAgentSession` before the split; the comments are the originals.
 import type { ContextManager } from "./loop/context-manager.js";
+import type { UserMessageInput } from "./utils/types.js";
 import type { createPageAgent } from "./loop/agent.js";
 import type { SessionStore, SessionMeta } from "./loop/session-store.js";
 import type { RenderableBlock } from "./ui-blocks/types.js";
@@ -77,6 +78,9 @@ export interface SessionRuntime {
    *  `createSession()` keeps it visible in `error`; cleared when a later
    *  provider load succeeds. */
   providerError: string | undefined;
+  // The input of a turn that is not in the journal yet (automatic compaction
+  // runs first), so a session change can still keep it.
+  pendingInput: string | UserMessageInput | undefined;
   usage: { input: number; output: number };
   sessions: SessionMeta[];
   toolBlocks: Map<string, RenderableBlock>;

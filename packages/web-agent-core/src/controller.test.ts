@@ -5456,6 +5456,200 @@ describe("compaction UI signal", () => {
       expect(stored[3]).toContain("retried answer");
       second.dispose();
     });
+
+    describe("leaving a session while it is busy", () => {
+      const tick = () => new Promise((r) => setTimeout(r, 20));
+      const compactResp = () => mkToolResp("c1", "compact_conversation", { confirmation: true, followUp: "carry on" });
+
+      async function openSession(overrides: Partial<Parameters<typeof createAgentSession>[0]> = {}) {
+        const { store, records } = makeMemStore();
+        const d = deferredFetch();
+        const session = createAgentSession({ ...base, persist: true, sessionStore: store, fetch: d.fn, ...overrides });
+        await session.initPromise;
+        await session.createSession();
+        const id = session.getState().activeSessionId;
+        return { store, records, d, session, id };
+      }
+
+      /** Five finished turns, so there is something to compact. Uses requests 1-5. */
+      async function fiveTurns(session: AgentSession, d: ReturnType<typeof deferredFetch>) {
+        for (let n = 1; n <= 5; n++) {
+          await answer(d, session.send([{ type: "text", text: `question ${n}` }]), n, `answer ${n}`);
+        }
+      }
+
+      for (const leave of ["createSession", "reset"] as const) {
+        it(`${leave} during a running tool keeps the turn in the session it leaves`, async () => {
+          let releaseTool!: () => void;
+          const gate = new Promise<void>((r) => { releaseTool = r; });
+          const started = vi.fn();
+          const slow: ToolProvider = {
+            name: "slow",
+            required: true,
+            load: () => Promise.resolve([{
+              name: "slow_tool",
+              description: "slow",
+              inputSchema: { type: "object", properties: {} },
+              execute: async () => { started(); await gate; return { content: "done" }; },
+            }]),
+          };
+          const { records, d, session, id } = await openSession({ toolProviders: [slow] });
+          const sending = session.send([{ type: "text", text: "kept question" }]);
+          await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(1));
+          d.respond(0, mkToolResp("t1", "slow_tool"));
+          await vi.waitFor(() => expect(started).toHaveBeenCalled());
+
+          await session[leave]();
+          releaseTool();
+          await sending;
+          await tick();
+
+          expect(storedMessages(records[id])).toEqual([expect.stringContaining("kept question")]);
+          expect(records[session.getState().activeSessionId]).toEqual([]);
+          expect(session.getState().messages).toEqual([]);
+          expect(session.getState().error).toBeUndefined();
+          session.dispose();
+        });
+      }
+
+      for (const stopped of ["after a tool step", "during the model request"] as const) {
+        it(`a message sent after a turn stopped ${stopped} has a valid history`, async () => {
+          const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+          const { d, session } = await openSession({ toolProviders: [pingProvider] });
+          const sending = session.send([{ type: "text", text: "q1" }]);
+          await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(1));
+          let calls = 1;
+          if (stopped === "after a tool step") {
+            d.respond(0, mkToolResp("t1", "ping_tool"));
+            calls = 2;
+            await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(2));
+          }
+          session.abort();
+          await sending;
+          await answer(d, session.send([{ type: "text", text: "q2" }]), calls + 1, "ok");
+
+          expect(warn.mock.calls.flat().join(" ")).not.toContain("I2 violation");
+          // The reply before the new question comes from the assistant.
+          const sent = d.bodies[calls].messages;
+          expect(sent[sent.length - 2].role).toBe("assistant");
+          warn.mockRestore();
+          session.dispose();
+        });
+      }
+
+      it("the history list shows the new time and order once a turn ends", async () => {
+        const { d, session } = await openSession();
+        await session.switchSession("old");
+        expect(session.getState().sessions.find((s) => s.id === "old")?.updatedAt).toBe(1);
+
+        await answer(d, session.send([{ type: "text", text: "hi" }]), 1, "hello");
+
+        const [first] = session.getState().sessions;
+        expect(first.id).toBe("old");
+        expect(first.updatedAt).toBeGreaterThan(1);
+        expect(first.messageCount).toBe(2);
+        session.dispose();
+      });
+
+      it("a compaction asked for by the turn left behind does not run in the next session", async () => {
+        const { d, session } = await openSession();
+        await fiveTurns(session, d);
+        const sending = session.send([{ type: "text", text: "compact please" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(6));
+        d.respond(5, compactResp());
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(7));
+        await session.switchSession("old");
+        await sending;
+
+        const next = session.send([{ type: "text", text: "next" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(8));
+        d.respond(7, mkTextResp("ok"));
+        await tick();
+
+        expect(d.fn).toHaveBeenCalledTimes(8);
+        await next;
+        session.dispose();
+      });
+
+      it("switching during the end-of-turn compaction carries nothing into the next session", async () => {
+        const { records, d, session } = await openSession();
+        await fiveTurns(session, d);
+        const sending = session.send([{ type: "text", text: "compact please" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(6));
+        d.respond(5, compactResp());
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(7));
+        d.respond(6, mkTextResp("compacting now"));
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(8));
+        await session.switchSession("old");
+        d.respond(7, mkTextResp("SUMMARY"));
+        await tick();
+
+        expect(d.fn).toHaveBeenCalledTimes(8);
+        await sending;
+        expect(records.old ?? []).toEqual([]);
+        expect(session.getState().messages).toEqual([]);
+        expect(session.getState().compacting).toBe(false);
+        session.dispose();
+      });
+
+      it("switching during compact() writes nothing to the next session", async () => {
+        const { records, d, session } = await openSession();
+        await fiveTurns(session, d);
+        const compacting = session.compact();
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(6));
+        await session.switchSession("old");
+        d.respond(5, mkTextResp("SUMMARY"));
+        await compacting.catch(() => {});
+        await tick();
+
+        expect(records.old ?? []).toEqual([]);
+        expect(session.getState().error).toBeUndefined();
+        expect(session.getState().compacting).toBe(false);
+        session.dispose();
+      });
+
+      it("switching during automatic compaction keeps the question and sends no more for it", async () => {
+        const { records, d, session, id } = await openSession();
+        for (let n = 1; n <= 4; n++) {
+          await answer(d, session.send([{ type: "text", text: `question ${n}` }]), n, `answer ${n}`);
+        }
+        const full = mkTextResp("answer 5");
+        full.usage.input_tokens = 175000;
+        const fifth = session.send([{ type: "text", text: "question 5" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(5));
+        d.respond(4, full);
+        await fifth;
+
+        const sending = session.send([{ type: "text", text: "kept question" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(6));
+        await session.switchSession("old");
+        d.respond(5, mkTextResp("SUMMARY"));
+        await tick();
+
+        expect(d.fn).toHaveBeenCalledTimes(6);
+        expect(storedMessages(records[id]).at(-1)).toContain("kept question");
+        expect(records.old ?? []).toEqual([]);
+        await sending;
+        session.dispose();
+      });
+
+      for (const remove of ["clearAllSessions", "deleteSession"] as const) {
+        it(`${remove} during a turn leaves no records for the removed session`, async () => {
+          const { store, records, d, session, id } = await openSession();
+          const deleteByIds = store.deleteByIds.bind(store);
+          store.deleteByIds = async (ids) => { await deleteByIds(ids); await tick(); };
+          const sending = session.send([{ type: "text", text: "secret question" }]);
+          await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(1));
+          if (remove === "deleteSession") await session.deleteSession(id);
+          else await session.clearAllSessions();
+          await sending;
+          await tick();
+
+          expect(records[id]).toBeUndefined();
+          session.dispose();
+        });
+      }
+    });
   });
 
   describe("State and message reference identity caching", () => {

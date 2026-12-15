@@ -11,6 +11,8 @@ import { runHooks } from "./hooks/run-hooks.js";
 import type { TodoItem } from "./todo.js";
 import type { CompactionRow } from "./controller.types.js";
 import type { SessionRuntime } from "./controller-runtime.types.js";
+import { buildUserContent, normaliseInput } from "./utils/types.js";
+import type { ContentPart } from "./types.js";
 import { abort, notifyListeners } from "./controller-state.js";
 
 
@@ -189,14 +191,17 @@ export function flushTurn(st: SessionRuntime) {
   st.flushedJournalLength = st.cm.journal.length;
   const record = buildFlushRecord(newEntries, st.cm.audit);
   st.flushedSeq += 1;
+  // The history list reads `st.sessions`, so it gets the same values as the
+  // store, in the store's order (newest first).
+  const patch = { updatedAt: Date.now(), messageCount: st.cm.journal.length };
+  st.sessions = st.sessions
+    .map((s) => (s.id === st.activeSessionId ? { ...s, ...patch } : s))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
   st.sessionStore
     .appendRecords(st.activeSessionId, [record])
     .catch((err) => console.error("[session] appendRecords failed:", err));
   st.sessionStore
-    .saveMeta(st.activeSessionId, {
-      updatedAt: Date.now(),
-      messageCount: st.cm.journal.length,
-    })
+    .saveMeta(st.activeSessionId, patch)
     .catch((err) => console.error("[session] saveMeta failed:", err));
 }
 
@@ -207,7 +212,7 @@ export async function createSession(st: SessionRuntime): Promise<void> {
   st.sessionTransition = transition;
   try {
     if (previous) await previous;
-    if (st.running) abort(st);
+    leaveSession(st, true);
 
     const sessionId = crypto.randomUUID();
     if (st.sessionStore) {
@@ -240,7 +245,6 @@ export async function createSession(st: SessionRuntime): Promise<void> {
     st.flushedSeq = 0;
     st.cm = new ContextManager(st.agentConfig.context);
     st.initAgent({ preserveJournal: true });
-    st.sessionEpoch++;
     st.activeSessionId = sessionId;
     st.scheduler.clearAll();
     st.todoStore.reset([]);
@@ -253,15 +257,37 @@ export async function createSession(st: SessionRuntime): Promise<void> {
 }
 
 /** Stores what a running turn has written so far, as an aborted turn, in the
- *  session that is still active. `switchSession` makes that turn stale, so its
+ *  session that is still active. A session change makes that turn stale, so its
  *  own end-of-turn flush never runs. */
 function flushInterruptedTurn(st: SessionRuntime) {
+  if (st.pendingInput !== undefined) {
+    const input = normaliseInput(st.pendingInput);
+    st.cm.appendUser(
+      { role: "user", content: buildUserContent(input) as string | ContentPart[] },
+      input.userDisplayText,
+      input.promptMeta,
+    );
+  }
   if (st.cm.journal.length <= st.flushedJournalLength) return;
   st.cm.journal[st.cm.journal.length - 1].meta.failed = {
     message: "Turn was aborted.",
     retryable: false,
   };
   flushTurn(st);
+}
+
+/** Ends the work of the active session before another session replaces it.
+ *  `keep` stores what a running turn wrote; it is false when the session is
+ *  being removed. Nothing the old turn does later reaches the next session. */
+function leaveSession(st: SessionRuntime, keep: boolean) {
+  const running = st.running;
+  if (running || st.compacting) abort(st);
+  if (running && keep) flushInterruptedTurn(st);
+  st.pendingInput = undefined;
+  st.sessionEpoch++;
+  st.compactionRequested = false;
+  st.compactionFollowUp = undefined;
+  st.compactionUnconfirmedAttempts = 0;
 }
 
 export async function switchSession(st: SessionRuntime, id: string): Promise<void> {
@@ -275,13 +301,7 @@ export async function switchSession(st: SessionRuntime, id: string): Promise<voi
   try {
     if (previous) await previous;
     if (st.activeSessionId === id) return;
-    if (st.running) {
-      abort(st);
-      flushInterruptedTurn(st);
-    }
-    // The old session's in-flight turn must not write into the session we
-    // switch to: the epoch bump makes every later step of that turn stale.
-    st.sessionEpoch++;
+    leaveSession(st, true);
 
     st.toolBlocks.clear();
     st.toolBlocksVersion++;
@@ -337,6 +357,7 @@ export async function switchSession(st: SessionRuntime, id: string): Promise<voi
 }
 
 export async function deleteSession(st: SessionRuntime, id: string): Promise<void> {
+  if (st.activeSessionId === id) leaveSession(st, false);
   if (st.sessionStore) {
     await st.sessionStore.deleteByIds([id]);
   }
@@ -349,7 +370,7 @@ export async function deleteSession(st: SessionRuntime, id: string): Promise<voi
 }
 
 export async function clearAllSessions(st: SessionRuntime): Promise<void> {
-  if (st.running) abort(st);
+  leaveSession(st, false);
   if (st.sessionStore) {
     const all = await st.sessionStore.loadAllMetadata();
     if (all.length) await st.sessionStore.deleteByIds(all.map((m) => m.id));

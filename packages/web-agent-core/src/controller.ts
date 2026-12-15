@@ -83,6 +83,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     queuedMessages: [],
     error: undefined,
     providerError: undefined,
+    pendingInput: undefined,
     usage: { input: 0, output: 0 },
     sessions: [],
     toolBlocks: new Map(),

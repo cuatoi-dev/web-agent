@@ -30,11 +30,26 @@ export function currentUserTurn(journal: JournalEntry[]): number {
   return n;
 }
 
+/** Stands in for the reply a stopped or failed turn never got. */
+const INTERRUPTED_REPLY = "(This turn was interrupted before a reply.)";
+
 export function convertToMessages(entries: JournalEntry[]): ModelMessage[] {
   // A tombstone carries no message of its own. The summary is
   // emitted by assembleContext at the tombstone's position; an older
   // tombstone that falls inside the kept window is simply dropped.
-  return entries.filter((e) => !e.meta.tombstone).map((e) => e.msg);
+  // A turn that stopped early ends with a user or tool message. The next user
+  // message needs an assistant message before it. The journal keeps only what
+  // really happened; the reply is added to the request.
+  const messages: ModelMessage[] = [];
+  for (const { msg, meta } of entries) {
+    if (meta.tombstone) continue;
+    const previous = messages[messages.length - 1]?.role;
+    if (msg.role === "user" && (previous === "user" || previous === "tool")) {
+      messages.push({ role: "assistant", content: [{ type: "text", text: INTERRUPTED_REPLY }] });
+    }
+    messages.push(msg);
+  }
+  return messages;
 }
 
 /**
