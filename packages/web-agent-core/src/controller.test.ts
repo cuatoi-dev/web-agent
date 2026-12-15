@@ -5698,6 +5698,84 @@ describe("compaction UI signal", () => {
         session.dispose();
       });
 
+      for (const late of ["returns", "throws"] as const) {
+        it(`a tool that ${late} after Stop adds no block and runs no onPostTool`, async () => {
+          let release!: () => void;
+          const gate = new Promise<void>((r) => { release = r; });
+          const onPostTool = vi.fn();
+          const provider: ToolProvider = {
+            name: "slow",
+            required: true,
+            load: () => Promise.resolve([{
+              name: "stuck_tool",
+              description: "stuck",
+              inputSchema: { type: "object", properties: {} },
+              execute: async () => {
+                await gate;
+                if (late === "throws") throw new Error("LATE-ERROR");
+                return { content: "late", block: { type: "markdown", content: "LATE-BLOCK" } };
+              },
+            }]),
+          };
+          const started = vi.fn();
+          const { records, d, session, id } = await openSession({
+            toolProviders: [provider],
+            hooks: { onPreTool: [started], onPostTool: [onPostTool] },
+          });
+          const { sending } = await stopDuringTool(session, d, started);
+          await sending;
+          release();
+          await tick();
+
+          expect(JSON.stringify(session.getState().messages)).not.toContain("LATE");
+          expect(JSON.stringify(records[id])).not.toContain("LATE");
+          expect(onPostTool).not.toHaveBeenCalled();
+          session.dispose();
+        });
+      }
+
+      it("Stop while onPostTool is still running adds no block", async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => { release = r; });
+        const waiting = vi.fn();
+        const onPostTool = async () => { waiting(); await gate; };
+        const provider: ToolProvider = {
+          name: "quick",
+          required: true,
+          load: () => Promise.resolve([{
+            name: "stuck_tool",
+            description: "quick",
+            inputSchema: { type: "object", properties: {} },
+            execute: () => Promise.resolve({ content: "done", block: { type: "markdown", content: "LATE-BLOCK" } }),
+          }]),
+        };
+        const { d, session } = await openSession({ toolProviders: [provider], hooks: { onPostTool: [onPostTool] } });
+        const { sending } = await stopDuringTool(session, d, waiting);
+        await sending;
+        release();
+        await tick();
+
+        expect(JSON.stringify(session.getState().messages)).not.toContain("LATE-BLOCK");
+        session.dispose();
+      });
+
+      it("a tool does not run when onPreTool allows it after Stop", async () => {
+        let allow!: () => void;
+        const gate = new Promise<void>((r) => { allow = r; });
+        const waiting = vi.fn();
+        const onPreTool = async () => { waiting(); await gate; };
+        const tool = stuckTool();
+        const { records, d, session, id } = await openSession({ toolProviders: [tool.provider], hooks: { onPreTool: [onPreTool] } });
+        const { sending } = await stopDuringTool(session, d, waiting);
+        await sending;
+        allow();
+        await tick();
+
+        expect(tool.started).not.toHaveBeenCalled();
+        expect(JSON.stringify(records[id])).toContain("Tool execution aborted.");
+        session.dispose();
+      });
+
       for (const leave of ["createSession", "switchSession"] as const) {
         it(`${leave} after Stop, before the tool returns, keeps the question`, async () => {
           const tool = stuckTool();

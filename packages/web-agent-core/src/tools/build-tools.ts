@@ -40,9 +40,11 @@ function wrapExecutor(
     input: Record<string, unknown>,
     options: { abortSignal?: AbortSignal; toolCallId: string },
   ): Promise<ToolExecutorResult> => {
-    if (options.abortSignal?.aborted) {
-      return { content: "Tool execution aborted." };
-    }
+    // Asked again after every wait: after a stop the tool does not start, and
+    // nothing a running tool returns reaches the host or the panel.
+    const stopped = () => options.abortSignal?.aborted === true;
+    const aborted: ToolExecutorResult = { content: "Tool execution aborted." };
+    if (stopped()) return aborted;
     try {
       if (jsonSchema) {
         // JSON-Schema branch. Lazily imported so ajv stays out of core's static
@@ -116,6 +118,7 @@ function wrapExecutor(
         effectiveInput = decision.input;
       }
 
+      if (stopped()) return aborted;
       let outcome: ToolOutcome;
       try {
         outcome = await def.execute(effectiveInput, turnCtx);
@@ -127,6 +130,7 @@ function wrapExecutor(
         // outcome.block / outcome.images are never read from the result, so a
         // hook cannot turn a failure into a silent success. err.message is used
         // — never err.stack.
+        if (stopped()) return aborted;
         const msg = err instanceof Error ? err.message : String(err);
         let failure: ToolOutcome = { content: msg, isError: true };
         if (ctx.hooks) {
@@ -144,6 +148,7 @@ function wrapExecutor(
         // Same flag as before; the (possibly rewritten) text is now sent.
         return { content: failure.content, isError: true };
       }
+      if (stopped()) return aborted;
       // The TOOL owns the verdict. Read it before the hook chain runs, so a
       // host hook that rewrites the outcome cannot clear (or set) the flag.
       const toolFailed = outcome.isError === true;
@@ -168,6 +173,7 @@ function wrapExecutor(
           console.warn(`[web-agent] tool image dropped (${def.name}): ${msg}`);
         }
       }
+      if (stopped()) return aborted;
       if (outcome.block && ctx._onToolBlock) {
         ctx._onToolBlock(options.toolCallId, outcome.block);
       }
