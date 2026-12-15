@@ -5392,6 +5392,70 @@ describe("compaction UI signal", () => {
       expect(session.getState().activeSessionId).toBe(currentId);
       session.dispose();
     });
+
+    /** Sends `text`, waits for the model request (number `call`), then stops the turn. */
+    async function sendAndStop(session: AgentSession, d: ReturnType<typeof deferredFetch>, text: string, call: number) {
+      const sending = session.send([{ type: "text", text }]);
+      await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(call));
+      session.abort();
+      await sending;
+    }
+
+    async function answer(d: ReturnType<typeof deferredFetch>, pending: Promise<void>, call: number, text: string) {
+      await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(call));
+      d.respond(call - 1, mkTextResp(text));
+      await pending;
+    }
+
+    const storedMessages = (r: TurnFlushRecord[] | undefined) =>
+      (r ?? []).flatMap((x) => x.journalDelta).map((e) => `${e.msg.role}:${JSON.stringify(e.msg.content)}`);
+
+    it("retry after switching back keeps the stored question", async () => {
+      const { store, records } = makeMemStore();
+      const d = deferredFetch();
+      const session = createAgentSession({ ...base, persist: true, sessionStore: store, fetch: d.fn });
+      await session.initPromise;
+      await session.createSession();
+      const id = session.getState().activeSessionId;
+      await sendAndStop(session, d, "stopped question", 1);
+      // A finished turn elsewhere, whose record holds two entries.
+      await session.switchSession("old");
+      await answer(d, session.send([{ type: "text", text: "other question" }]), 2, "other answer");
+
+      await session.switchSession(id);
+      await answer(d, session.retryLast(), 3, "retried answer");
+
+      const stored = storedMessages(records[id]);
+      expect(stored).toHaveLength(2);
+      expect(stored[0]).toContain("stopped question");
+      expect(stored[1]).toContain("retried answer");
+      session.dispose();
+    });
+
+    it("retry after a reload keeps the stored question and the earlier turns", async () => {
+      const { store, records } = makeMemStore();
+      const d = deferredFetch();
+      const first = createAgentSession({ ...base, persist: true, sessionStore: store, fetch: d.fn });
+      await first.initPromise;
+      await first.createSession();
+      const id = first.getState().activeSessionId;
+      await answer(d, first.send([{ type: "text", text: "earlier question" }]), 1, "earlier answer");
+      await sendAndStop(first, d, "stopped question", 2);
+      first.dispose();
+
+      const d2 = deferredFetch();
+      const second = createAgentSession({ ...base, persist: true, sessionStore: store, fetch: d2.fn });
+      await second.initPromise;
+      expect(second.getState().activeSessionId).toBe(id);
+      await answer(d2, second.retryLast(), 1, "retried answer");
+
+      const stored = storedMessages(records[id]);
+      expect(stored).toHaveLength(4);
+      expect(stored[0]).toContain("earlier question");
+      expect(stored[2]).toContain("stopped question");
+      expect(stored[3]).toContain("retried answer");
+      second.dispose();
+    });
   });
 
   describe("State and message reference identity caching", () => {

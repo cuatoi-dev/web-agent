@@ -95,6 +95,11 @@ export async function refreshSessions(st: SessionRuntime) {
   }
 }
 
+/** The size of the newest stored record. A retry rewinds exactly that record. */
+function lastRecordSize(records: TurnFlushRecord[]): number {
+  return records[records.length - 1]?.journalDelta.length ?? 0;
+}
+
 /** How many records one `readRange` call asks for. */
 const SESSION_PAGE_SIZE = 200;
 
@@ -160,6 +165,7 @@ export async function openOrCreateActiveSession(st: SessionRuntime) {
       st.cm.rehydrateState(journal, audit);
       st.compactionRows = compactionRowsFromJournal(st, journal);
       loadedJournalLength = journal.length;
+      st.lastRecordEntryCount = lastRecordSize(records);
       st.flushedSeq = allSessions[0].lastSeq ?? 0;
     }
 
@@ -292,6 +298,7 @@ export async function switchSession(st: SessionRuntime, id: string): Promise<voi
       st.cachedStateMessages = null;
       st.cachedStateKey = "";
       st.flushedJournalLength = journal.length;
+      st.lastRecordEntryCount = lastRecordSize(records);
       st.flushedSeq = metas.find((m) => m.id === id)?.lastSeq ?? 0;
       // A fresh manager, not rehydrateState on the old one: the old turn's
       // closure still holds the previous cm, so its late recordStep() writes
