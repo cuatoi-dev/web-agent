@@ -15,7 +15,7 @@ import type { ImageAttachment, UserMessageInput } from "./utils/types.js";
 import type { MessagePart } from "./types.js";
 import type { SessionRuntime, TurnInvoker } from "./controller-runtime.types.js";
 import { emitEvent, notifyListeners } from "./controller-state.js";
-import { flushTurn } from "./controller-sessions.js";
+import { flushTurn, journalPendingInput } from "./controller-sessions.js";
 
 function partsToInput(parts: MessagePart[]): { text: string; images: ImageAttachment[] } {
   const userTextParts: string[] = [];
@@ -34,7 +34,19 @@ function partsToInput(parts: MessagePart[]): { text: string; images: ImageAttach
   return { text: userTextParts.join("\n"), images };
 }
 
+/** Marks the journal as in use by one turn until the returned call. */
+function holdTurn(st: SessionRuntime): () => void {
+  let end!: () => void;
+  const open = new Promise<void>((resolve) => { end = resolve; });
+  st.openTurn = open;
+  return () => {
+    end();
+    if (st.openTurn === open) st.openTurn = undefined;
+  };
+}
+
 export async function compact(st: SessionRuntime): Promise<void> {
+  if (st.openTurn && !st.running) await st.openTurn;
   if (st.running || st.compacting) return;
   if (!st.cm.hasCompactableTurns()) return;
 
@@ -78,6 +90,11 @@ export async function compact(st: SessionRuntime): Promise<void> {
 
 async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void> {
   const sessionEpoch = st.sessionEpoch;
+  const turn = ++st.turnSeq;
+  const replaced = () => st.turnSeq !== turn;
+  // A stopped turn, or a compaction, may still be writing to the journal.
+  const previous = st.openTurn;
+  const release = holdTurn(st);
   st.running = true;
   st.error = undefined;
   // Freeze what this turn's agent was built with, BEFORE the
@@ -91,10 +108,15 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
   st.resolvedTools = toAvailableTools(st.agent.customToolDefs);
   notifyListeners(st);
 
-  st.controller = new AbortController();
+  const controller = new AbortController();
+  st.controller = controller;
   let turnResult: import("./loop/run-turn.js").TurnResult | undefined;
 
   try {
+    if (previous) {
+      await previous;
+      if (st.sessionEpoch !== sessionEpoch) return;
+    }
     if (st.ctx.app) {
       st.ctx.app.route = (st.currentConfig.store?.getState?.() as { ui?: { route?: string } } | undefined)?.ui?.route || "/";
     }
@@ -119,7 +141,7 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
       notifyListeners(st);
     };
 
-    const turnPromise = invoke(st.controller.signal, onStep);
+    const turnPromise = invoke(controller.signal, onStep);
 
     notifyListeners(st);
 
@@ -137,26 +159,36 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
     }
 
     if (result.stopReason === "aborted" || result.stopReason === "error") {
-      st.error = result.error?.message || (result.stopReason === "error" ? "An error occurred during execution." : "Turn aborted.");
+      const message = result.error?.message || (result.stopReason === "error" ? "An error occurred during execution." : "Turn aborted.");
+      // The banner belongs to the newest turn; the mark to this one.
+      if (!replaced()) st.error = message;
       const lastEntry = st.cm.journal[st.cm.journal.length - 1];
       if (lastEntry) {
-        lastEntry.meta.failed = { message: st.error, retryable: isRetryableError(result.error) };
+        lastEntry.meta.failed = { message, retryable: isRetryableError(result.error) };
       }
     }
   } catch (err: unknown) {
     if (st.sessionEpoch !== sessionEpoch) return;
     const message: string = (err as { message?: string }).message || String(err);
-    st.error = message;
     turnResult = { assistantText: "", blocks: [], stopReason: "error" };
+    if (!replaced()) {
+      st.error = message;
+      // A failed automatic compaction: the question is not journaled yet.
+      // Keep it, so the failure is its own and Retry can send it.
+      journalPendingInput(st);
+    }
     const lastEntry = st.cm.journal[st.cm.journal.length - 1];
     if (lastEntry) {
       lastEntry.meta.failed = { message, retryable: isRetryableError(err) };
     }
   } finally {
     if (st.sessionEpoch === sessionEpoch) {
-      st.running = false;
-      st.controller = undefined;
+      if (!replaced()) {
+        st.running = false;
+        st.controller = undefined;
+      }
       flushTurn(st);
+      release();
       notifyListeners(st);
       if (turnResult) {
         await runHooks(st.agentConfig.hooks, "onTurnEnd", {
@@ -168,12 +200,14 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
       // UNCONDITIONALLY (outside the `if (compactionRequested)` below), so a
       // turn that only ever made unconfirmed calls still starts the next turn
       // clean and gets the question again rather than the repeat error.
-      st.compactionUnconfirmedAttempts = 0;
+      if (!replaced()) st.compactionUnconfirmedAttempts = 0;
       // P7 — the model asked for a compaction with compact_conversation. It
       // runs HERE, at the end of the turn, and BEFORE the queue drains, so a
       // queued follow-up prompt sees the compacted context.
-      if (st.compactionRequested) {
+      // A newer turn that started meanwhile runs it at its own end.
+      if (st.compactionRequested && !replaced()) {
         st.compactionRequested = false;
+        const releaseCompaction = holdTurn(st);
         try {
           await runCompaction(st.cm, st.agent, st.agentConfig, {
             observer: st.compactionObserver,
@@ -203,11 +237,13 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
           // the compaction error is already surfaced to the user.
         } finally {
           st.compactionFollowUp = undefined;
+          releaseCompaction();
         }
         notifyListeners(st);
       }
-      await st.maybeDrainQueue();
+      if (!replaced()) await st.maybeDrainQueue();
     }
+    release();
   }
 }
 
@@ -220,7 +256,8 @@ export async function runUserTurn(
   const ctx = st.ctx;
   st.pendingInput = userInput;
   await driveTurn(st, (signal, onStep) => {
-    st.pendingInput = undefined; // `runTurn` journals it from here on
+    // `runTurn` journals it from here on. A newer turn's input stays.
+    if (st.pendingInput === userInput) st.pendingInput = undefined;
     return runTurn(
       agent,
       cm,
@@ -416,6 +453,8 @@ async function restartLastTurn(st: SessionRuntime): Promise<void> {
 }
 
 export async function retryLast(st: SessionRuntime): Promise<void> {
+  // A retry rewinds the stored records, so a stopped turn must store first.
+  if (st.openTurn && !st.running) await st.openTurn;
   if (st.running) return;
   const journal = st.cm.journal;
   if (journal.length === 0) return;

@@ -3,7 +3,7 @@
 // rows a rehydrated journal implies. Moved out of `controller.ts` unchanged —
 // each former closure variable is now read from the `SessionRuntime` passed in.
 import type { SessionStore } from "./loop/session-store.js";
-import { buildFlushRecord, reconstructState } from "./loop/session-lifecycle.js";
+import { buildFlushRecord, dropOrphanToolResults, reconstructState } from "./loop/session-lifecycle.js";
 import { runBareTurn } from "./loop/agent.js";
 import { ContextManager, type JournalEntry } from "./loop/context-manager.js";
 import type { CompactionObserver, TurnFlushRecord } from "./loop/types.js";
@@ -121,7 +121,8 @@ async function loadAllRecords(
     if (page.cursor === undefined) break;
     cursor = page.cursor;
   }
-  return all;
+  // Repaired here, so the journal and the record sizes stay consistent.
+  return dropOrphanToolResults(all);
 }
 
 export async function openOrCreateActiveSession(st: SessionRuntime) {
@@ -256,18 +257,23 @@ export async function createSession(st: SessionRuntime): Promise<void> {
   }
 }
 
+/** Journals the input of a turn that has not journaled it yet. */
+export function journalPendingInput(st: SessionRuntime) {
+  if (st.pendingInput === undefined) return;
+  const input = normaliseInput(st.pendingInput);
+  st.pendingInput = undefined;
+  st.cm.appendUser(
+    { role: "user", content: buildUserContent(input) as string | ContentPart[] },
+    input.userDisplayText,
+    input.promptMeta,
+  );
+}
+
 /** Stores what a running turn has written so far, as an aborted turn, in the
  *  session that is still active. A session change makes that turn stale, so its
  *  own end-of-turn flush never runs. */
 function flushInterruptedTurn(st: SessionRuntime) {
-  if (st.pendingInput !== undefined) {
-    const input = normaliseInput(st.pendingInput);
-    st.cm.appendUser(
-      { role: "user", content: buildUserContent(input) as string | ContentPart[] },
-      input.userDisplayText,
-      input.promptMeta,
-    );
-  }
+  journalPendingInput(st);
   if (st.cm.journal.length <= st.flushedJournalLength) return;
   st.cm.journal[st.cm.journal.length - 1].meta.failed = {
     message: "Turn was aborted.",
@@ -280,10 +286,13 @@ function flushInterruptedTurn(st: SessionRuntime) {
  *  `keep` stores what a running turn wrote; it is false when the session is
  *  being removed. Nothing the old turn does later reaches the next session. */
 function leaveSession(st: SessionRuntime, keep: boolean) {
-  const running = st.running;
-  if (running || st.compacting) abort(st);
-  if (running && keep) flushInterruptedTurn(st);
+  // A stopped turn is no longer `running` but may not have stored itself yet.
+  const open = st.running || st.openTurn !== undefined;
+  if (st.running || st.compacting) abort(st);
+  if (open && keep) flushInterruptedTurn(st);
   st.pendingInput = undefined;
+  // The next session does not wait for the turn that is left behind.
+  st.openTurn = undefined;
   st.sessionEpoch++;
   st.compactionRequested = false;
   st.compactionFollowUp = undefined;

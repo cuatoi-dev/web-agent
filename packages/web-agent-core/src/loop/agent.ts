@@ -9,7 +9,7 @@ import { modelVisibleSkills } from "../skills/skill-registry.js";
 import { ContextManager } from "./context-manager.js";
 import type { AuditEntry, StepToolResult } from "./types.js";
 import { buildSystemPromptParts } from "../prompt/system-prompt.js";
-import type { ModelMessage, ContentPart, ToolResultPart, ToolImage } from "../types.js";
+import type { ModelMessage, ContentPart, ToolResultPart, ToolImage, ToolExecutorResult } from "../types.js";
 import { providerRegistry } from "../transport/registry.js";
 import type { LanguageModel, ProviderCallOptions } from "../transport/provider.types.js";
 import type { AnthropicLanguageModel } from "../transport/anthropic-provider.js";
@@ -114,6 +114,21 @@ function deriveAudit(step: { toolResults: StepToolResult[] }): AuditEntry[] {
   return list;
 }
 
+/** The tool's result, or an "aborted" result as soon as the turn stops. Some
+ *  tools (MCP tools, for example) get no stop signal and may still finish; the
+ *  turn does not wait for them, and their late result is dropped. */
+function endOnAbort(
+  run: Promise<ToolExecutorResult>,
+  signal: AbortSignal,
+): Promise<ToolExecutorResult> {
+  return new Promise((resolve, reject) => {
+    const stop = () => resolve({ content: "Tool execution aborted.", isError: true });
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+    run.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+}
+
 export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextManager) {
   // P8: ctx.skills is what search_skills and load_skill read, so opted-out
   // skills are absent from both. The user-facing command list is built in the
@@ -139,8 +154,6 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
   // Runtime-swappable active model id. Initialised from config; changed
   // via setModel() for the NEXT turn without rebuilding the transport/session.
   let _modelId: string = cfg.model;
-
-  let prevMsgCount = 0;
 
   /**
    * Build the exact `ProviderCallOptions` a live turn sends for `messages` —
@@ -220,7 +233,9 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
         };
       }> = [];
 
-      prevMsgCount = 0; // reset per generate() call (prepareStep stepNumber===0 equiv)
+      // How many of this call's messages are journaled. It belongs to this call:
+      // a stopped turn and the next one must not share it.
+      let prevMsgCount = 0;
 
       // Every image a tool returned in the previous step, in call order.
       // Replaces ctx._pendingImage. Sent once, on the next model call only.
@@ -328,10 +343,10 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
               output = argumentsUnparsable(block.name);
               isError = true;
             } else if (executor) {
-              const result = await executor(block.input, {
+              const result = await endOnAbort(
+                executor(block.input, { abortSignal, toolCallId: block.id }),
                 abortSignal,
-                toolCallId: block.id,
-              });
+              );
               output = result.content;
               isError = result.isError === true;
               if (result.images && result.images.length > 0) {

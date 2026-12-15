@@ -84,6 +84,8 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     error: undefined,
     providerError: undefined,
     pendingInput: undefined,
+    turnSeq: 0,
+    openTurn: undefined,
     usage: { input: 0, output: 0 },
     sessions: [],
     toolBlocks: new Map(),

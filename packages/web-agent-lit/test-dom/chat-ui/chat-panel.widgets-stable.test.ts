@@ -18,7 +18,7 @@ function mockSession() {
     updateConfig: vi.fn(), createSession: vi.fn(), switchSession: vi.fn(), deleteSession: vi.fn(),
     clearAllSessions: vi.fn(), send: vi.fn(), stop: vi.fn(), undo: vi.fn(), retryLast: vi.fn(),
     compactHistory: vi.fn(), cancelQueued: vi.fn(), popLastQueued: vi.fn(), clearQueue: vi.fn(),
-    renameSession: vi.fn(), autoTitleSession: vi.fn(), setModel: vi.fn(),
+    renameSession: vi.fn(), autoTitleSession: vi.fn(), autoTitle: vi.fn(() => Promise.resolve()), setModel: vi.fn(),
     commands: vi.fn(() => []), refreshSessions: vi.fn(() => Promise.resolve()),
     pendingCounts: vi.fn(() => ({ schedules: 0, reminders: 0, total: 0 })),
     todos: vi.fn(() => []), getAttachmentProviders: vi.fn(() => []),
@@ -55,6 +55,20 @@ describe("panel widget stability", () => {
     expect(menu.isConnected).toBe(true);
     expect(panel.menuOpen).toBe(true);
     expect(document.activeElement).toBe(first);
+  });
+  it("a row of another chat keeps nothing from the reply that was at its place", async () => {
+    const tool = { kind: "tool" as const, audit: { ts: 1, name: "lookup", input: {}, outcomeSummary: "ok", failed: false } };
+    notify({ messages: [{ role: "user", text: "one" }, { role: "assistant", text: "", parts: [tool] }] });
+    await panel.updateComplete;
+    const rows = () => [...panel.querySelectorAll("agent-message-view")] as (HTMLElement & { updateComplete: Promise<unknown> })[];
+    await Promise.all(rows().map((r) => r.updateComplete));
+    expect(rows()[1].querySelector(".tool-step")).not.toBeNull();
+
+    notify({ messages: [{ role: "user", text: "two" }, { role: "user", text: "three" }] });
+    await panel.updateComplete;
+    await Promise.all(rows().map((r) => r.updateComplete));
+    expect(rows()[1].querySelector(".tool-step")).toBeNull();
+    expect(rows()[1].textContent).toContain("three");
   });
   it("the menu button stays enabled during a turn and opens the menu", async () => {
     notify({ running: true }); await panel.updateComplete;

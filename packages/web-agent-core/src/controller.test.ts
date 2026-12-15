@@ -5633,6 +5633,176 @@ describe("compaction UI signal", () => {
         session.dispose();
       });
 
+      /** A tool that does not watch the stop signal, like an MCP tool. */
+      function stuckTool() {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => { release = r; });
+        const started = vi.fn();
+        const provider: ToolProvider = {
+          name: "stuck",
+          required: true,
+          load: () => Promise.resolve([{
+            name: "stuck_tool",
+            description: "stuck",
+            inputSchema: { type: "object", properties: {} },
+            execute: async () => { started(); await gate; return { content: "late" }; },
+          }]),
+        };
+        return { provider, started, release };
+      }
+
+      /** Sends a question and stops the turn while its tool is still running. */
+      async function stopDuringTool(session: AgentSession, d: ReturnType<typeof deferredFetch>, started: () => void) {
+        const sending = session.send([{ type: "text", text: "q1" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(1));
+        d.respond(0, mkToolResp("t1", "stuck_tool"));
+        await vi.waitFor(() => expect(started).toHaveBeenCalled());
+        session.abort();
+        return { sending };
+      }
+
+      /** Every stored tool result follows the message that called it. */
+      function expectStoredHistoryValid(r: TurnFlushRecord[] | undefined) {
+        const open = new Set<string>();
+        for (const { msg } of (r ?? []).flatMap((x) => x.journalDelta)) {
+          if (!Array.isArray(msg.content)) {
+            expect(open.size).toBe(0);
+            continue;
+          }
+          for (const part of msg.content) {
+            if (part.type === "tool-call") open.add(part.toolCallId);
+            if (part.type === "tool-result") expect(open.delete(part.toolCallId)).toBe(true);
+          }
+        }
+        expect(open.size).toBe(0);
+      }
+
+      it("a message sent before a stopped tool returns gets its own reply and a valid history", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const tool = stuckTool();
+        const { records, d, session, id } = await openSession({ toolProviders: [tool.provider] });
+        const { sending: stopped } = await stopDuringTool(session, d, tool.started);
+        await answer(d, session.send([{ type: "text", text: "q2" }]), 2, "two");
+
+        expect(session.getState().error).toBeUndefined();
+        expect(session.getState().messages.at(-1)?.failed).toBeUndefined();
+        tool.release();
+        await stopped;
+        await tick();
+        await answer(d, session.send([{ type: "text", text: "q3" }]), 3, "three");
+
+        expect(session.getState().error).toBeUndefined();
+        expectStoredHistoryValid(records[id]);
+        expect(warn.mock.calls.flat().join(" ")).not.toMatch(/I[12] violation/);
+        warn.mockRestore();
+        session.dispose();
+      });
+
+      for (const leave of ["createSession", "switchSession"] as const) {
+        it(`${leave} after Stop, before the tool returns, keeps the question`, async () => {
+          const tool = stuckTool();
+          const { records, d, session, id } = await openSession({ toolProviders: [tool.provider] });
+          await stopDuringTool(session, d, tool.started);
+          if (leave === "createSession") await session.createSession();
+          else await session.switchSession("old");
+
+          expect(storedMessages(records[id])[0]).toContain("q1");
+          expectStoredHistoryValid(records[id]);
+          tool.release();
+          await tick();
+          expectStoredHistoryValid(records[id]);
+          session.dispose();
+        });
+      }
+
+      it("a stored session with an orphan tool result loads and works", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { records, d, session } = await openSession();
+        const entry = (role: "user" | "assistant" | "tool", content: unknown, failed = false) => ({
+          msg: { role, content },
+          meta: {
+            turnId: "broken", stepNo: role === "user" ? 0 : 1, userTurn: 1, kinds: [], chars: 1, createdAt: 1,
+            ...(failed ? { failed: { message: "Turn was aborted.", retryable: false } } : {}),
+          },
+        }) as unknown as TurnFlushRecord["journalDelta"][number];
+        records.old = [
+          { _kind: "turn_flush", audit: [], journalDelta: [entry("user", "one"), entry("user", "two"), entry("assistant", [{ type: "text", text: "answer two" }])] },
+          { _kind: "turn_flush", audit: [], journalDelta: [entry("tool", [{ type: "tool-result", toolCallId: "gone", toolName: "stuck_tool", output: "late" }], true)] },
+        ];
+
+        await session.switchSession("old");
+        expect(session.getState().messages.some((m) => m.failed)).toBe(false);
+        await answer(d, session.send([{ type: "text", text: "three" }]), 1, "answer three");
+
+        expect(JSON.stringify(d.bodies[0].messages)).not.toContain("tool_result");
+        expect(session.getState().error).toBeUndefined();
+        expect(warn.mock.calls.flat().join(" ")).not.toContain("violation");
+        warn.mockRestore();
+        session.dispose();
+      });
+
+      it("a failed automatic compaction keeps the question for Retry", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+        const { records, d, session, id } = await openSession();
+        for (let n = 1; n <= 4; n++) {
+          await answer(d, session.send([{ type: "text", text: `question ${n}` }]), n, `answer ${n}`);
+        }
+        const full = mkTextResp("answer 5");
+        full.usage.input_tokens = 175000;
+        const fifth = session.send([{ type: "text", text: "question 5" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(5));
+        d.respond(4, full);
+        await fifth;
+        const refuse = (call: number) => d.reject(call, Object.assign(new Error("refused"), { status: 400 }));
+
+        const sending = session.send([{ type: "text", text: "kept question" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(6));
+        refuse(5);
+        await sending;
+
+        expect(session.getState().error).toBeDefined();
+        const shown = session.getState().messages;
+        expect(shown.at(-2)?.failed).toBeUndefined();
+        expect(shown.at(-1)?.role).toBe("user");
+        expect(storedMessages(records[id]).at(-1)).toContain("kept question");
+
+        const retried = session.retryLast();
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(7));
+        d.respond(6, mkTextResp("SUMMARY"));
+        await answer(d, retried, 8, "answer to kept");
+
+        const stored = storedMessages(records[id]).filter((m) => m.includes("kept question"));
+        expect(stored).toHaveLength(1);
+        expect(session.getState().error).toBeUndefined();
+        errorSpy.mockRestore();
+        session.dispose();
+      });
+
+      it("a message sent during the end-of-turn compaction waits for it", async () => {
+        const { records, d, session, id } = await openSession();
+        await fiveTurns(session, d);
+        const sending = session.send([{ type: "text", text: "compact please" }]);
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(6));
+        d.respond(5, mkToolResp("c1", "compact_conversation", { confirmation: true }));
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(7));
+        d.respond(6, mkTextResp("compacting now"));
+        await vi.waitFor(() => expect(d.fn).toHaveBeenCalledTimes(8));
+
+        const next = session.send([{ type: "text", text: "next question" }]);
+        await tick();
+        expect(d.fn).toHaveBeenCalledTimes(8);
+        d.respond(7, mkTextResp("SUMMARY"));
+        await answer(d, next, 9, "next answer");
+        await sending;
+
+        const stored = (records[id] ?? []).flatMap((r) => r.journalDelta);
+        const tombstone = stored.findIndex((e) => e.meta.tombstone);
+        const asked = stored.findIndex((e) => e.msg.content === "next question");
+        expect(tombstone).toBeGreaterThan(-1);
+        expect(asked).toBeGreaterThan(tombstone);
+        session.dispose();
+      });
+
       for (const remove of ["clearAllSessions", "deleteSession"] as const) {
         it(`${remove} during a turn leaves no records for the removed session`, async () => {
           const { store, records, d, session, id } = await openSession();

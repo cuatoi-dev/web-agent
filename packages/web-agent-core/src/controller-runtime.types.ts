@@ -81,6 +81,10 @@ export interface SessionRuntime {
   // The input of a turn that is not in the journal yet (automatic compaction
   // runs first), so a session change can still keep it.
   pendingInput: string | UserMessageInput | undefined;
+  // Counts the turns that started, so an older turn knows a newer one exists.
+  turnSeq: number;
+  // Pending while a turn can still write to the journal; the next turn waits.
+  openTurn: Promise<void> | undefined;
   usage: { input: number; output: number };
   sessions: SessionMeta[];
   toolBlocks: Map<string, RenderableBlock>;
