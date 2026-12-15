@@ -111,6 +111,15 @@ export default tseslint.config(
     },
   },
   {
+    // A relative path must not lead outside the repository. Every linted
+    // file, tests included: the leak this rule stops was in an e2e spec that
+    // saved screenshots to a folder above the repository.
+    plugins: { wa },
+    rules: {
+      "wa/no-path-outside-repo": ["error", { root: import.meta.dirname }],
+    },
+  },
+  {
     // The render rules. A widget is built as a `<wa-*>` tag by the template,
     // and a file that renders with a Lit template does not write HTML by hand.
     // Scoped to the three production trees that render; test files build

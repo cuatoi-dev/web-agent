@@ -16,7 +16,7 @@
 //
 //     @cuatoi/web-agent-core/src/loop/run-turn.js      // source layout
 //     @cuatoi/web-agent-lit/dist/chat-ui/panel.js      // build output
-//     ../../../web-agent-core/src/controller.js           // straight past the
+//     ../../../web-agent-core/src/controller.js           // straight past the (check-repo-paths: allow)
 //                                                         // package boundary
 //
 // Each of those makes an internal module part of the contract by accident: it

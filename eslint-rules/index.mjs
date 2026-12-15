@@ -19,6 +19,9 @@
 //              built as a tag by the template, and a file that renders with a
 //              Lit template does not write HTML by hand.
 //
+// `no-path-outside-repo` applies to every linted file, tests included: a
+// relative path must not lead outside the repository.
+//
 // `dom-test-in-test-dom` belongs to neither; it keeps the DOM test tier from
 // eroding one file at a time.
 //
@@ -38,6 +41,7 @@ import noCycle from "./rules/no-cycle.mjs";
 import noJsSpecifierInBundlerUnit from "./rules/no-js-specifier-in-bundler-unit.mjs";
 import noWidgetFactoryInRender from "./rules/no-widget-factory-in-render.mjs";
 import noInnerhtmlWrite from "./rules/no-innerhtml-write.mjs";
+import noPathOutsideRepo from "./rules/no-path-outside-repo.mjs";
 
 export default {
   rules: {
@@ -52,5 +56,6 @@ export default {
     "no-js-specifier-in-bundler-unit": noJsSpecifierInBundlerUnit,
     "no-widget-factory-in-render": noWidgetFactoryInRender,
     "no-innerhtml-write": noInnerhtmlWrite,
+    "no-path-outside-repo": noPathOutsideRepo,
   },
 };
