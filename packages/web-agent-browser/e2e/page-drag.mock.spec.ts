@@ -315,6 +315,23 @@ test.describe("pointer actions mock e2e — page_drag", () => {
     await context.close();
   });
 
+  test("a drag starting on a closed-root slotted button has no warning", async ({ context, extensionId }) => {
+    const { panelPage } = await openFixture(context, extensionId, [
+      ...SETUP,
+      pageDrag({ startRef: "@Closed Span", dx: 10 }),
+    ]);
+    const results = await runPlan(panelPage, "Drag Closed Span 10 pixels right.", 3);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(/^Dragged \[\d+\] button "Closed Span" by 10, 0\.$/);
+    expect(results[2].text).not.toContain("Warning:");
+    const phrases = await panelPage.locator(PHRASE).allTextContents();
+    expect(phrases).toContain('Tesagent dragged the button "Closed Span"');
+    await expect(panelPage.locator(PHRASE).filter({ hasText: "was on top" })).toHaveCount(0);
+
+    await context.close();
+  });
+
   test("a drag while a recording runs records no step", async ({ context, extensionId }) => {
     const { sitePage, panelPage } = await openFixture(context, extensionId, [
       { name: "start_debugging", input: {} },

@@ -30,6 +30,25 @@ function parentElementOrShadowHost(el: Element): Element | null {
   return parent instanceof ShadowRoot ? parent.host : null;
 }
 
+/** Step 3 of hitTest: the next node up from `el`, preferring an assigned slot.
+ *  `assignedSlot` is null when the slot lives in a closed shadow root, so look
+ *  for the slot in the target's own roots (`roots`) instead. */
+function parentForWalk(el: Element, roots: (Document | ShadowRoot)[]): Element | null {
+  if (el.assignedSlot) return el.assignedSlot;
+  const host = el.parentElement;
+  if (host) {
+    const root = roots.find(
+      (r): r is ShadowRoot => r instanceof ShadowRoot && r.host === host,
+    );
+    if (root) {
+      for (const slot of root.querySelectorAll("slot")) {
+        if (slot.assignedNodes({ flatten: true }).includes(el)) return slot;
+      }
+    }
+  }
+  return parentElementOrShadowHost(el);
+}
+
 /** The document or outermost shadow root that contains `node`. */
 function enclosingRoot(node: Node): Document | ShadowRoot | null {
   let cur: Node | null = node;
@@ -114,7 +133,7 @@ export function hitTest(el: Element): HitTestResult {
   let cur: Element | null = hit;
   while (cur && cur !== el) {
     chain.push(cur);
-    cur = cur.assignedSlot ?? parentElementOrShadowHost(cur);
+    cur = parentForWalk(cur, roots);
   }
   if (cur === el) return { covered: false };
   return { covered: true, desc: describeElement(chain[0] ?? el.ownerDocument.documentElement) };

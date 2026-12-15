@@ -379,6 +379,68 @@ test.describe("pointer actions mock e2e — page_click double-click and right-cl
     await context.close();
   });
 
+  test("a button with slotted content in a closed shadow root gets the click with no warning", async ({
+    context,
+    extensionId,
+  }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Closed Span" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Click Closed Span.", 3);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(/^Clicked \[\d+\] button "Closed Span"\.$/);
+    expect(results[2].text).not.toContain("was covered by");
+    expect(await sitePage.locator("#closed-status").textContent()).toBe(
+      "closed-slotted: 1 · closed-target: 0 · closed-cover: 0",
+    );
+    const phrases = await panelPage.locator("agent-chat-panel:not([hidden]) .tool-step-phrase").allTextContents();
+    expect(phrases).toContain('Tesagent clicked the button "Closed Span"');
+    await expect(panelPage.locator("agent-chat-panel:not([hidden]) .tool-step-phrase").filter({ hasText: "was on top" })).toHaveCount(0);
+
+    await context.close();
+  });
+
+  test("a button inside a closed shadow root covered by another element warns", async ({
+    context,
+    extensionId,
+  }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const plan: PlannedCall[] = [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+      { name: "page_click", input: { ref: "@Closed Target" } },
+    ];
+    const panelPage = await openPanel(context, extensionId, tabId, plan);
+    const results = await runPlan(panelPage, "Click Closed Target.", 3);
+
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toMatch(
+      /^Clicked \[\d+\] button "Closed Target"\. Warning: \[\d+\] was covered by button "Closed Cover", so the click may have landed on that element instead\.$/,
+    );
+    expect(await sitePage.locator("#closed-status").textContent()).toBe(
+      "closed-slotted: 0 · closed-target: 0 · closed-cover: 1",
+    );
+    const phrase = panelPage
+      .locator("agent-chat-panel:not([hidden]) .tool-step-phrase")
+      .filter({ hasText: 'Tesagent clicked the button "Closed Target", but the button "Closed Cover" was on top' });
+    await expect(phrase).toBeVisible();
+
+    await context.close();
+  });
+
   test("a shadow-root button covered by a document overlay warns about that overlay", async ({
     context,
     extensionId,

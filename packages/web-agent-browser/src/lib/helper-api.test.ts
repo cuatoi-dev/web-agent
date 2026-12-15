@@ -238,6 +238,38 @@ describe("hitTest", () => {
     expect(hitTest(button)).toEqual({ covered: false });
   });
 
+  it("walks up through a slot in a closed shadow root", () => {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "closed" });
+    const button = document.createElement("button");
+    const slot = document.createElement("slot");
+    button.appendChild(slot);
+    root.appendChild(button);
+    const span = document.createElement("span");
+    span.textContent = "Closed";
+    host.appendChild(span);
+    document.body.appendChild(host);
+    hitIs(span);
+    // A closed root hides the slot from assignedSlot; hitTest must find it
+    // through the target's own roots.
+    expect(span.assignedSlot).toBeNull();
+    expect(hitTest(button)).toEqual({ covered: false });
+  });
+
+  it("reports the covering element inside a closed shadow root", () => {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "closed" });
+    const target = document.createElement("button");
+    target.textContent = "Closed Target";
+    const cover = document.createElement("button");
+    cover.textContent = "Closed Cover";
+    root.append(target, cover);
+    document.body.appendChild(host);
+    hitIs(host);
+    stubRoot(root, [cover, target, host], cover);
+    expect(hitTest(target)).toEqual({ covered: true, desc: 'button "Closed Cover"' });
+  });
+
   it("prepends a display:contents single element to the hit list", () => {
     const target = document.createElement("button");
     target.textContent = "Target";
