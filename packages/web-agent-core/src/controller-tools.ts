@@ -12,5 +12,6 @@ export function toAvailableTools(defs: CustomToolDef[]): AvailableTool[] {
     description: d.description,
     phrase: d.phrase,
     inProgressPhrase: d.inProgressPhrase,
+    phraseWraps: d.phraseWraps,
   }));
 }

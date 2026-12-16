@@ -168,10 +168,16 @@ export abstract class ChatPanelScreens extends ChatPanelHistory {
       name: string;
       phrase?: ToolPhraseDef["phrase"];
       inProgressPhrase?: ToolPhraseDef["inProgressPhrase"];
+      phraseWraps?: ToolPhraseDef["phraseWraps"];
     }> = [];
     for (const t of this._availableTools()) {
-      if (t.phrase || t.inProgressPhrase) {
-        entries.push({ name: t.name, phrase: t.phrase, inProgressPhrase: t.inProgressPhrase });
+      if (t.phrase || t.inProgressPhrase || t.phraseWraps) {
+        entries.push({
+          name: t.name,
+          phrase: t.phrase,
+          inProgressPhrase: t.inProgressPhrase,
+          phraseWraps: t.phraseWraps,
+        });
       }
     }
     // Rebuilt on every panel render, and `template()` runs on any state change,
@@ -185,7 +191,8 @@ export abstract class ChatPanelScreens extends ChatPanelHistory {
       prev.every((p, i) =>
         p.name === entries[i].name &&
         p.phrase === entries[i].phrase &&
-        p.inProgressPhrase === entries[i].inProgressPhrase)
+        p.inProgressPhrase === entries[i].inProgressPhrase &&
+        p.phraseWraps === entries[i].phraseWraps)
     ) {
       return this._cachedToolPhrases;
     }
@@ -196,7 +203,11 @@ export abstract class ChatPanelScreens extends ChatPanelHistory {
     }
     const map = new Map<string, ToolPhraseDef>();
     for (const e of entries) {
-      map.set(e.name, { phrase: e.phrase, inProgressPhrase: e.inProgressPhrase });
+      map.set(e.name, {
+        phrase: e.phrase,
+        inProgressPhrase: e.inProgressPhrase,
+        phraseWraps: e.phraseWraps,
+      });
     }
     this._cachedToolPhrases = map;
     return map;

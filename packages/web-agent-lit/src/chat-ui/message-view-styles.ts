@@ -215,7 +215,7 @@ export const messageViewStyles = html`
           text-overflow: ellipsis;
           white-space: nowrap;
         }
-        agent-message-view .tool-step-phrase.saved-output-phrase {
+        agent-message-view .tool-step-phrase.wrap-phrase {
           overflow: visible;
           text-overflow: clip;
           white-space: normal;

@@ -196,8 +196,10 @@ context window (`src/chat-ui/chat-panel.ts:473-481`).
 
 ## Tool steps in the transcript
 
-Each tool call shows as a one-line step inside the assistant message
-(`src/chat-ui/message-view.ts:320-351`). The line text comes from four
+Each tool call shows as a step row inside the assistant message
+(`src/chat-ui/message-view.ts:320-369`). Rows stay one line with an ellipsis
+unless the tool's `phraseWraps` returns `true` or the result is a saved-output
+path. The line text comes from four
 sources, in this order:
 
 1. The tool's own `renderer`, when you set one on a `tools` entry and the call

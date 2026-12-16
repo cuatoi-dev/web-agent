@@ -4,10 +4,12 @@ import type { AvailableTool } from "@cuatoi/web-agent-core";
 
 type Phrase = NonNullable<AvailableTool["phrase"]>;
 type InProgress = NonNullable<AvailableTool["inProgressPhrase"]>;
+type PhraseWraps = NonNullable<AvailableTool["phraseWraps"]>;
 
 export interface ToolPhraseEntry {
   phrase?: Phrase;
   inProgressPhrase?: InProgress;
+  phraseWraps?: PhraseWraps;
 }
 
 export interface HostTracker {

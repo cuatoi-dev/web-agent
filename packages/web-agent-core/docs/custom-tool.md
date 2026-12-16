@@ -38,6 +38,8 @@ interface CustomToolDef {
   phrase?: (step: ToolStepPhraseInput, agent: string) => string;
   /** Optional line shown while this tool is still running. */
   inProgressPhrase?: (agent: string) => string;
+  /** Optional predicate returning true when a finished step row should wrap instead of truncating. */
+  phraseWraps?: (step: ToolStepPhraseInput) => boolean;
 }
 ```
 

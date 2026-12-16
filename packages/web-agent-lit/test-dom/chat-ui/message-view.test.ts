@@ -759,7 +759,7 @@ describe("custom tool renderer", () => {
     const phrase = element.querySelector(".tool-step-phrase")!;
     expect(phrase.innerHTML).toContain("<b>2</b>");
     expect(phrase.textContent).not.toContain("full output saved");
-    expect(phrase.classList.contains("saved-output-phrase")).toBe(false);
+    expect(phrase.classList.contains("wrap-phrase")).toBe(false);
   });
 
   it("without a renderer the saved path is shown and the phrase wraps", async () => {
@@ -773,7 +773,7 @@ describe("custom tool renderer", () => {
 
     const phrase = element.querySelector(".tool-step-phrase")!;
     expect(phrase.textContent).toContain("full output saved to /tmp/tool-results/call_9.txt");
-    expect(phrase.classList.contains("saved-output-phrase")).toBe(true);
+    expect(phrase.classList.contains("wrap-phrase")).toBe(true);
   });
 
   it("empty renderer output falls back to the saved phrase with wrapping", async () => {
@@ -788,7 +788,115 @@ describe("custom tool renderer", () => {
 
     const phrase = element.querySelector(".tool-step-phrase")!;
     expect(phrase.textContent).toContain("full output saved to /tmp/tool-results/call_10.txt");
-    expect(phrase.classList.contains("saved-output-phrase")).toBe(true);
+    expect(phrase.classList.contains("wrap-phrase")).toBe(true);
+  });
+
+  it("adds wrap-phrase when tool phraseWraps returns true", async () => {
+    const phraseWraps = vi.fn(() => true);
+    element.toolPhrases = new Map([
+      ["page_drag", { phrase: () => "dragged, but overlay was on top", phraseWraps }],
+    ]);
+    element.parts = [
+      {
+        kind: "tool",
+        audit: {
+          name: "page_drag",
+          input: { startRef: "4" },
+          outcomeSummary: "Dragged ...",
+          failed: false,
+          ts: Date.now(),
+        },
+      },
+    ];
+    await element.updateComplete;
+
+    expect(phraseWraps).toHaveBeenCalledWith({
+      input: { startRef: "4" },
+      outcomeSummary: "Dragged ...",
+      failed: false,
+    });
+    expect(element.querySelector(".tool-step-phrase")!.classList.contains("wrap-phrase")).toBe(true);
+  });
+
+  it("omits wrap-phrase when tool phraseWraps returns false", async () => {
+    element.toolPhrases = new Map([
+      ["page_drag", { phrase: () => "dragged it", phraseWraps: () => false }],
+    ]);
+    element.parts = [
+      {
+        kind: "tool",
+        audit: {
+          name: "page_drag",
+          input: {},
+          outcomeSummary: "Dragged ...",
+          failed: false,
+          ts: Date.now(),
+        },
+      },
+    ];
+    await element.updateComplete;
+
+    expect(element.querySelector(".tool-step-phrase")!.classList.contains("wrap-phrase")).toBe(false);
+  });
+
+  it("does not call phraseWraps while the step is in progress", async () => {
+    const phraseWraps = vi.fn(() => true);
+    element.toolPhrases = new Map([
+      ["page_drag", { phrase: () => "dragged it", phraseWraps }],
+    ]);
+    element.parts = [
+      {
+        kind: "tool",
+        audit: {
+          name: "page_drag",
+          input: {},
+          outcomeSummary: "",
+          failed: false,
+          ts: Date.now(),
+        },
+      },
+    ];
+    await element.updateComplete;
+
+    expect(phraseWraps).not.toHaveBeenCalled();
+    expect(element.querySelector(".tool-step-phrase")!.classList.contains("wrap-phrase")).toBe(false);
+  });
+
+  it("logs one console.error and stays one line when phraseWraps throws", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      element.toolPhrases = new Map([
+        [
+          "page_drag",
+          {
+            phrase: () => "Agent dragged it",
+            phraseWraps: () => {
+              throw new Error("boom");
+            },
+          },
+        ],
+      ]);
+      element.parts = [
+        {
+          kind: "tool",
+          audit: {
+            name: "page_drag",
+            input: {},
+            outcomeSummary: "Dragged ...",
+            failed: false,
+            ts: Date.now(),
+          },
+        },
+      ];
+      await element.updateComplete;
+
+      const phraseEl = element.querySelector(".tool-step-phrase")!;
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(phraseEl.classList.contains("wrap-phrase")).toBe(false);
+      expect(phraseEl.textContent).toBe("Agent dragged it");
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it("renderer that throws falls back to the phrase without crashing", async () => {

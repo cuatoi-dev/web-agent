@@ -545,6 +545,77 @@ describe("start_debugging / stop_debugging — the debugger gate error", () => {
   });
 });
 
+describe("phraseWraps", () => {
+  const table = pageToolPhrases(() => "the page");
+
+  it("page_click phraseWraps is true with a covered warning and false otherwise", () => {
+    const wraps = table.page_click.phraseWraps!;
+    expect(
+      wraps({
+        input: {},
+        outcomeSummary: 'Clicked [49] menuitem "Delete". Warning: [49] was covered by menuitem "Delete", so the click may have landed on that element instead.',
+        failed: false,
+      }),
+    ).toBe(true);
+    expect(wraps({ input: {}, outcomeSummary: 'Clicked [4] button "Save".', failed: false })).toBe(false);
+    expect(
+      wraps({
+        input: {},
+        outcomeSummary: 'Action "click" on [3] "Place order" was not confirmed by the user; not performed.',
+        failed: false,
+      }),
+    ).toBe(false);
+    expect(
+      wraps({
+        input: {},
+        outcomeSummary: "page_click timed out after 10000 ms waiting for tab #5.",
+        failed: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("page_drag phraseWraps is true with a covered start or drop warning and false otherwise", () => {
+    const wraps = table.page_drag.phraseWraps!;
+    expect(
+      wraps({
+        input: {},
+        outcomeSummary:
+          'Dragged [4] listitem "Task A" to [9] list "Done". Warning: [4] was covered by button "Overlay", so the drag may have started on that element instead. Warning: [9] was covered by button "Overlay", so the drop may have landed on that element instead.',
+        failed: false,
+      }),
+    ).toBe(true);
+    expect(
+      wraps({
+        input: {},
+        outcomeSummary:
+          'Dragged [4] listitem "Task A" to [9] list "Done". Warning: [9] was covered by button "Overlay", so the drop may have landed on that element instead.',
+        failed: false,
+      }),
+    ).toBe(true);
+    expect(
+      wraps({
+        input: {},
+        outcomeSummary: 'Dragged [4] listitem "Task A" to [9] list "Done".',
+        failed: false,
+      }),
+    ).toBe(false);
+    expect(
+      wraps({
+        input: {},
+        outcomeSummary: 'Dragged [4] slider "Volume" by 120, 0.',
+        failed: false,
+      }),
+    ).toBe(false);
+    expect(
+      wraps({
+        input: {},
+        outcomeSummary: 'Action "drag" on [5] "Task B" was not confirmed by the user; not performed.',
+        failed: false,
+      }),
+    ).toBe(false);
+  });
+});
+
 it("covers exactly the 18 phrased page tools", () => {
   expect(new Set(Object.keys(pageToolPhrases(() => "h")))).toEqual(new Set(TOOL_NAMES));
 });
@@ -578,6 +649,22 @@ describe("attachPhrases", () => {
     const original = fakeToolDef("page_click");
     attachPhrases([original], hostFor);
     expect(original.phrase).toBeUndefined();
+  });
+
+  it("copies phraseWraps onto page_click and page_drag, and leaves it undefined elsewhere", () => {
+    const [click, drag, snapshot, evalTool] = attachPhrases(
+      [
+        fakeToolDef("page_click"),
+        fakeToolDef("page_drag"),
+        fakeToolDef("page_snapshot"),
+        fakeToolDef("page_eval"),
+      ],
+      hostFor,
+    );
+    expect(typeof click.phraseWraps).toBe("function");
+    expect(typeof drag.phraseWraps).toBe("function");
+    expect(snapshot.phraseWraps).toBeUndefined();
+    expect(evalTool.phraseWraps).toBeUndefined();
   });
 
   it("every other field survives", () => {

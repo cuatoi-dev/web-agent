@@ -113,6 +113,7 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
         return covered ? `${base}, but ${describeThing(covered)} was on top` : base;
       },
       inProgressPhrase: (agent) => `${agent} is clicking…`,
+      phraseWraps: ({ outcomeSummary }) => coveredBy(outcomeSummary) !== undefined,
     },
 
     page_drag: {
@@ -131,6 +132,7 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
         return covered ? `${base}, but ${describeThing(covered)} was on top` : base;
       },
       inProgressPhrase: (agent) => `${agent} is dragging…`,
+      phraseWraps: ({ outcomeSummary }) => coveredBy(outcomeSummary) !== undefined,
     },
 
     page_fill_form: {
@@ -316,6 +318,13 @@ export function attachPhrases(
   const table = pageToolPhrases(hostFor);
   return tools.map((t) => {
     const entry = table[t.name];
-    return entry ? { ...t, phrase: entry.phrase, inProgressPhrase: entry.inProgressPhrase } : t;
+    return entry
+      ? {
+          ...t,
+          phrase: entry.phrase,
+          inProgressPhrase: entry.inProgressPhrase,
+          phraseWraps: entry.phraseWraps,
+        }
+      : t;
   });
 }

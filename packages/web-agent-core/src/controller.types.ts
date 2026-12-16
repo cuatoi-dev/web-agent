@@ -16,7 +16,7 @@ export type CompactionRowStatus = "running" | "done" | "cancelled" | "failed";
 
 /** One entry of the tool list the agent was actually given for a turn.
  *  The debug view displays `name` and `description`; it never calls the tool.
- *  The two optional phrase functions are how a tool loaded
+ *  The optional phrase functions are how a tool loaded
  *  through `toolProviders` gets its own readable step line into the thread —
  *  provider tools never pass through the host's `tools` array. */
 export interface AvailableTool {
@@ -24,6 +24,7 @@ export interface AvailableTool {
   description: string;
   phrase?: (step: ToolStepPhraseInput, agent: string) => string;
   inProgressPhrase?: (agent: string) => string;
+  phraseWraps?: (step: ToolStepPhraseInput) => boolean;
 }
 
 export interface SessionMessagePart {

@@ -90,6 +90,13 @@ export interface CustomToolDef {
   phrase?: (step: ToolStepPhraseInput, agent: string) => string;
   /** The line shown while this tool is still running. Same rules. */
   inProgressPhrase?: (agent: string) => string;
+  /**
+   * Optional predicate that returns true when this finished step's row should
+   * wrap across multiple lines instead of truncating with an ellipsis.
+   * Sync, and it must not throw. A throw is logged with `console.error` and
+   * counts as `false`.
+   */
+  phraseWraps?: (step: ToolStepPhraseInput) => boolean;
 }
 
 /**

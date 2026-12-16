@@ -1700,6 +1700,40 @@ describe("AgentChatPanel", () => {
     expect(element.querySelector("agent-message-view .tool-step")).not.toBeNull();
   });
 
+  it("forwards phraseWraps from session.availableTools() to message rows", async () => {
+    const phrase = () => "tesagent dragged the button, but the button \"Overlay\" was on top";
+    mockSession.availableTools.mockReturnValue([
+      { name: "page_drag", description: "drag", phrase, phraseWraps: () => true },
+    ]);
+    mockState.messages = [
+      {
+        role: "assistant",
+        text: "",
+        parts: [
+          {
+            kind: "tool",
+            audit: { ts: 0, name: "page_drag", input: {}, outcomeSummary: "Dragged ...", failed: false },
+          },
+        ],
+        trace: [{ ts: 0, name: "page_drag", input: {}, outcomeSummary: "Dragged ...", failed: false }],
+      },
+    ];
+    triggerStateUpdate();
+    await element.updateComplete;
+
+    let phraseEl = element.querySelector("agent-message-view .tool-step-phrase")!;
+    expect(phraseEl.classList.contains("wrap-phrase")).toBe(true);
+
+    mockSession.availableTools.mockReturnValue([
+      { name: "page_drag", description: "drag", phrase, phraseWraps: () => false },
+    ]);
+    element.requestUpdate();
+    await element.updateComplete;
+
+    phraseEl = element.querySelector("agent-message-view .tool-step-phrase")!;
+    expect(phraseEl.classList.contains("wrap-phrase")).toBe(false);
+  });
+
   it("header uses agentName when set and no session title", async () => {
     mockState.sessions[0].title = "";
     triggerStateUpdate();

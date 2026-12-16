@@ -155,9 +155,9 @@ export interface SlashMenuModel {
 export type PhraseBuilder = (entry: AuditEntry, agent: string) => string;
 
 /** What the thread reads off `session.availableTools()` to render a
- *  tool's own step line. Structurally the two optional fields of
+ *  tool's own step line. Structurally the optional phrase fields of
  *  `AvailableTool`, so a host can hand one straight in. */
-export type ToolPhraseDef = Pick<AvailableTool, "phrase" | "inProgressPhrase">;
+export type ToolPhraseDef = Pick<AvailableTool, "phrase" | "inProgressPhrase" | "phraseWraps">;
 
 /** What `AgentChatPanel.send()` actually did with the input, so a
  *  host outside the panel can report the truth instead of assuming a message

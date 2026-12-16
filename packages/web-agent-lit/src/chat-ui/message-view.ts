@@ -339,13 +339,32 @@ export class AgentMessageView extends Component {
                 }
               }
               const phrase = a ? toolStepPhrase(a, this._agentShortName, this._toolPhrases) : "";
+              const def = a ? this._toolPhrases?.get(a.name) : undefined;
+              let wrap = false;
+              if (a && a.outcomeSummary && def?.phraseWraps) {
+                const stepInput =
+                  a.input && typeof a.input === "object"
+                    ? (a.input as Record<string, unknown>)
+                    : {};
+                try {
+                  wrap =
+                    def.phraseWraps({
+                      input: stepInput,
+                      outcomeSummary: a.outcomeSummary,
+                      failed: a.failed === true,
+                    }) === true;
+                } catch (err) {
+                  console.error(`Tool phraseWraps error for ${a.name}`, err);
+                  wrap = false;
+                }
+              }
               const saved = a ? parseSavedOutput(a.outcomeSummary) : null;
-              const wrapSavedPhrase = !customHtml && saved?.saved === true && !!saved.path;
+              const wrapPhrase = wrap || (!customHtml && saved?.saved === true && !!saved.path);
               const imgs = a?.images ?? [];
               return html`
                 <div class="tool-step" title="${a?.name ?? ""}">
                   <span class="tool-step-icon" aria-hidden="true">⚙</span>
-                  <span class=${wrapSavedPhrase ? "tool-step-phrase saved-output-phrase" : "tool-step-phrase"}
+                  <span class=${wrapPhrase ? "tool-step-phrase wrap-phrase" : "tool-step-phrase"}
                     >${customHtml ? unsafeHTML(customHtml) : phrase}</span
                   >
                 </div>
