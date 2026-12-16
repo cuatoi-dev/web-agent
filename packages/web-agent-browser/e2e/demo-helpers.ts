@@ -80,6 +80,10 @@ export const test = base.extend<{ demoExtension: DemoExtensionFixture }>({
 
 export const expect = test.expect;
 
+/** Pattern a model reply must match to say the attached folder is gone. */
+export const FOLDER_GONE_REPLY =
+  /removed|no longer|not attached|gone|does not exist|doesn't exist|deleted|unavailable|can'?t (read|access)|cannot (read|access)/i;
+
 export function normalizeBrandReply(reply: string): string {
   return reply.trim().replace(/[.!]+$/, "").toUpperCase();
 }

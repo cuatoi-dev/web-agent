@@ -1,4 +1,4 @@
-import { test, expect, ask, expectOrder, expectNoCallBefore, normalizeBrandReply, type AuditCall } from "./demo-helpers";
+import { test, expect, ask, expectOrder, expectNoCallBefore, FOLDER_GONE_REPLY, normalizeBrandReply, type AuditCall } from "./demo-helpers";
 import { extensionWorker } from "./extension.fixture";
 
 const calls = (...names: string[]): AuditCall[] =>
@@ -59,6 +59,21 @@ test("expectNoCallBefore fails when anchor is absent from trace", () => {
   expect(() =>
     expectNoCallBefore(calls("page_eval"), "page_eval", "snapshot_page"),
   ).toThrow(/expected snapshot_page in trace; the model called: page_eval/);
+});
+
+test("FOLDER_GONE_REPLY matches the real removed-folder reply from the failed run", () => {
+  const real = "No — the folder is gone. `/share` now returns no files at all, and reading `/share/reports/q3-sales.csv` fails with \"does not exist\", so all three CSVs went with it.";
+  expect(real).toMatch(FOLDER_GONE_REPLY);
+});
+
+test("FOLDER_GONE_REPLY still matches the three old wordings", () => {
+  expect("I removed it").toMatch(FOLDER_GONE_REPLY);
+  expect("it is no longer attached").toMatch(FOLDER_GONE_REPLY);
+  expect("the folder is not attached").toMatch(FOLDER_GONE_REPLY);
+});
+
+test("FOLDER_GONE_REPLY rejects a reply that says the folder is still attached", () => {
+  expect("Yes, the reports folder is still attached.").not.toMatch(FOLDER_GONE_REPLY);
 });
 
 const PANEL_STAND_IN = (userText: string) => `<!doctype html><script>

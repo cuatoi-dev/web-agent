@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { test, expect } from "./demo-helpers";
+import { test, expect, FOLDER_GONE_REPLY } from "./demo-helpers";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ARTIFACTS = path.resolve(HERE, "../../../temp/artifacts/attach-folder-button");
@@ -149,7 +149,7 @@ test.describe("attach-folder live demo (Run A)", () => {
 
     const removeReq = requests.find((r) => JSON.stringify(r.postData).includes("The user removed the folder /share/reports."));
     expect(removeReq, "expected a request with remove line").toBeTruthy();
-    expect(removedTurn.reply).toMatch(/removed|no longer|not attached/i);
+    expect(removedTurn.reply).toMatch(FOLDER_GONE_REPLY);
 
     // 5. Every request has stream === false
     expect(requests.length).toBeGreaterThan(0);
