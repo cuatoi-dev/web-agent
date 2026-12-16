@@ -16,7 +16,7 @@ export function createPageEvalTool(options: PageEvalToolsOptions = {}): CustomTo
   return {
     name: "page_eval",
     description:
-      "Run JavaScript in this page's own realm and return the result. The code you supply is the body of an async function: use `return` to send a value back, and `await` for anything asynchronous. It sees everything the page's own scripts see — window, document, and any global, object or function the site defines. Use it to read a framework's state, call a function the page already provides, or make a change that has no button. The result is serialized and capped; a value that cannot be serialized comes back described. The code runs on the page's own thread and cannot be interrupted once it starts.",
+      "Run JavaScript in this page's own realm and return the result. The code you supply is the body of an async function: use `return` to send a value back, and `await` for anything asynchronous. It sees everything the page's own scripts see — window, document, and any global, object or function the site defines. Use it to read a framework's state, call a function the page already provides, or make a change that has no button. The result is serialized and capped; a value that cannot be serialized comes back described. The code runs on the page's own thread and cannot be interrupted once it starts. Do not use page_eval to read, check or confirm an element that a snapshot already found — its label, text, role, address, visibility or position. When the snapshot answers the question, answer from the snapshot.",
     inputSchema: z.object({
       code: z
         .string()

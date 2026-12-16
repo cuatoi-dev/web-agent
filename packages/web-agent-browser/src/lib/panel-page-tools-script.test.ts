@@ -371,6 +371,15 @@ describe("page_eval", () => {
         vi.useRealTimers();
       }
     });
+
+    it("description steers the model away from re-reading snapshot content", () => {
+      const [pageEval] = createScriptPageTools({ vfs: testVfs() });
+      expect(
+        pageEval.description.endsWith(
+          "Do not use page_eval to read, check or confirm an element that a snapshot already found — its label, text, role, address, visibility or position. When the snapshot answers the question, answer from the snapshot.",
+        ),
+      ).toBe(true);
+    });
   });
 });
 

@@ -276,4 +276,13 @@ describe("pageEvalTools", () => {
     expect(tools[0].description).toBeTruthy();
     expect(tools[0].inputSchema).toBeTruthy();
   });
+
+  it("description steers the model away from re-reading snapshot content", () => {
+    const tool = createPageEvalTool();
+    expect(
+      tool.description.endsWith(
+        "Do not use page_eval to read, check or confirm an element that a snapshot already found — its label, text, role, address, visibility or position. When the snapshot answers the question, answer from the snapshot.",
+      ),
+    ).toBe(true);
+  });
 });

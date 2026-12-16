@@ -42,4 +42,14 @@ describe("TOOL_DEFS", () => {
     expect(def.description).toMatch(/wide source/i);
     expect(def.promptSnippet).toContain('"select"');
   });
+
+  it("snapshot_page steers the model away from re-reading via page_eval", () => {
+    const def = TOOL_DEFS.snapshot_page;
+    expect(def.description).toContain("include_text");
+    expect(
+      def.description.endsWith(
+        "When the snapshot shows the element you were asked about, answer from it; do not call page_eval to re-read or double-check that element.",
+      ),
+    ).toBe(true);
+  });
 });
