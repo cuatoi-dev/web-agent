@@ -281,6 +281,11 @@ test.describe("Page tools mock e2e", () => {
     await page.addInitScript(() => {
       let callCount = 0;
       window.__WA_MOCK_SCRIPT__ = (opts) => {
+        const lastMsg = opts.messages[opts.messages.length - 1];
+        const lastText = typeof lastMsg?.content === "string" ? lastMsg.content : "";
+        if (lastText.includes("Summarize the following conversation as a short UI title")) {
+          return { text: "Delete account" };
+        }
         callCount++;
         if (callCount === 1) {
           return {
@@ -305,8 +310,15 @@ test.describe("Page tools mock e2e", () => {
             ],
           };
         }
-        const lastMsg = opts.messages[opts.messages.length - 1];
-        window.__BLOCKED_RESULT__ = JSON.stringify(lastMsg);
+        for (const m of opts.messages) {
+          if (Array.isArray(m.content)) {
+            for (const p of m.content) {
+              if (p.type === "tool-result" && p.toolCallId === "tc_block_click") {
+                window.__BLOCKED_RESULT__ = JSON.stringify(m);
+              }
+            }
+          }
+        }
         return {
           text: "Action was blocked as expected.",
         };
@@ -326,7 +338,8 @@ test.describe("Page tools mock e2e", () => {
 
     await page.waitForFunction(() => window.__BLOCKED_RESULT__ !== undefined, { timeout: 15_000 });
     const blockedRes = await page.evaluate(() => window.__BLOCKED_RESULT__);
-    expect(blockedRes).toContain("blocked");
+    expect(blockedRes).toContain('"toolCallId":"tc_block_click"');
+    expect(blockedRes).toContain("Blocked by interaction policy");
   });
 
   test("client-side SPA navigation preserves bubble and refreshes snapshot ref table", async ({ context }) => {
