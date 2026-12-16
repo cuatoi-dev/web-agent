@@ -26,37 +26,45 @@ function checkIcon(): SVGSVGElement {
  *  highlight and stop at the ends; Enter selects; Escape closes with no change;
  *  a click outside closes with no change. */
 export function mountAgentCombo(deps: AgentComboDeps): AgentCombo {
-  const { button, list, agents } = deps;
+  const { button, list } = deps;
   const nameEl = button.querySelector(".name");
   const descriptionEl = button.querySelector(".description");
+  let agents = deps.agents.slice();
+  let options: HTMLLIElement[] = [];
   let highlight = 0;
 
-  const options = agents.map((agent) => {
-    const option = document.createElement("li");
-    option.id = `agent-option-${agent.id}`;
-    option.setAttribute("role", "option");
-    option.setAttribute("aria-selected", "false");
-    const name = document.createElement("span");
-    name.className = "name";
-    name.textContent = agent.displayName;
-    const description = document.createElement("span");
-    description.className = "description";
-    description.textContent = agent.description;
-    option.append(checkIcon(), name, description);
-    option.addEventListener("click", () => {
-      close();
-      deps.onSelect(agent.id);
+  function renderOptions(): void {
+    list.replaceChildren();
+    options = agents.map((agent) => {
+      const option = document.createElement("li");
+      option.id = `agent-option-${agent.id}`;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", "false");
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = agent.displayName;
+      const description = document.createElement("span");
+      description.className = "description";
+      description.textContent = agent.description;
+      option.append(checkIcon(), name, description);
+      option.addEventListener("click", () => {
+        close();
+        deps.onSelect(agent.id);
+      });
+      list.appendChild(option);
+      return option;
     });
-    list.appendChild(option);
-    return option;
-  });
+  }
+
+  renderOptions();
 
   const isOpen = (): boolean => !list.hidden;
 
   function setHighlight(index: number): void {
     highlight = index;
     options.forEach((option, i) => option.classList.toggle("highlighted", i === index));
-    button.setAttribute("aria-activedescendant", options[index].id);
+    if (options[index]) button.setAttribute("aria-activedescendant", options[index].id);
+    else button.removeAttribute("aria-activedescendant");
   }
 
   function onOutsideClick(e: MouseEvent): void {
@@ -108,7 +116,8 @@ export function mountAgentCombo(deps: AgentComboDeps): AgentCombo {
       setHighlight(Math.max(highlight - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const id = agents[highlight].id;
+      const id = agents[highlight]?.id;
+      if (!id) return;
       close();
       deps.onSelect(id);
     } else if (e.key === "Escape") {
@@ -124,6 +133,21 @@ export function mountAgentCombo(deps: AgentComboDeps): AgentCombo {
       options.forEach((option, i) =>
         option.setAttribute("aria-selected", String(agents[i].id === agent.id)),
       );
+    },
+    setAgents(next) {
+      agents = next.slice();
+      renderOptions();
+      if (isOpen()) setHighlight(Math.max(0, Math.min(highlight, options.length - 1)));
+      const current = agents.find((a) => a.id === deps.currentId());
+      if (current) {
+        if (nameEl) nameEl.textContent = current.displayName;
+        if (descriptionEl) descriptionEl.textContent = current.description;
+        options.forEach((option, i) =>
+          option.setAttribute("aria-selected", String(agents[i].id === current.id)),
+        );
+      } else {
+        options.forEach((option) => option.setAttribute("aria-selected", "false"));
+      }
     },
   };
 }

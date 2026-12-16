@@ -19,4 +19,6 @@ export interface AgentCombo {
   /** Writes the agent's name and description on the button and marks its
    *  option selected. */
   paint(agent: BrandAgent): void;
+  /** Replaces the agent list and repaints the current agent when it still exists. */
+  setAgents(agents: BrandAgent[]): void;
 }

@@ -615,4 +615,227 @@ test.describe("Agent switcher mock e2e", () => {
     }, VISIBLE_PANEL);
     expect(instructions).toBe("You analyze tables and only tables.");
   });
+
+  // --- Live updates from chrome.storage.onChanged --------------------------
+
+  test("renaming an agent updates the open side panel combo list within 2 seconds without reopening", async ({ context, extensionId }) => {
+    const worker = await extensionWorker(context);
+    await worker.evaluate(async () => {
+      await chrome.storage.local.set({
+        userAgents: [
+          {
+            id: "analyst",
+            displayName: "Data Analyst",
+            description: "Analyzes table data",
+            instructions: "You analyze tables.",
+            model: null,
+            tools: "*",
+            excludeTools: [],
+            skills: "*",
+            excludeSkills: [],
+          },
+        ],
+      });
+    });
+
+    const page = await context.newPage();
+    await installSwitcherMock(page);
+    await openPanel(page, extensionId);
+    await chooseAgent(page, "analyst");
+    await expect(page.locator("#agent-combo .name")).toHaveText("Data Analyst");
+
+    await page.locator("#agent-combo").click();
+    await expect(page.locator("#agent-list")).toBeVisible();
+
+    await worker.evaluate(async () => {
+      await chrome.storage.local.set({
+        userAgents: [
+          {
+            id: "analyst",
+            displayName: "Renamed Analyst",
+            description: "Analyzes table data",
+            instructions: "You analyze tables.",
+            model: null,
+            tools: "*",
+            excludeTools: [],
+            skills: "*",
+            excludeSkills: [],
+          },
+        ],
+      });
+    });
+
+    await expect(page.locator("#agent-combo .name")).toHaveText("Renamed Analyst", { timeout: 2000 });
+    await expect(page.locator("#agent-option-analyst .name")).toHaveText("Renamed Analyst", { timeout: 2000 });
+  });
+
+  test("open chat keeps old settings until New session, then picks up added MCP server and model", async ({ context, extensionId }) => {
+    const worker = await extensionWorker(context);
+    const page = await context.newPage();
+    await installSwitcherMock(page);
+    await openPanel(page, extensionId);
+    await chooseAgent(page, "tesagent");
+
+    const input = page.locator(`${VISIBLE_PANEL} textarea, ${VISIBLE_PANEL} input[type="text"]`).first();
+    await input.fill("hello before edit");
+    await input.press("Enter");
+    await expect(page.locator(VISIBLE_PANEL)).toContainText("Mock response.");
+
+    const readToolNames = () =>
+      page.evaluate(async (selector) => {
+        const panel = document.querySelector<HTMLElementTagNameMap["agent-chat-panel"]>(selector);
+        const loaded = await Promise.all((panel?.toolProviders ?? []).map((p) => p.load()));
+        return loaded.flat().map((t) => t.name).sort();
+      }, VISIBLE_PANEL);
+
+    const beforeTools = await readToolNames();
+    expect(beforeTools.some((n) => n.startsWith("mcp_big_"))).toBe(false);
+
+    await worker.evaluate(async (description) => {
+      await chrome.storage.local.set({
+        mcpServers: [
+          {
+            id: "mcp-big",
+            name: "mcp-big",
+            description: "Demo MCP server",
+            url: "http://localhost:10040/mcp-big",
+            apiKey: "",
+          },
+        ],
+        agentEdits: {
+          tesagent: {
+            description,
+            instructions: "Custom tesagent instructions",
+            model: "brand:anthropic-sonnet",
+            tools: "*",
+            excludeTools: [],
+            skills: "*",
+            excludeSkills: [],
+            mcp: { "mcp-big": { tools: "*" } },
+          },
+        },
+      });
+    }, TESAGENT_DESCRIPTION);
+
+    // Open chat keeps its message and old tool list before New session.
+    await expect(page.locator(VISIBLE_PANEL)).toContainText("hello before edit");
+    const duringOldChatTools = await readToolNames();
+    expect(duringOldChatTools).toEqual(beforeTools);
+
+    await page.locator(VISIBLE_PANEL).getByRole("button", { name: "New session", exact: true }).click();
+    await expect(page.locator(VISIBLE_PANEL)).not.toContainText("hello before edit");
+
+    await expect
+      .poll(async () => {
+        const names = await readToolNames();
+        return names.includes("mcp_big_get_issue");
+      })
+      .toBe(true);
+
+    const routed = await page.evaluate((selector) => {
+      const panel = document.querySelector<HTMLElementTagNameMap["agent-chat-panel"]>(selector);
+      return { model: panel?.model, path: panel?.path };
+    }, VISIBLE_PANEL);
+    expect(routed.model).toBe("sonnet");
+    expect(routed.path).toBe("http://localhost:30000/api/anthropic");
+  });
+
+  test("deleting the active user agent keeps the open chat, and New session falls back to default agent", async ({ context, extensionId }) => {
+    const worker = await extensionWorker(context);
+    await worker.evaluate(async () => {
+      await chrome.storage.local.set({
+        userAgents: [
+          {
+            id: "analyst",
+            displayName: "Data Analyst",
+            description: "Analyzes table data",
+            instructions: "You analyze tables.",
+            model: null,
+            tools: "*",
+            excludeTools: [],
+            skills: "*",
+            excludeSkills: [],
+          },
+        ],
+      });
+    });
+
+    const page = await context.newPage();
+    await installSwitcherMock(page);
+    await openPanel(page, extensionId);
+    await chooseAgent(page, "analyst");
+
+    const input = page.locator(`${VISIBLE_PANEL} textarea, ${VISIBLE_PANEL} input[type="text"]`).first();
+    await input.fill("keep this message");
+    await input.press("Enter");
+    await expect(page.locator(VISIBLE_PANEL)).toContainText("Mock response.");
+
+    await worker.evaluate(async () => {
+      await chrome.storage.local.set({ userAgents: [] });
+    });
+
+    await expect(page.locator("#agent-combo .name")).toHaveText("Data Analyst");
+    await expect(page.locator(VISIBLE_PANEL)).toContainText("keep this message");
+
+    await page.locator(VISIBLE_PANEL).getByRole("button", { name: "New session", exact: true }).click();
+    await expect(page.locator(`${VISIBLE_PANEL} .header-title`)).toHaveText("Chromagent");
+    await expect(page.locator("#agent-combo .name")).toHaveText("Chromagent");
+    await expect.poll(() => storedAgentId(page)).toBe("chromagent");
+  });
+
+  test("switching to an edited agent applies its new settings", async ({ context, extensionId }) => {
+    const worker = await extensionWorker(context);
+    const page = await context.newPage();
+    await installSwitcherMock(page);
+    await openPanel(page, extensionId);
+
+    await worker.evaluate(async (description) => {
+      await chrome.storage.local.set({
+        agentEdits: {
+          tesagent: {
+            description,
+            instructions: "Edited instructions for Tesagent",
+            model: null,
+            tools: "*",
+            excludeTools: [],
+            skills: "*",
+            excludeSkills: [],
+          },
+        },
+      });
+    }, TESAGENT_DESCRIPTION);
+
+    await chooseAgent(page, "tesagent");
+    const instructions = await page.evaluate((selector) => {
+      const panel = document.querySelector<HTMLElementTagNameMap["agent-chat-panel"]>(selector);
+      return panel?.appContext?.appInstructions;
+    }, VISIBLE_PANEL);
+    expect(instructions).toBe("Edited instructions for Tesagent");
+  });
+
+  test("unrelated storage key change rebuilds nothing", async ({ context, extensionId }) => {
+    const worker = await extensionWorker(context);
+    const page = await context.newPage();
+    await installSwitcherMock(page);
+    await openPanel(page, extensionId);
+
+    await page.evaluate((selector) => {
+      const panel = document.querySelector(selector);
+      if (panel) (panel as HTMLElement & { __marker?: string }).__marker = "same-panel";
+    }, VISIBLE_PANEL);
+
+    await worker.evaluate(async () => {
+      await chrome.storage.local.set({ someUnrelatedKey: 1 });
+    });
+    await page.waitForTimeout(500);
+
+    await page.locator(VISIBLE_PANEL).getByRole("button", { name: "New session", exact: true }).click();
+    const state = await page.evaluate((selector) => {
+      const panels = document.querySelectorAll("#chat agent-chat-panel");
+      const visible = document.querySelector<HTMLElement & { __marker?: string }>(selector);
+      return { count: panels.length, marker: visible?.__marker };
+    }, VISIBLE_PANEL);
+    expect(state.count).toBe(1);
+    expect(state.marker).toBe("same-panel");
+  });
 });

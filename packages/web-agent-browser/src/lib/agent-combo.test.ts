@@ -12,6 +12,8 @@ describe("mountAgentCombo", () => {
   let button: HTMLButtonElement;
   let list: HTMLUListElement;
   let onSelect: ReturnType<typeof vi.fn>;
+  let combo: ReturnType<typeof mountAgentCombo>;
+  let current: string;
 
   function key(k: string) {
     button.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
@@ -32,7 +34,8 @@ describe("mountAgentCombo", () => {
     button = row.querySelector("#agent-combo")!;
     list = row.querySelector("#agent-list")!;
     onSelect = vi.fn();
-    const combo = mountAgentCombo({ button, list, agents, currentId: () => "chromagent", onSelect });
+    current = "chromagent";
+    combo = mountAgentCombo({ button, list, agents, currentId: () => current, onSelect });
     combo.paint(agents[0]);
   });
 
@@ -110,5 +113,60 @@ describe("mountAgentCombo", () => {
     expect(list.hidden).toBe(true);
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("setAgents rebuilds the options, updates names, and paints the current agent", () => {
+    const renamed: BrandAgent[] = [
+      { ...agents[0], displayName: "Chromagent Two", description: "Updated assistant" },
+      { ...agents[1], displayName: "Tesagent Two", description: "Updated tester" },
+    ];
+    combo.setAgents(renamed);
+    const options = Array.from(list.querySelectorAll("[role='option']"));
+    expect(options.map((o) => o.id)).toEqual(["agent-option-chromagent", "agent-option-tesagent"]);
+    expect(options.map((o) => o.querySelector(".name")!.textContent)).toEqual(["Chromagent Two", "Tesagent Two"]);
+    expect(options.map((o) => o.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    expect(button.querySelector(".name")!.textContent).toBe("Chromagent Two");
+    expect(button.querySelector(".description")!.textContent).toBe("Updated assistant");
+  });
+
+  it("setAgents keeps the list open and clamps the highlight", () => {
+    key("ArrowDown");
+    key("ArrowDown");
+    expect(button.getAttribute("aria-activedescendant")).toBe("agent-option-tesagent");
+    combo.setAgents([agents[0]]);
+    expect(list.hidden).toBe(false);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.getAttribute("aria-activedescendant")).toBe("agent-option-chromagent");
+    expect(list.querySelectorAll(".highlighted")).toHaveLength(1);
+    expect(list.querySelector("#agent-option-chromagent")!.classList.contains("highlighted")).toBe(true);
+  });
+
+  it("setAgents selects from the new list on click and keyboard Enter", () => {
+    const third: BrandAgent = {
+      id: "analyst",
+      displayName: "Analyst",
+      description: "Data",
+      instructions: "I",
+      tools: "*",
+      skills: "*",
+      mcp: {},
+    };
+    combo.setAgents([...agents, third]);
+    pointerClick(button);
+    pointerClick(list.querySelector("#agent-option-analyst")!);
+    expect(onSelect).toHaveBeenCalledWith("analyst");
+
+    onSelect.mockClear();
+    key("ArrowDown");
+    key("ArrowDown");
+    key("ArrowDown");
+    key("Enter");
+    expect(onSelect).toHaveBeenCalledWith("analyst");
+  });
+
+  it("setAgents removing the current agent marks no option selected", () => {
+    combo.setAgents([agents[1]]);
+    const options = Array.from(list.querySelectorAll("[role='option']"));
+    expect(options.map((o) => o.getAttribute("aria-selected"))).toEqual(["false"]);
   });
 });

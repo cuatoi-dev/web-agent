@@ -26,22 +26,30 @@ describe("orderAgents", () => {
 describe("createAgentSwitcher", () => {
   const brand: AgentBrand = { ...EMPTY_BRAND, agents: [chromagent, tesagent], defaultAgent: "chromagent" };
   let container: HTMLElement;
-  let built: Record<string, SwitchablePanel & { stop: ReturnType<typeof vi.fn> }>;
-  let shown: string[];
+  let currentBrand: AgentBrand;
+  let generationValue: number;
+  let built: Record<string, SwitchablePanel & { stop: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>;
+  let buildCount: Record<string, number>;
+  let shown: BrandAgent[];
   let saved: string[];
 
   function setup() {
     return createAgentSwitcher({
-      brand,
+      getBrand: () => currentBrand,
+      getGeneration: () => generationValue,
       container,
       buildPanel: (a) => {
-        const el = Object.assign(document.createElement("div"), { stop: vi.fn() });
+        const el = Object.assign(document.createElement("div"), {
+          stop: vi.fn(),
+          dispose: vi.fn(),
+        });
         el.style.position = "relative";
         built[a.id] = el;
+        buildCount[a.id] = (buildCount[a.id] ?? 0) + 1;
         return el;
       },
       confirm: (panel, detail) => createConfirmScrim(panel)(detail),
-      onShow: (a) => shown.push(a.id),
+      onShow: (a) => shown.push(a),
       saveLastId: (id) => saved.push(id),
     });
   }
@@ -59,7 +67,10 @@ describe("createAgentSwitcher", () => {
   beforeEach(() => {
     container = document.createElement("div");
     document.body.appendChild(container);
+    currentBrand = brand;
+    generationValue = 0;
     built = {};
+    buildCount = {};
     shown = [];
     saved = [];
   });
@@ -79,7 +90,7 @@ describe("createAgentSwitcher", () => {
     expect(container.children).toHaveLength(2);
     expect(built.chromagent.hidden).toBe(false);
     expect(built.tesagent.hidden).toBe(true);
-    expect(shown).toEqual(["chromagent", "tesagent", "chromagent"]);
+    expect(shown.map((a) => a.id)).toEqual(["chromagent", "tesagent", "chromagent"]);
     expect(saved).toEqual(["chromagent", "tesagent", "chromagent"]);
     expect(s.activeId()).toBe("chromagent");
   });
@@ -89,7 +100,7 @@ describe("createAgentSwitcher", () => {
     s.show(chromagent);
     await s.select("chromagent");
     expect(container.children).toHaveLength(1);
-    expect(shown).toEqual(["chromagent"]);
+    expect(shown.map((a) => a.id)).toEqual(["chromagent"]);
     expect(saved).toEqual(["chromagent"]);
   });
 
@@ -130,7 +141,7 @@ describe("createAgentSwitcher", () => {
     expect(built.chromagent.stop).not.toHaveBeenCalled();
     expect(built.tesagent).toBeUndefined();
     expect(s.activeId()).toBe("chromagent");
-    expect(shown).toEqual(["chromagent"]);
+    expect(shown.map((a) => a.id)).toEqual(["chromagent"]);
   });
 
   it("switching while busy asks; Stop and switch stops the turn, then shows the next agent", async () => {
@@ -145,5 +156,72 @@ describe("createAgentSwitcher", () => {
     expect(built.tesagent.hidden).toBe(false);
     expect(s.activeId()).toBe("tesagent");
     expect(saved).toEqual(["chromagent", "tesagent"]);
+  });
+
+  it("onNewChat with an unchanged generation keeps the same panel", () => {
+    const s = setup();
+    s.show(chromagent);
+    const firstEl = built.chromagent;
+    s.onNewChat();
+    expect(buildCount.chromagent).toBe(1);
+    expect(container.firstElementChild).toBe(firstEl);
+    expect(firstEl.dispose).not.toHaveBeenCalled();
+  });
+
+  it("onNewChat rebuilds a stale active panel and removes the old one", () => {
+    const s = setup();
+    s.show(chromagent);
+    const oldEl = built.chromagent;
+    generationValue += 1;
+    s.onNewChat();
+    expect(buildCount.chromagent).toBe(2);
+    expect(container.children).toHaveLength(1);
+    expect(oldEl.dispose).toHaveBeenCalledTimes(1);
+    expect(built.chromagent).not.toBe(oldEl);
+    expect(built.chromagent.hidden).toBe(false);
+  });
+
+  it("switching to a stale cached agent rebuilds it before showing", async () => {
+    const s = setup();
+    s.show(chromagent);
+    s.show(tesagent);
+    const oldTesagent = built.tesagent;
+    await s.select("chromagent");
+    generationValue += 1;
+    await s.select("tesagent");
+    expect(buildCount.tesagent).toBe(2);
+    expect(built.tesagent).not.toBe(oldTesagent);
+    expect(built.tesagent.hidden).toBe(false);
+    expect(built.chromagent.hidden).toBe(true);
+    expect(oldTesagent.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("onNewChat after the active user agent is deleted switches to the default agent", () => {
+    const analyst = agent("analyst", "Data Analyst");
+    currentBrand = { ...EMPTY_BRAND, agents: [chromagent, tesagent, analyst], defaultAgent: "chromagent" };
+    const s = setup();
+    s.show(analyst);
+    const analystEl = built.analyst;
+    generationValue += 1;
+    currentBrand = brand;
+    s.onNewChat();
+    expect(s.activeId()).toBe("chromagent");
+    expect(built.chromagent.hidden).toBe(false);
+    expect(analystEl.isConnected).toBe(false);
+    expect(analystEl.dispose).toHaveBeenCalledTimes(1);
+    expect(saved.at(-1)).toBe("chromagent");
+    expect(shown.at(-1)?.id).toBe("chromagent");
+  });
+
+  it("onNewChat for a renamed existing agent rebuilds with the new display name", () => {
+    currentBrand = { ...EMPTY_BRAND, agents: [chromagent], defaultAgent: "chromagent" };
+    const s = setup();
+    s.show(chromagent);
+    generationValue += 1;
+    currentBrand = { ...EMPTY_BRAND, agents: [{ ...chromagent, displayName: "Renamed" }], defaultAgent: "chromagent" };
+    s.onNewChat();
+    expect(buildCount.chromagent).toBe(2);
+    expect(shown.at(-1)?.id).toBe("chromagent");
+    expect(shown.at(-1)?.displayName).toBe("Renamed");
   });
 });

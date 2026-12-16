@@ -12,10 +12,17 @@ import type { AgentBrand, BrandAgent } from "./types";
  *  shorthand but not for a plain function-valued property. */
 export interface SwitchablePanel extends HTMLElement {
   stop: () => void;
+  dispose?: () => void;
+}
+
+export interface PanelEntry {
+  el: SwitchablePanel;
+  generation: number;
 }
 
 export interface AgentSwitcherDeps {
-  brand: AgentBrand;
+  /** The current merged brand, re-read on every use so a saved edit is seen. */
+  getBrand: () => AgentBrand;
   /** `#chat` in sidepanel.html. Every panel is appended here once. */
   container: HTMLElement;
   buildPanel: (agent: BrandAgent) => SwitchablePanel;
@@ -25,10 +32,14 @@ export interface AgentSwitcherDeps {
   onShow: (agent: BrandAgent) => void;
   /** Stores the id of the agent now shown. */
   saveLastId: (id: string) => void;
+  /** Current saved-settings generation. Incremented by the side panel on a watched storage change. */
+  getGeneration: () => number;
 }
 
 export interface AgentSwitcher {
   show(agent: BrandAgent): void;
   select(nextId: string): Promise<void>;
   activeId(): string;
+  /** Called when the active panel starts a new empty session. */
+  onNewChat(): void;
 }

@@ -19,9 +19,7 @@ import { createWatchMeProvider } from "./lib/watch-me-provider";
 import {
   getLastAgentId,
   getSettings,
-  parseMemoryEnabled,
   setLastAgentId,
-  SETTINGS_KEY,
 } from "./lib/settings";
 import {
   createPanelMemorySync,
@@ -61,6 +59,7 @@ import { createModelSwitch } from "./lib/model-switch";
 import { sidePanelTools } from "./lib/sidepanel-tool-filter";
 import { brandMcpProviders } from "./lib/brand-mcp";
 import { readMcpStore, userServersAsBrand } from "./lib/mcp-store";
+import { watchMemorySetting, watchSavedAgentSettings } from "./lib/sidepanel-settings-watch";
 import type { McpStore } from "./lib/mcp-store.types";
 import { pageAgentTools } from "./lib/page-agent-tools";
 import { panelPageTools } from "./lib/panel-page-tools";
@@ -111,8 +110,9 @@ const recorder = createDebuggerRecorder(debuggerSession, helper);
 
 /** Builds the `<agent-chat-panel>` for one agent: its own prompt, display
  *  name, session namespace, and tools/skills filtered by the agent's `tools`,
- *  `excludeTools`, `skills` and `excludeSkills`. One agent per panel; the
- *  switcher builds one per agent, on first show. */
+ *  `excludeTools`, `skills` and `excludeSkills`. One panel per agent; the
+ *  switcher builds one on first show and replaces it on a new chat after a
+ *  saved-settings change. */
 function buildAgentPanel(
   agent: BrandAgent,
   brand: AgentBrand,
@@ -121,6 +121,7 @@ function buildAgentPanel(
   refreshTabState: () => Promise<void>,
   getMemoryEnabled: () => Record<string, boolean>,
   registerSync: (id: string, sync: PanelMemorySync) => void,
+  onNewChat: () => void,
 ): AgentChatPanel {
   const panel = document.createElement("agent-chat-panel");
   // Every property is set BEFORE the element is connected — the panel builds
@@ -325,8 +326,9 @@ function buildAgentPanel(
     },
   });
   // A saved suggestions list reaches a new chat without reopening the panel:
-  // a new session id re-reads the agent's stored suggestions. Only the
-  // suggestions refresh; the other agent settings still load at panel open.
+  // a new session id re-reads the agent's stored suggestions. When saved
+  // agent, model or MCP settings changed since this panel was built, the
+  // switcher replaces the whole panel on the new chat instead.
   let shownSessionId = "";
   const refreshSuggestions = (sessionId: string): void => {
     if (sessionId === shownSessionId) return;
@@ -341,7 +343,12 @@ function buildAgentPanel(
   queueMicrotask(() => {
     panel.session?.subscribe((s) => {
       memorySync.onSessionState(s);
-      if (s.activeSessionId !== "") refreshSuggestions(s.activeSessionId);
+      const id = s.activeSessionId;
+      if (id !== "" && id !== shownSessionId) {
+        const hadSession = shownSessionId !== "";
+        refreshSuggestions(id);
+        if (hadSession && s.messages.length === 0 && !s.running) onNewChat();
+      }
     });
   });
 
@@ -364,19 +371,20 @@ function buildAgentPanel(
 }
 
 async function main(): Promise<void> {
-  const [settings, brand, store, modelStore, mcpStore] = await Promise.all([
+  const [settings, brand, store, modelStore, initialMcpStore] = await Promise.all([
     getSettings(),
     requestBrand(),
     readAgentStore(chromeAgentStorage),
     readModelStore(),
     readMcpStore(),
   ]);
-  // A stored edit or user agent reaches the panel through the
-  // merged brand, read once here; a change saved while the panel is open
-  // shows the next time it opens, except suggestions, which a new chat
-  // re-reads (buildAgentPanel). The model list too.
-  const merged = mergedBrand(brand, store);
-  const models: ModelContext = { entries: listModels(brand, modelStore), store: modelStore };
+  // Re-read when a watched key changes (onAgentSettingsChanged below). The
+  // combo list updates at once; a panel built from an older generation is
+  // replaced on the next new chat or agent switch.
+  let merged = mergedBrand(brand, store);
+  let models: ModelContext = { entries: listModels(brand, modelStore), store: modelStore };
+  let mcpStore = initialMcpStore;
+  let generation = 0;
   registerBrandThemes(brand.themes, { linkCss: true });
 
   // The whole page, not just the chat: an extension page has no site theme of
@@ -424,28 +432,28 @@ async function main(): Promise<void> {
     });
     let memoryEnabled = settings.memoryEnabled;
     const panelSyncs = new Map<string, PanelMemorySync>();
-    const onStorageChanged = (
-      changes: Record<string, chrome.storage.StorageChange>,
-      area: string,
-    ): void => {
-      if (area !== "local" || !(SETTINGS_KEY in changes)) return;
-      const nextRaw: unknown = changes[SETTINGS_KEY].newValue;
-      const nextObj: { memoryEnabled?: unknown } = nextRaw !== null && typeof nextRaw === "object"
-        ? nextRaw
-        : {};
-      memoryEnabled = parseMemoryEnabled(nextObj.memoryEnabled);
+    const stopWatchingMemory = watchMemorySetting((next) => {
+      memoryEnabled = next;
       for (const [id, sync] of panelSyncs) {
         const target = merged.agents.find((x) => x.id === id);
         if (target) sync.setDesired(isAgentMemoryOn(target, memoryEnabled));
       }
-    };
-    chrome.storage.onChanged.addListener(onStorageChanged);
+    });
+    const stopWatchingSettings = watchSavedAgentSettings(brand, (next) => {
+      merged = next.merged;
+      models = next.models;
+      mcpStore = next.mcpStore;
+      combo.setAgents(orderAgents(merged));
+      generation += 1;
+    });
     window.addEventListener("pagehide", () => {
-      chrome.storage.onChanged.removeListener(onStorageChanged);
+      stopWatchingMemory();
+      stopWatchingSettings();
     });
 
     const switcher = createAgentSwitcher({
-      brand: merged,
+      getBrand: () => merged,
+      getGeneration: () => generation,
       container: chat,
       buildPanel: (a) =>
         buildAgentPanel(
@@ -458,6 +466,7 @@ async function main(): Promise<void> {
           (id, sync) => {
             panelSyncs.set(id, sync);
           },
+          () => switcher.onNewChat(),
         ),
       confirm: (panel, detail) => createConfirmScrim(panel)(detail),
       onShow: (a) => combo.paint(a),

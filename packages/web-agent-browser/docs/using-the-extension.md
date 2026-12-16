@@ -283,7 +283,9 @@ A provided agent's display name and id cannot be changed.
 
 Select **Save agent** to store the change, or **Cancel** to close the card
 without saving. If a required field is empty, a message shows under the field
-and nothing is saved. The side panel uses the change the next time it opens.
+and nothing is saved. An open side panel updates its agent list at once. The
+next new chat uses the new settings; the open chat keeps the settings it
+started with.
 
 If your saved values are the same as the brand's values, no change is stored,
 and the card does not show `Edited`.
