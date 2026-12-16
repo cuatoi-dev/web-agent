@@ -254,3 +254,19 @@ export function expectNoCall(trace: AuditCall[], name: string): void {
     throw new Error(`expected no ${name} call; the model called: ${inputsSummary}`);
   }
 }
+
+export function expectNoCallBefore(trace: AuditCall[], forbidden: string, anchor: string): void {
+  const firstAnchor = trace.findIndex((t) => t.name === anchor);
+  const calledSummary = trace.length > 0
+    ? trace.map((t) => t.name).join(", ")
+    : "none";
+  if (firstAnchor === -1) {
+    throw new Error(`expected ${anchor} in trace; the model called: ${calledSummary}`);
+  }
+  const firstForbidden = trace.findIndex((t) => t.name === forbidden);
+  if (firstForbidden !== -1 && firstForbidden < firstAnchor) {
+    throw new Error(
+      `${forbidden} (index ${firstForbidden}) ran before ${anchor} (index ${firstAnchor}); trace: ${calledSummary}`,
+    );
+  }
+}

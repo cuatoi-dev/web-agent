@@ -1,4 +1,4 @@
-import { test, expect, ask, expectOrder, normalizeBrandReply, type AuditCall } from "./demo-helpers";
+import { test, expect, ask, expectOrder, expectNoCallBefore, normalizeBrandReply, type AuditCall } from "./demo-helpers";
 import { extensionWorker } from "./extension.fixture";
 
 const calls = (...names: string[]): AuditCall[] =>
@@ -34,6 +34,31 @@ test("expectOrder ignores unrelated calls between distinct names, and rejects a 
       "page_eval",
     ]),
   ).toThrow(/expected page_eval in trace/);
+});
+
+test("expectNoCallBefore passes when forbidden tool is absent or runs after anchor", () => {
+  expectNoCallBefore(calls("snapshot_page"), "page_eval", "snapshot_page");
+  expectNoCallBefore(calls("read_tabs", "snapshot_page"), "page_eval", "snapshot_page");
+  expectNoCallBefore(calls("snapshot_page", "page_eval"), "page_eval", "snapshot_page");
+  expectNoCallBefore(calls("read_tabs", "snapshot_page", "page_eval", "snapshot_page"), "page_eval", "snapshot_page");
+});
+
+test("expectNoCallBefore fails when forbidden tool runs before first anchor", () => {
+  expect(() =>
+    expectNoCallBefore(calls("page_eval", "snapshot_page"), "page_eval", "snapshot_page"),
+  ).toThrow(/page_eval \(index 0\) ran before snapshot_page \(index 1\)/);
+  expect(() =>
+    expectNoCallBefore(calls("read_tabs", "page_eval", "snapshot_page", "page_eval"), "page_eval", "snapshot_page"),
+  ).toThrow(/page_eval \(index 1\) ran before snapshot_page \(index 2\)/);
+});
+
+test("expectNoCallBefore fails when anchor is absent from trace", () => {
+  expect(() =>
+    expectNoCallBefore(calls(), "page_eval", "snapshot_page"),
+  ).toThrow(/expected snapshot_page in trace; the model called: none/);
+  expect(() =>
+    expectNoCallBefore(calls("page_eval"), "page_eval", "snapshot_page"),
+  ).toThrow(/expected snapshot_page in trace; the model called: page_eval/);
 });
 
 const PANEL_STAND_IN = (userText: string) => `<!doctype html><script>

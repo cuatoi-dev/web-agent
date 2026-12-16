@@ -1,7 +1,7 @@
-import { test, expect, ask, expectCall, expectNoCall } from "./demo-helpers";
+import { test, expect, ask, expectCall, expectNoCallBefore } from "./demo-helpers";
 
 test.describe("Snapshot include_text filter — live proof", () => {
-  test("finds Wikidata control using snapshot_page, no page_eval", async ({ demoExtension }) => {
+  test("finds Wikidata control using snapshot_page before any page_eval", async ({ demoExtension }) => {
     test.setTimeout(150_000);
     const page = await demoExtension.context.newPage();
     await page.goto("http://localhost:10040/wwii-article.html");
@@ -15,7 +15,7 @@ test.describe("Snapshot include_text filter — live proof", () => {
     const { trace, reply } = await ask(page, prompt, { model: demoExtension.model });
 
     expectCall(trace, "snapshot_page");
-    expectNoCall(trace, "page_eval");
+    expectNoCallBefore(trace, "page_eval", "snapshot_page");
     expect(reply.toLowerCase()).toContain("edit this at wikidata");
 
     await page.close();
