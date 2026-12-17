@@ -92,6 +92,8 @@ describe("docs-site bundle absence", () => {
     const outputText = result.outputFiles[0].text;
     expect(outputText).not.toContain("chartjs-");
     expect(outputText).not.toContain("chartjs.org");
+    expect(outputText).not.toContain("temporal-polyfill");
+    expect(outputText).not.toContain("ZonedDateTime");
   });
 
   it("gallery bundle has no chart.js code", async () => {
@@ -131,5 +133,7 @@ describe("docs-site bundle absence", () => {
     const outputText = result.outputFiles[0].text;
     expect(outputText).not.toContain("chartjs-");
     expect(outputText).not.toContain("chartjs.org");
+    expect(outputText).not.toContain("temporal-polyfill");
+    expect(outputText).not.toContain("ZonedDateTime");
   });
 });

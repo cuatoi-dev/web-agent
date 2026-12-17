@@ -21,7 +21,8 @@ import {
   DEFAULT_PROVIDER_ENTRY_INDEX,
   CAT_STORE_SUGGESTIONS,
 } from "./agent-panel-config";
-import { defaultBaseURLFor, LocalStorageSkillRegistry, type ToolContext } from "@cuatoi/web-agent-core";
+import { buildSystemPrompt, defaultBaseURLFor, LocalStorageSkillRegistry, type ToolContext } from "@cuatoi/web-agent-core";
+import { dateTimeCalculationSkill } from "@cuatoi/web-agent-core/date-time";
 import type { VfsToolProvider } from "@cuatoi/web-agent-vfs";
 import { chartingSkills } from "@cuatoi/web-agent-charting";
 import { ANY_MODEL_ENDPOINT_TYPE, ANY_MODEL_CHAIN } from "./any-model-chain";
@@ -313,6 +314,19 @@ describe("configureAgentPanel", () => {
       configureAgentPanel(panel, { domAccess });
       expect(panel.tools!.map((t) => t.name)).toContain("calc");
       expect(panel.skills!.map((s) => s.name)).toContain("calculation");
+    }
+  });
+
+  it("registers dateTimeCalcTool next to calcTool and dateTimeCalculationSkill in both DOM modes", () => {
+    for (const domAccess of [false, true]) {
+      const panel = makePanelStub();
+      configureAgentPanel(panel, { domAccess });
+      const toolNames = panel.tools!.map((t) => t.name);
+      expect(toolNames).toContain("date_time_calc");
+      expect(toolNames.indexOf("date_time_calc")).toBe(toolNames.indexOf("calc") + 1);
+      expect(panel.skills!.map((s) => s.name)).toContain("date_time_calculation");
+      const prompt = buildSystemPrompt({ appName: "Cat Store" }, { skills: panel.skills });
+      expect(prompt).toContain(`- date_time_calculation — ${dateTimeCalculationSkill.description}`);
     }
   });
 

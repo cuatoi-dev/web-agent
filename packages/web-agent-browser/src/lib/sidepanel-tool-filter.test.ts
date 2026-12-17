@@ -15,6 +15,10 @@ describe("sidePanelTools", () => {
     expect(namesOfSidePanel(EMPTY_BRAND)).not.toContain("show_generative_ui");
   });
 
+  it("never offers date_time_calc", () => {
+    expect(namesOfSidePanel(EMPTY_BRAND)).not.toContain("date_time_calc");
+  });
+
   it("drops every name in SIDE_PANEL_DROPPED_TOOL_NAMES and keeps core's other tools", () => {
     const names = namesOfSidePanel(EMPTY_BRAND);
     for (const dropped of SIDE_PANEL_DROPPED_TOOL_NAMES) {

@@ -103,4 +103,12 @@ describe("docs-embed hooks wiring", () => {
       log.mockRestore();
     }
   });
+
+  it("does not register date_time_calc or the date_time_calculation skill", () => {
+    const widget = document.querySelector("docs-agent-widget");
+    const bubble = widget?.bubble ?? document.querySelector("web-agent-bubble");
+    expect(bubble).not.toBeNull();
+    expect((bubble!.tools ?? []).map((t) => t.name)).not.toContain("date_time_calc");
+    expect((bubble!.skills ?? []).map((s) => s.name)).not.toContain("date_time_calculation");
+  });
 });

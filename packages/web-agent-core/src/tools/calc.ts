@@ -92,6 +92,7 @@ export const calcTool: CustomToolDef = {
     'Use calc({ expression }) for arithmetic. For a calculation with more than one step, call load_skill("calculation") first, then do the whole calculation in one calc call.',
   // A chained expression is long; let the step row wrap so the whole call stays readable.
   phraseWraps: () => true,
+  inProgressPhrase: (agent) => `${agent} is calculating…`,
   renderer: (input, result) => {
     const { expression } = input as { expression?: string };
     // Host sanitizes to inline tags (<i>, <b>, <em>, <strong>)

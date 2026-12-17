@@ -8,6 +8,7 @@ import {
   compactionTools,
   schedulerTools,
   todoTools,
+  timeTools,
 } from "./builders.js";
 import { TOOL_DEFS } from "./definitions.js";
 import { buildTools } from "./build-tools.js";
@@ -1046,6 +1047,11 @@ describe("builders", () => {
       const names = defaultTools(mockCtx()).map((t) => t.name);
       expect(names).not.toContain("sample_greeting");
       expect(names).not.toContain("sample_quick_reply");
+    });
+
+    it("keeps date_time_calc opt-in: absent from defaultTools and timeTools", () => {
+      expect(defaultTools(mockCtx()).map((t) => t.name)).not.toContain("date_time_calc");
+      expect(timeTools().map((t) => t.name)).not.toContain("date_time_calc");
     });
   });
 });

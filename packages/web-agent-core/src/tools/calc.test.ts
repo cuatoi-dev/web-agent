@@ -111,4 +111,9 @@ describe("calcTool", () => {
     expect(html).toBe("Calculated <b>5 * 5</b> → <b>25</b>");
     expect(html).not.toContain("<code>");
   });
+
+  it("has a running phrase and no finished phrase", () => {
+    expect(calcTool.inProgressPhrase!("Store assistant")).toBe("Store assistant is calculating…");
+    expect(calcTool.phrase).toBeUndefined();
+  });
 });

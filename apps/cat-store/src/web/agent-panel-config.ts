@@ -9,6 +9,7 @@ import {
   type ChatSuggestion,
 } from "@cuatoi/web-agent-lit";
 import { SPEED_PRESETS, calcTool, calculationSkill } from "@cuatoi/web-agent-core";
+import { dateTimeCalcTool, dateTimeCalculationSkill } from "@cuatoi/web-agent-core/date-time";
 import { ANY_MODEL_ENDPOINT_TYPE } from "./any-model-chain";
 import { withGatewayAuth } from "./gateway-auth";
 import { domTools, domSkills } from "@cuatoi/web-agent-dom";
@@ -212,6 +213,7 @@ function buildPanelProps(
   panel.tools = [
     ...chartingTools(),
     calcTool,
+    dateTimeCalcTool,
     addToCartTool,
     setThemeTool,
     getThemeTool,
@@ -236,6 +238,7 @@ function buildPanelProps(
   panel.skills = [
     ...coreSkills(),
     calculationSkill,
+    dateTimeCalculationSkill,
     ...chartingSkills(),
     ...(domAccess ? domSkills() : []),
     promotionsAssistantSkill,

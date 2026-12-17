@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { toolStepPhrase } from "./tool-phrases.js";
 import type { AuditEntry } from "@cuatoi/web-agent-core";
+import { dateTimeCalcTool } from "@cuatoi/web-agent-core/date-time";
 import type { ToolPhraseDef } from "./types.js";
 
 function entry(name: string, input: Record<string, unknown>, outcomeSummary: string): AuditEntry {
@@ -610,5 +611,42 @@ describe("toolStepPhrase — a step with images is finished", () => {
   it("an empty images array does not count as finished", () => {
     const e: AuditEntry = { name: "mcp_render", input: {}, outcomeSummary: "", images: [], ts: Date.now() };
     expect(toolStepPhrase(e)).toContain("is using");
+  });
+});
+
+describe("date_time_calc phrases through the tool phrase map", () => {
+  const map = new Map<string, ToolPhraseDef>([
+    [
+      "date_time_calc",
+      { phrase: dateTimeCalcTool.phrase, inProgressPhrase: dateTimeCalcTool.inProgressPhrase },
+    ],
+  ]);
+
+  it("renders the tool's own running and finished phrases, never the generic fallback", () => {
+    const finished = entry(
+      "date_time_calc",
+      { operation: "now" },
+      "2026-09-14 22:41:07 (Asia/Singapore, system timezone), Monday",
+    );
+    const running = entry("date_time_calc", { operation: "now" }, "");
+    const difference = entry(
+      "date_time_calc",
+      { operation: "difference", from: "2026-09-14T09:30", to: "2026-09-15T14:15" },
+      "result",
+    );
+    const phrases = [
+      toolStepPhrase(finished, "Whiskers", map),
+      toolStepPhrase(running, "Whiskers", map),
+      toolStepPhrase(difference, "Whiskers", map),
+    ];
+    expect(phrases[0]).toBe("Whiskers checked the date");
+    expect(phrases[1]).toBe("Whiskers is calculating dates…");
+    expect(phrases[2]).toBe(
+      "Whiskers calculated the time between 2026-09-14 09:30 and 2026-09-15 14:15",
+    );
+    for (const phrase of phrases) {
+      expect(phrase).not.toContain("used the tool date_time_calc");
+      expect(phrase).not.toContain("is using date_time_calc");
+    }
   });
 });

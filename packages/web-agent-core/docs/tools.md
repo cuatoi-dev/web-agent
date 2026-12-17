@@ -23,7 +23,7 @@ Two more, `create_skill` and `delete_skill`, are added when the host's
 their **schemas** (see below).
 
 Core also exports tools that `defaultTools(ctx)` does not include: `calcTool`
-(`calc`), and the two samples `sampleGreetingTool` and `sampleQuickReplyTool`. Add it yourself; see [The calc tool](#the-calc-tool). This page shows how tools are defined, how to wire
+(`calc`), `dateTimeCalcTool` (`date_time_calc`), and the two samples `sampleGreetingTool` and `sampleQuickReplyTool`. Add them yourself; see [The calc tool](#the-calc-tool) and [The date_time_calc tool](#the-date_time_calc-tool). This page shows how tools are defined, how to wire
 custom data sources, and a worked example from the cat-store app. For host-defined
 custom tools, see [Custom tools](./custom-tool.md).
 
@@ -512,6 +512,68 @@ line tells the model to call `load_skill("calculation")` before a multi-step
 calculation. A host that adds `calcTool` without `calculationSkill` gets a
 "skill not found" tool result on that call. `calculationSkill` is opt-in and is
 not included in `coreSkills()`.
+
+## The date_time_calc tool
+
+`dateTimeCalcTool` does date and time arithmetic in an IANA timezone, so the
+model does not count days in its own text (`src/tools/date-time-calc.ts`). It
+uses the `temporal-polyfill` package for DST-correct wall-clock math. The tool is
+on a subpath so hosts that do not use it never load `temporal-polyfill`. It is
+not part of `defaultTools(ctx)`. Add it to your tool list:
+
+```ts
+import { dateTimeCalcTool, dateTimeCalculationSkill } from "@cuatoi/web-agent-core/date-time";
+
+panel.tools = [dateTimeCalcTool];
+panel.skills = [...(panel.skills ?? []), dateTimeCalculationSkill];
+```
+
+```ts
+date_time_calc({ operation, from?, to?, date?, amount?, unit?, timezone? })
+```
+
+| Field | Type | Used by | Rule |
+|---|---|---|---|
+| `operation` | `"now"`, `"difference"`, `"add"`, `"subtract"` | all | Required. |
+| `from`, `to` | string | `difference` | Required for `difference`. |
+| `date` | string | `add`, `subtract` | Required for `add` and `subtract`. |
+| `amount` | number | `add`, `subtract` | Required for `add` and `subtract`. Must be 0 or more. Must be a whole number for `years`, `months`, `weeks` and `business_days`. |
+| `unit` | `years`, `months`, `weeks`, `days`, `hours`, `minutes`, `seconds`, `business_days` | `difference`, `add`, `subtract` | Required for `add` and `subtract`. For `difference` the default is `days`. |
+| `timezone` | IANA zone name | all | Optional. Default: the system timezone. |
+
+A field that the operation does not use returns an error that names the field.
+A missing required field returns an error with an example call.
+
+Dates are `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` or `YYYY-MM-DDTHH:mm:ss`; add `Z` or
+`±HH:mm` for an exact instant, or use `"now"`. Natural language is not accepted.
+A date without an offset is wall-clock time in `timezone`. A date with an offset
+is that instant in `timezone`.
+
+Results are one line:
+
+- `now` → `2026-09-14 22:41:07 (Asia/Singapore, system timezone), Monday`
+- `difference` → `From 2026-09-14 09:30:00 to 2026-09-15 14:15:00 (Asia/Singapore, system timezone): 28.75 hours (1 day 4 hours 45 minutes)`
+- `add` / `subtract` → `2026-01-31 00:00:00 plus 1 month is 2026-02-28 00:00:00 (Asia/Singapore, system timezone), Saturday. The day was clamped to the last day of February.`
+
+A month or year add clamps to the last day of the target month and adds the
+clamp sentence. Business days are Monday to Friday; holidays are not known, and
+business-day results add a note that says so. When `to` is before `from`, the
+difference total is negative and the breakdown is the size.
+
+Errors return `isError: true` and one line. These are the cases: a bad date
+(names the field, the value, the accepted formats and an example), an unknown
+timezone (`get_time`'s unknown-timezone message), a missing required field with
+an example call, a field the operation does not use, a negative amount, and a
+fractional amount for `years`, `months`, `weeks` or `business_days`.
+
+Add `dateTimeCalculationSkill` to `skills` together with `dateTimeCalcTool`. The
+`date_time_calc` prompt line tells the model to call
+`load_skill("date_time_calculation")` before the first call. A host that adds
+`dateTimeCalcTool` without `dateTimeCalculationSkill` gets a "skill not found"
+tool result on that call. `dateTimeCalculationSkill` is opt-in and is not
+included in `coreSkills()`.
+
+The package also exports `runDateTimeCalc` and `dateTimeCalcInputSchema`.
 
 ## Adding a custom tool
 

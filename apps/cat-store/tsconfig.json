@@ -4,6 +4,7 @@
     "baseUrl": ".",
     "paths": {
       "@cuatoi/web-agent-core": ["../../packages/web-agent-core/src"],
+      "@cuatoi/web-agent-core/date-time": ["../../packages/web-agent-core/src/date-time"],
       "@cuatoi/web-agent-lit": ["../../packages/web-agent-lit/src"],
       "@cuatoi/web-agent-lit/themes": ["../../packages/web-agent-lit/src/themes/registry"],
       "@cuatoi/web-agent-charting": ["../../packages/web-agent-charting/src"],
