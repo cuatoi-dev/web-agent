@@ -99,6 +99,7 @@ export {
 } from "./tools/definitions.js";
 export { sampleGreetingTool, sampleQuickReplyTool } from "./tools/sample-tools.js";
 export { calcTool, calcInputSchema, runCalc, MAX_CALC_EXPRESSION_LENGTH, MAX_CALC_OUTPUT_LENGTH, MAX_CALC_TIMEOUT_MS } from "./tools/calc.js";
+export { calculationSkill } from "./skills/calculation-skill.js";
 export { getTimeTool, getTimeInputSchema, runGetTime, unknownTimezoneMessage } from "./tools/get-time.js";
 export { loadToolProviders, RequiredToolProviderError } from "./tools/tool-provider.js";
 export type {

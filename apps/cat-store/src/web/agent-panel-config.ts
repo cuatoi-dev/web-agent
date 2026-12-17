@@ -8,7 +8,7 @@ import {
   type AgentChatPanel,
   type ChatSuggestion,
 } from "@cuatoi/web-agent-lit";
-import { SPEED_PRESETS, calcTool } from "@cuatoi/web-agent-core";
+import { SPEED_PRESETS, calcTool, calculationSkill } from "@cuatoi/web-agent-core";
 import { ANY_MODEL_ENDPOINT_TYPE } from "./any-model-chain";
 import { withGatewayAuth } from "./gateway-auth";
 import { domTools, domSkills } from "@cuatoi/web-agent-dom";
@@ -235,6 +235,7 @@ function buildPanelProps(
   panel.screens = [filesScreen(vfs.vfs)];
   panel.skills = [
     ...coreSkills(),
+    calculationSkill,
     ...chartingSkills(),
     ...(domAccess ? domSkills() : []),
     promotionsAssistantSkill,

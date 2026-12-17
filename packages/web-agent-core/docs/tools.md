@@ -507,6 +507,12 @@ before the tool runs and returns an `Invalid input for calc: …` error. A parse
 The package also exports `runCalc`, `calcInputSchema` and the three limit
 constants.
 
+Add `calculationSkill` to `skills` together with `calcTool`. The `calc` prompt
+line tells the model to call `load_skill("calculation")` before a multi-step
+calculation. A host that adds `calcTool` without `calculationSkill` gets a
+"skill not found" tool result on that call. `calculationSkill` is opt-in and is
+not included in `coreSkills()`.
+
 ## Adding a custom tool
 
 Custom tool authoring — including the `CustomToolDef` shape, `ToolOutcome`

@@ -307,6 +307,15 @@ describe("configureAgentPanel", () => {
     expect(block.encoding).toBeDefined();
   });
 
+  it("registers calculationSkill alongside calcTool in both DOM modes", () => {
+    for (const domAccess of [false, true]) {
+      const panel = makePanelStub();
+      configureAgentPanel(panel, { domAccess });
+      expect(panel.tools!.map((t) => t.name)).toContain("calc");
+      expect(panel.skills!.map((s) => s.name)).toContain("calculation");
+    }
+  });
+
   it("wires a LocalStorageSkillRegistry namespaced to cat-store", () => {
     const panel = makePanelStub();
     configureAgentPanel(panel, { domAccess: false });

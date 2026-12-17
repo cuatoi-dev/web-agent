@@ -10,7 +10,7 @@ export const calcInputSchema = z
   .object({
     expression: z
       .string()
-      .describe("Mathematical expression to evaluate, e.g. '2 + 2 * 10', '(15 * 3.5) / 2', or 'sqrt(144) + 5'."),
+      .describe("Mathematical expression to evaluate, e.g. '2 + 2 * 10', 'sqrt(144) + 5', or 'a = 95 * 1.08; [a, roundTo(a * 0.85, 2)]'."),
   })
   .strict();
 
@@ -86,10 +86,12 @@ export function runCalc(
 export const calcTool: CustomToolDef = {
   name: "calc",
   description:
-    "Evaluate a mathematical expression. Use this tool for accurate arithmetic calculations rather than calculating in-token.",
+    "Evaluate a mathematical expression for accurate arithmetic instead of calculating in-token. One expression can chain steps with variables and ';' and return several values as an array. Power is ^ or pow(a, b).",
   inputSchema: calcInputSchema,
   promptSnippet:
-    "Use calc({ expression }) for arithmetic operations, formula evaluations, and precise mathematical calculations.",
+    'Use calc({ expression }) for arithmetic. For a calculation with more than one step, call load_skill("calculation") first, then do the whole calculation in one calc call.',
+  // A chained expression is long; let the step row wrap so the whole call stays readable.
+  phraseWraps: () => true,
   renderer: (input, result) => {
     const { expression } = input as { expression?: string };
     // Host sanitizes to inline tags (<i>, <b>, <em>, <strong>)
