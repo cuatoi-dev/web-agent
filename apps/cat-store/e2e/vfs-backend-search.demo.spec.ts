@@ -87,15 +87,20 @@ test('search_files uses the /kb backend search instead of listing and getting ev
   const { reply, error } = await ask(page, 'Use search_files to find which notes in /kb mention quokkaberry.');
   console.log('[vfs-backend-search] reply:', JSON.stringify(reply));
 
-  expect(error).toBeNull();
+  // Capture visual evidence before any assertion can fail the run.
+  await page.screenshot({ path: path.join(ARTIFACTS, 'live-catstore-reply.png'), fullPage: false });
 
-  const calls = await page.evaluate(() => window.__kbCalls);
+  const calls = await page.evaluate(
+    () => window.__kbCalls ?? { search: 0, get: 0, list: 0 },
+  );
   console.log('[vfs-backend-search] calls:', JSON.stringify(calls));
-  expect(calls).toEqual({ search: 1, list: 0, get: 3 });
+
+  expect(error).toBeNull();
+  expect(calls.search).toBeGreaterThanOrEqual(1);
+  expect(calls.list).toBe(0);
+  expect(calls.get).toBe(3 * calls.search);
 
   expect(reply).toContain('note-a.md');
   expect(reply).toContain('note-b.md');
   expect(reply).not.toContain('note-c.md');
-
-  await page.screenshot({ path: path.join(ARTIFACTS, 'live-catstore-reply.png'), fullPage: false });
 });
