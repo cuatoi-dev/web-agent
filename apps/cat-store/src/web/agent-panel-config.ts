@@ -231,6 +231,7 @@ function buildPanelProps(
   const vfs = vfsTools({
     mounts: {
       "/store": storeBackend,
+      ...(window.__WA_EXTRA_VFS_MOUNTS__ ?? {}),
     },
     ...(memory ? { memory: true } : {}),
   });

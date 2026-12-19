@@ -211,6 +211,7 @@ interface VfsBackend {
   list(relDir: string): Promise<VfsEntry[]>;
   set?(rel: string, file: VfsFile): Promise<void>;   // absent = read-only
   delete?(rel: string): Promise<void>;                // absent = cannot delete
+  search?(query: VfsSearchQuery): Promise<VfsSearchResult>; // absent = browser scan
 }
 ```
 
@@ -219,6 +220,48 @@ or a scratch mount), `StorageBackend(storage, prefix)` (a `Storage` object,
 namespaced by `prefix` so two mounts on the same storage never collide) and
 `DirectoryBackend(handle, { writable })` (a folder on the user's disk, see
 below).
+
+### Backend search
+
+Implement `search?(query: VfsSearchQuery): Promise<VfsSearchResult>` when a
+mount is backed by a database or search index and you want `search_files` to
+query it instead of downloading every file through `list` and `get`.
+
+```ts
+interface VfsSearchQuery {
+  pattern: string;
+  caseInsensitive: boolean;
+  multiline: boolean;
+  path: string;
+  glob?: string;
+  maxFiles?: number;
+}
+
+interface VfsSearchResult {
+  exact: boolean;
+  truncated: boolean;
+  files: Array<{ path: string; mtimeMs: number; lines?: string[] }>;
+}
+```
+
+- **Two modes.** Return `exact: false` to supply candidate files (`path` and
+  `mtimeMs`); the tool calls `get` and runs the regular expression on each
+  candidate. Return `exact: true` with `lines` populated to skip `get`; the tool
+  runs the regular expression directly on `lines`. If an `exact: true` entry
+  omits `lines`, the tool falls back to `get` for that file.
+- **Glob and truncation.** `query.glob` is a hint only; `search_files` always
+  re-applies the glob with `picomatch`. Set `truncated: true` when more files
+  matched than `query.maxFiles` so `search_files` appends the pagination notice.
+- **Errors.** Do not swallow search failures; a rejected `search` call fails the
+  tool with its error message instead of silently scanning in the browser.
+- **Choosing a mode by backend:**
+  - Full-text index or SQL database: extract literal fragments of 3 or more
+    characters from `pattern` and return candidate files (`exact: false`).
+  - Object store (for example S3): leave `search` out unless you maintain a side
+    index.
+  - In-memory or browser storage backends: leave `search` out.
+  - Node service with files on disk: read matching files on the server and return
+    `exact: true` with `lines`.
 
 ## Read before write
 

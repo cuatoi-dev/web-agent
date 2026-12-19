@@ -1,10 +1,11 @@
 import type { CustomToolDef, ToolOutcome } from "@cuatoi/web-agent-core";
 import picomatch from "picomatch";
-import type { VfsMount, VfsResolvedEntry } from "../types.js";
-import { filesUnder, resolve } from "../mounts.js";
+import type { VfsMount, VfsSearchQuery } from "../types.js";
+import { mountRelBase, resolve } from "../mounts.js";
 import { entryOf } from "../backends/memory.js";
 import { normalize, VfsPathError } from "../paths.js";
 import { SEARCH_FILES_DESCRIPTION, SEARCH_FILES_SCHEMA } from "./schemas.js";
+import type { SearchCandidate } from "./search-files.types.js";
 
 function fail(content: string): ToolOutcome {
   return { content, isError: true };
@@ -48,26 +49,66 @@ export function searchFilesTool(mounts: VfsMount[]): CustomToolDef {
         return fail(err instanceof VfsPathError ? err.message : String(err));
       }
 
+      const mode = typeof input.output_mode === "string" ? input.output_mode : "files_with_matches";
+      const limit = typeof input.head_limit === "number" ? input.head_limit : 250;
+      const off = typeof input.offset === "number" ? input.offset : 0;
+      const globPattern = typeof input.glob === "string" && input.glob.length > 0 ? input.glob : undefined;
+
       const { mount, rel } = resolve(mounts, base);
-      let files: VfsResolvedEntry[];
-      const singleFile = mount && rel ? await mount.backend.get(rel) : undefined;
+      let files: SearchCandidate[] = [];
+      let anyTruncated = false;
+      const singleFile = mount && rel && rel !== "/" ? await mount.backend.get(rel) : undefined;
       if (mount && rel && singleFile) {
-        files = [{ abs: base, mount, rel, ...entryOf(rel, singleFile) }];
+        files = [{
+          abs: base,
+          mount,
+          rel,
+          ...entryOf(rel, singleFile),
+          lines: singleFile.encoding === "utf8" ? singleFile.content.split("\n") : undefined,
+        }];
       } else {
-        files = await filesUnder(mounts, base);
+        const maxFiles = mode === "files_with_matches" && limit > 0 ? off + limit : undefined;
+        for (const m of mounts) {
+          const relBase = mountRelBase(m, base);
+          if (!relBase) continue;
+          if (typeof m.backend.search === "function") {
+            const query: VfsSearchQuery = {
+              pattern,
+              caseInsensitive,
+              multiline,
+              path: relBase,
+              ...(globPattern !== undefined ? { glob: globPattern } : {}),
+              ...(maxFiles !== undefined ? { maxFiles } : {}),
+            };
+            const res = await m.backend.search(query);
+            anyTruncated = anyTruncated || res.truncated;
+            for (const f of res.files) {
+              files.push({
+                abs: m.prefix + f.path,
+                mount: m,
+                rel: f.path,
+                mtimeMs: f.mtimeMs,
+                encoding: "utf8",
+                lines: res.exact && Array.isArray(f.lines) ? f.lines : undefined,
+              });
+            }
+          } else {
+            const list = await m.backend.list(relBase);
+            for (const e of list) {
+              files.push({ abs: m.prefix + e.path, mount: m, rel: e.path, ...e });
+            }
+          }
+        }
       }
 
       files = files.filter((f) => f.encoding === "utf8");
 
-      if (typeof input.glob === "string" && input.glob.length > 0) {
-        const globPattern = input.glob;
+      if (globPattern !== undefined) {
         const gm = picomatch(globPattern, { dot: true, basename: !globPattern.includes("/") });
         files = files.filter((f) => gm(relative(base, f.abs)));
       }
 
       files.sort((a, b) => b.mtimeMs - a.mtimeMs || a.abs.localeCompare(b.abs));
-
-      const mode = typeof input.output_mode === "string" ? input.output_mode : "files_with_matches";
       const before = typeof input["-B"] === "number"
         ? input["-B"]
         : typeof input["-C"] === "number"
@@ -90,10 +131,17 @@ export function searchFilesTool(mounts: VfsMount[]): CustomToolDef {
       let filesMatched = 0;
 
       for (const f of files) {
-        const record = await f.mount.backend.get(f.rel);
-        if (!record || record.encoding !== "utf8") continue;
-        const text = record.content;
-        const lines = text.split("\n");
+        let text: string;
+        let lines: string[];
+        if (f.lines !== undefined) {
+          lines = f.lines;
+          text = lines.join("\n");
+        } else {
+          const record = await f.mount.backend.get(f.rel);
+          if (!record || record.encoding !== "utf8") continue;
+          text = record.content;
+          lines = text.split("\n");
+        }
 
         const hitLines: number[] = [];
         const lineMatchesMap = new Map<number, string[]>();
@@ -188,8 +236,6 @@ export function searchFilesTool(mounts: VfsMount[]): CustomToolDef {
         return { content: "No matches found." };
       }
 
-      const limit = typeof input.head_limit === "number" ? input.head_limit : 250;
-      const off = typeof input.offset === "number" ? input.offset : 0;
       const page = limit === 0 ? items.slice(off) : items.slice(off, off + limit);
 
       if (page.length === 0 && off > 0) {
@@ -197,7 +243,7 @@ export function searchFilesTool(mounts: VfsMount[]): CustomToolDef {
       }
 
       let out = page.join("\n");
-      if (page.length < items.length - off) {
+      if (page.length < items.length - off || anyTruncated) {
         out += `\n[Showing results with pagination = limit: ${limit}, offset: ${off}]`;
       }
       return { content: out };

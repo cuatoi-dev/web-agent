@@ -37,5 +37,7 @@ declare global {
     /** memory-skills.mock.spec.ts: the system prompt of every model call, in
      *  order. */
     __SYSTEM_PROMPTS__?: string[];
+    /** vfs-backend-search.demo.spec.ts: backend call counters for the /kb mount. */
+    __kbCalls?: { search: number; get: number; list: number };
   }
 }

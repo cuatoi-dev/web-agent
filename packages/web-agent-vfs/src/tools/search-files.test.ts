@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { buildTools } from "@cuatoi/web-agent-core";
 import type { ToolContext } from "@cuatoi/web-agent-core";
 import { searchFilesTool } from "./search-files.js";
 import { MemoryBackend } from "../backends/memory.js";
 import type { VfsMount } from "../types.js";
+import type { VfsBackend, VfsSearchFile, VfsSearchQuery, VfsSearchResult } from "../index.js";
 
 const ctx = { sessionId: "s1" } as unknown as ToolContext;
 
@@ -226,5 +228,291 @@ describe("search_files long lines", () => {
     expect((await tool.execute({ pattern: "match", output_mode: "count" }, ctx)).content).toBe(
       "/home/agent/log.txt:1\nFound 1 matches in 1 files.",
     );
+  });
+});
+
+describe("search_files backend search", () => {
+  const file = (content: string, mtimeMs = 1) => ({
+    content,
+    encoding: "utf8" as const,
+    mimeType: "text/plain",
+    mtimeMs,
+  });
+
+  function withSearch(
+    base: VfsBackend,
+    search: (query: VfsSearchQuery) => Promise<VfsSearchResult>,
+  ): VfsBackend {
+    return { ...base, search };
+  }
+
+  it("matches the plain scan output in candidate mode across all modes and flags", async () => {
+    const plain = MemoryBackend();
+    await plain.set!("/a.md", file("alpha match\nbeta\nmatch again", 100));
+    await plain.set!("/b.md", file("no hit here\ngamma match", 200));
+    await plain.set!("/c.md", file("start\nend", 50));
+    await plain.set!("/d.md", file("delta match", 300));
+
+    const allFiles: VfsSearchFile[] = (await plain.list("/")).map((e) => ({
+      path: e.path,
+      mtimeMs: e.mtimeMs,
+    }));
+    const searched = withSearch(plain, () =>
+      Promise.resolve({
+        exact: false,
+        truncated: false,
+        files: allFiles,
+      }),
+    );
+
+    const plainTool = searchFilesTool([{ prefix: "/home/agent", backend: plain }]);
+    const searchTool = searchFilesTool([{ prefix: "/home/agent", backend: searched }]);
+
+    const cases = [
+      { pattern: "match" },
+      { pattern: "match", output_mode: "content" },
+      { pattern: "match", output_mode: "count" },
+      { pattern: "match", output_mode: "content", "-o": true },
+      { pattern: "match", output_mode: "content", "-A": 1 },
+      { pattern: "match", output_mode: "content", "-B": 1 },
+      { pattern: "match", output_mode: "content", "-C": 1 },
+      { pattern: "start.*end", multiline: true, output_mode: "content" },
+      { pattern: "match", head_limit: 2, offset: 1 },
+    ];
+    for (const input of cases) {
+      expect((await searchTool.execute(input, ctx)).content).toBe(
+        (await plainTool.execute(input, ctx)).content,
+      );
+    }
+  });
+
+  it("drops a candidate whose content has no match", async () => {
+    const base = MemoryBackend();
+    await base.set!("/hit.md", file("foobar", 200));
+    await base.set!("/miss.md", file("nothing here", 100));
+    const searched = withSearch(base, () =>
+      Promise.resolve({
+        exact: false,
+        truncated: false,
+        files: [
+          { path: "/hit.md", mtimeMs: 200 },
+          { path: "/miss.md", mtimeMs: 100 },
+        ],
+      }),
+    );
+    const tool = searchFilesTool([{ prefix: "/home/agent", backend: searched }]);
+
+    const out = await tool.execute({ pattern: "foobar" }, ctx);
+    expect(out.content).toBe("/home/agent/hit.md");
+  });
+
+  it("exact mode makes no get calls and matches scan output", async () => {
+    const content = "first match\nsecond line";
+    const base = MemoryBackend();
+    await base.set!("/a.txt", file(content, 100));
+    let getCalls = 0;
+    const searched: VfsBackend = {
+      list: () => Promise.resolve([]),
+      get: () => {
+        getCalls += 1;
+        return Promise.reject(new Error("get must not be called"));
+      },
+      search: () =>
+        Promise.resolve({
+          exact: true,
+          truncated: false,
+          files: [{ path: "/a.txt", mtimeMs: 100, lines: content.split("\n") }],
+        }),
+    };
+
+    const plainTool = searchFilesTool([{ prefix: "/home/agent", backend: base }]);
+    const searchTool = searchFilesTool([{ prefix: "/home/agent", backend: searched }]);
+
+    for (const input of [
+      { pattern: "match", path: "/home/agent" },
+      { pattern: "match", path: "/", output_mode: "content" },
+    ]) {
+      expect((await searchTool.execute(input, ctx)).content).toBe(
+        (await plainTool.execute(input, ctx)).content,
+      );
+    }
+    expect(getCalls).toBe(0);
+  });
+
+  it("exact result without lines falls back to get", async () => {
+    const base = MemoryBackend();
+    await base.set!("/a.txt", file("hello match", 100));
+    let getCalls = 0;
+    const searched: VfsBackend = {
+      list: () => Promise.resolve([]),
+      get: (rel) => {
+        getCalls += 1;
+        return base.get(rel);
+      },
+      search: () =>
+        Promise.resolve({
+          exact: true,
+          truncated: false,
+          files: [{ path: "/a.txt", mtimeMs: 100 }],
+        }),
+    };
+    const tool = searchFilesTool([{ prefix: "/home/agent", backend: searched }]);
+
+    const out = await tool.execute({ pattern: "match", path: "/" }, ctx);
+    expect(out.content).toBe("/home/agent/a.txt");
+    expect(getCalls).toBe(1);
+  });
+
+  it("merges searchable and plain mounts newest-first then by path", async () => {
+    const kb = MemoryBackend();
+    await kb.set!("/a.md", file("match a", 200));
+    await kb.set!("/c.md", file("match c", 100));
+    let kbListCalls = 0;
+    const kbSearched: VfsBackend = {
+      ...kb,
+      list: (rel) => {
+        kbListCalls += 1;
+        return kb.list(rel);
+      },
+      search: () =>
+        Promise.resolve({
+          exact: false,
+          truncated: false,
+          files: [
+            { path: "/a.md", mtimeMs: 200 },
+            { path: "/c.md", mtimeMs: 100 },
+          ],
+        }),
+    };
+    const home = MemoryBackend();
+    await home.set!("/b.md", file("match b", 150));
+    await home.set!("/d.md", file("match d", 100));
+
+    const tool = searchFilesTool([
+      { prefix: "/kb", backend: kbSearched },
+      { prefix: "/home/agent", backend: home },
+    ]);
+    const out = await tool.execute({ pattern: "match", path: "/" }, ctx);
+    expect(out.content).toBe(
+      ["/kb/a.md", "/home/agent/b.md", "/home/agent/d.md", "/kb/c.md"].join("\n"),
+    );
+    expect(kbListCalls).toBe(0);
+  });
+
+  it("propagates a search rejection as a tool error without listing", async () => {
+    let listCalls = 0;
+    const searched: VfsBackend = {
+      get: () => Promise.resolve(undefined),
+      list: () => {
+        listCalls += 1;
+        return Promise.resolve([]);
+      },
+      search: () => Promise.reject(new Error("index unavailable")),
+    };
+    const tool = searchFilesTool([{ prefix: "/home/agent", backend: searched }]);
+    const ac = new AbortController();
+    const coreCtx = { app: { appName: "test" }, signal: ac.signal } as unknown as ToolContext;
+    const { executors } = buildTools(coreCtx, [tool]);
+
+    const result = await executors.search_files({ pattern: "x", path: "/" }, { toolCallId: "t1" });
+    expect(result).toEqual({ content: "index unavailable", isError: true });
+    expect(listCalls).toBe(0);
+  });
+
+  it("sends mount-relative path, glob and flags, and sets maxFiles only for files_with_matches", async () => {
+    const queries: VfsSearchQuery[] = [];
+    const base = MemoryBackend();
+    await base.set!("/a.md", file("match", 100));
+    const searched = withSearch(base, (query) => {
+      queries.push(query);
+      return Promise.resolve({
+        exact: false,
+        truncated: false,
+        files: [{ path: "/a.md", mtimeMs: 100 }],
+      } satisfies VfsSearchResult);
+    });
+    const tool = searchFilesTool([{ prefix: "/kb", backend: searched }]);
+
+    await tool.execute({ pattern: "match", path: "/kb" }, ctx);
+    await tool.execute({ pattern: "match", path: "/" }, ctx);
+    await tool.execute({ pattern: "match", path: "/kb/sub" }, ctx);
+    await tool.execute(
+      { pattern: "match", path: "/kb", glob: "*.md", "-i": true, multiline: true },
+      ctx,
+    );
+    await tool.execute({ pattern: "match", path: "/kb", head_limit: 10, offset: 5 }, ctx);
+    await tool.execute({ pattern: "match", path: "/kb", head_limit: 0 }, ctx);
+    await tool.execute({ pattern: "match", path: "/kb", output_mode: "content" }, ctx);
+    await tool.execute({ pattern: "match", path: "/kb", output_mode: "count" }, ctx);
+
+    expect(queries.map((q) => q.path)).toEqual(["/", "/", "/sub", "/", "/", "/", "/", "/"]);
+    expect(queries[3]).toMatchObject({ glob: "*.md", caseInsensitive: true, multiline: true });
+    expect(queries[0]).not.toHaveProperty("glob");
+    expect(queries[4].maxFiles).toBe(15);
+    expect(queries[5]).not.toHaveProperty("maxFiles");
+    expect(queries[6]).not.toHaveProperty("maxFiles");
+    expect(queries[7]).not.toHaveProperty("maxFiles");
+  });
+
+  it("appends the pagination notice when truncated is true even if the page is full", async () => {
+    const base = MemoryBackend();
+    await base.set!("/a.md", file("match", 100));
+    const searched = withSearch(base, () =>
+      Promise.resolve({
+        exact: false,
+        truncated: true,
+        files: [{ path: "/a.md", mtimeMs: 100 }],
+      }),
+    );
+    const tool = searchFilesTool([{ prefix: "/home/agent", backend: searched }]);
+
+    const out = await tool.execute({ pattern: "match", head_limit: 10, offset: 0 }, ctx);
+    expect(out.content).toBe(
+      "/home/agent/a.md\n[Showing results with pagination = limit: 10, offset: 0]",
+    );
+  });
+
+  it("re-applies glob and drops returned files that do not match", async () => {
+    const base = MemoryBackend();
+    await base.set!("/a.md", file("match", 200));
+    await base.set!("/b.txt", file("match", 100));
+    const searched = withSearch(base, () =>
+      Promise.resolve({
+        exact: false,
+        truncated: false,
+        files: [
+          { path: "/a.md", mtimeMs: 200 },
+          { path: "/b.txt", mtimeMs: 100 },
+        ],
+      }),
+    );
+    const tool = searchFilesTool([{ prefix: "/home/agent", backend: searched }]);
+
+    const out = await tool.execute({ pattern: "match", glob: "*.md" }, ctx);
+    expect(out.content).toBe("/home/agent/a.md");
+  });
+
+  it("single-file path calls get once and never search", async () => {
+    const base = MemoryBackend();
+    await base.set!("/note.md", file("match here", 100));
+    let getCalls = 0;
+    let searchCalls = 0;
+    const searched: VfsBackend = {
+      list: () => Promise.resolve([]),
+      get: (rel) => {
+        getCalls += 1;
+        return base.get(rel);
+      },
+      search: () => {
+        searchCalls += 1;
+        return Promise.resolve({ exact: false, truncated: false, files: [] });
+      },
+    };
+    const tool = searchFilesTool([{ prefix: "/kb", backend: searched }]);
+
+    const out = await tool.execute({ pattern: "match", path: "/kb/note.md" }, ctx);
+    expect(out.content).toBe("/kb/note.md");
+    expect(getCalls).toBe(1);
+    expect(searchCalls).toBe(0);
   });
 });

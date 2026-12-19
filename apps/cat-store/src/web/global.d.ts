@@ -6,6 +6,7 @@ import type { GenuiScreenshotResult } from "../shared/genui-screenshot";
 import type { McpServerConfig } from "@cuatoi/web-agent-mcp";
 import type { MockScript } from "@cuatoi/web-agent-lit";
 import type { DataSourceProvider } from "@cuatoi/web-agent-core";
+import type { VfsBackend } from "@cuatoi/web-agent-vfs";
 import type { GenuiChartsReadyResult } from "../shared/genui-chart";
 
 declare global {
@@ -15,6 +16,8 @@ declare global {
     __WA_MOCK_SCRIPT__?: MockScript;
     /** Extra MCP servers injected by a spec before the panel loads. */
     __WA_EXTRA_MCP_SERVERS__?: McpServerConfig[];
+    /** Extra VFS mounts injected by a spec before the panel loads. */
+    __WA_EXTRA_VFS_MOUNTS__?: Record<string, VfsBackend>;
     /** Generative-UI test channel, installed by agent-page.ts. */
     __WA_GENUI_MOUNT__?: (source: string) => Promise<void>;
     __WA_GENUI_DRAIN__?: () => GenuiDiagnostic[];

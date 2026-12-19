@@ -20,7 +20,7 @@ import { attachFolderProvider } from "./attach-folder-provider.js";
 import { saveToolResult, TOOL_RESULT_DIR } from "./tool-results.js";
 import { memoryBlocks, MEMORY_PROMPT_SNIPPET, resolveMemoryOptions } from "./user-memory.js";
 
-export type { MemoryOptions, ResolvedMemory, VfsBackend, VfsEntry, VfsFile, VfsHandle, VfsMountInfo, VfsOptions, VfsResolvedEntry, VfsToolProvider } from "./types.js";
+export type { MemoryOptions, ResolvedMemory, VfsBackend, VfsEntry, VfsFile, VfsHandle, VfsMountInfo, VfsOptions, VfsResolvedEntry, VfsSearchFile, VfsSearchQuery, VfsSearchResult, VfsToolProvider } from "./types.js";
 export type { FolderStore, SavedFolder } from "./attach-folder-provider.types.js";
 export { memorySkills } from "./memory-skills.js";
 export { MemoryBackend } from "./backends/memory.js";

@@ -37,6 +37,44 @@ export interface VfsBackend {
   list(relDir: string): Promise<VfsEntry[]>;
   set?(rel: string, file: VfsFile): Promise<void>;
   delete?(rel: string): Promise<void>;
+  /** Absent = search_files scans this mount in the browser, as today. */
+  search?(query: VfsSearchQuery): Promise<VfsSearchResult>;
+}
+
+/** What `search_files` asks a backend. Paths are mount-relative. */
+export interface VfsSearchQuery {
+  /** JavaScript RegExp source, exactly as the agent gave it. */
+  pattern: string;
+  caseInsensitive: boolean;
+  multiline: boolean;
+  /** Mount-relative folder; "/" for the whole mount. */
+  path: string;
+  /** Hint only; the tool always re-applies it with picomatch. */
+  glob?: string;
+  /** `files_with_matches` mode only: `offset + head_limit`; absent when
+   *  `head_limit` is 0 or in `content`/`count` mode. */
+  maxFiles?: number;
+}
+
+/** Result returned by `VfsBackend.search`. */
+export interface VfsSearchResult {
+  /** false: candidates (tool calls `get` + RegExp on each); true: `lines`
+   *  given (tool runs RegExp on them with no `get`). */
+  exact: boolean;
+  /** true: more files matched than `maxFiles`; tool adds the pagination
+   *  notice. */
+  truncated: boolean;
+  files: VfsSearchFile[];
+}
+
+/** One file returned by `VfsBackend.search`. */
+export interface VfsSearchFile {
+  /** Mount-relative, starts with "/". */
+  path: string;
+  /** Keeps newest-first sort order across mounts. */
+  mtimeMs: number;
+  /** Exact mode only: the whole file split into lines. */
+  lines?: string[];
 }
 
 /** One row of the mount table. `prefix` is a normalised absolute path. */

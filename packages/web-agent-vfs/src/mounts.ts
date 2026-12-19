@@ -78,19 +78,25 @@ export async function isFolder(m: VfsMount, rel: string): Promise<boolean> {
   return entries.some((e) => e.path.startsWith(rel + "/"));
 }
 
+/** Mount-relative base path for `base` (normalized absolute path), or `null`
+ *  when `m` does not cover or sit inside `base`. */
+export function mountRelBase(m: VfsMount, base: string): string | null {
+  if (m.prefix === base || m.prefix.startsWith(base + "/") || base === "/") {
+    return "/";
+  }
+  if (base.startsWith(m.prefix + "/")) {
+    return base.slice(m.prefix.length);
+  }
+  return null;
+}
+
 /** Every file at or under `base`, across all mounts covering or inside `base`.
  *  `base` is a normalized absolute path. */
 export async function filesUnder(mounts: VfsMount[], base: string): Promise<VfsResolvedEntry[]> {
   const entries: VfsResolvedEntry[] = [];
   for (const m of mounts) {
-    let relBase: string;
-    if (m.prefix === base || m.prefix.startsWith(base + "/") || base === "/") {
-      relBase = "/";
-    } else if (base.startsWith(m.prefix + "/")) {
-      relBase = base.slice(m.prefix.length);
-    } else {
-      continue;
-    }
+    const relBase = mountRelBase(m, base);
+    if (!relBase) continue;
     const list = await m.backend.list(relBase);
     for (const e of list) {
       entries.push({
