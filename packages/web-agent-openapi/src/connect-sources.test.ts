@@ -414,3 +414,34 @@ async function connectSources(
 ): Promise<ConnectApiSourcesResult> {
   return connectApiSources(sources, { baseUrl: options?.baseUrl });
 }
+describe("connectApiSources — a missing requestBody $ref", () => {
+  const BROKEN = {
+    openapi: "3.0.0",
+    paths: {
+      "/cats": {
+        post: { operationId: "createCat", requestBody: { $ref: "#/components/requestBodies/X" } },
+      },
+    },
+  };
+  const source = (required: boolean) =>
+    cfg("broken", required, {
+      operations: ["createCat"],
+      fetch: vi.fn(() => Promise.resolve(new Response(JSON.stringify(BROKEN)))),
+    });
+  const MESSAGE = 'operation createCat: unresolved $ref "#/components/requestBodies/X"';
+
+  it("fails the session load when the source is required", async () => {
+    const error: unknown = await connectApiSources([source(true)]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiRequiredSourceError);
+    expect((error as Error).message).toContain(MESSAGE);
+  });
+
+  it("warns and skips the source when it is optional", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await connectApiSources([source(false)]);
+    expect(result.tools).toEqual([]);
+    expect(result.failures).toHaveLength(1);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(MESSAGE), expect.any(Error));
+    warnSpy.mockRestore();
+  });
+});

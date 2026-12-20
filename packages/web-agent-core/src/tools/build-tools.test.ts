@@ -378,6 +378,44 @@ describe("custom tools with a raw JSON Schema inputSchema", () => {
     };
   }
 
+  const toolWithSchema = (name: string, inputSchema: object): CustomToolDef => ({
+    name,
+    description: name,
+    inputSchema: inputSchema as JsonSchemaObject,
+    execute: () => Promise.resolve({ content: "ok" }),
+  });
+  const thrownBy = (def: CustomToolDef): unknown => {
+    try {
+      buildTools(mockCtx(), [def]);
+    } catch (err: unknown) {
+      return err;
+    }
+    return undefined;
+  };
+
+  it("throws a cycle error naming the tool on a self-referential inputSchema", () => {
+    const schema = { type: "object", properties: {} as Record<string, unknown> };
+    schema.properties.self = schema;
+    const error = thrownBy(toolWithSchema("self_cycle", schema));
+    expect(error).not.toBeInstanceOf(RangeError);
+    expect((error as Error).message).toBe('tool "self_cycle": input schema contains a cycle');
+  });
+
+  it("throws a cycle error naming the tool on a mutually cyclic inputSchema", () => {
+    const a = { type: "object", properties: {} as Record<string, unknown> };
+    const b = { type: "object", properties: { a } as Record<string, unknown> };
+    a.properties.b = b;
+    const error = thrownBy(toolWithSchema("mutual_cycle", a));
+    expect(error).not.toBeInstanceOf(RangeError);
+    expect((error as Error).message).toBe('tool "mutual_cycle": input schema contains a cycle');
+  });
+
+  it("allows a shared subschema object that is not a cycle", () => {
+    const shared = { type: "string" };
+    const schema = { type: "object", properties: { first: shared, second: shared } };
+    expect(buildTools(mockCtx(), [toolWithSchema("dag", schema)]).tools).toHaveLength(1);
+  });
+
   it("registers a JSON-Schema tool and strips $schema", () => {
     const ctx = mockCtx();
     const execute: ExecuteMock = vi.fn();

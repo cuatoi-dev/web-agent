@@ -1,18 +1,17 @@
 /**
  * Local-only JSON Pointer `$ref` resolution for a single OpenAPI document.
  *
- * WHY THIS EXISTS: this package must install in an airgapped internal registry
- * where `@scalar/openapi-parser` is not published at all. This module replaces
- * the one `dereference(doc)` call that package used to provide.
+ * WHY THIS EXISTS: this package ships with a single runtime dependency
+ * (`@cuatoi/web-agent-core`) and no third-party OpenAPI parser. This module
+ * resolves local `$ref` pointers without fetching external documents.
  *
- * WHY IT IS AIRGAP-SAFE: a `$ref` is followed only when it starts with `#`, and
+ * WHY IT IS AIRGAP-SAFE: a `$ref` is followed only when it starts with `#/`, and
  * it is resolved against the same in-memory document. There is no `fetch`, no
  * `import()`, no file API and no URL handling anywhere in this file, so an
  * external reference cannot be followed. That is a property of the code, not of
- * how it is configured. A ref that is not local — an `https://` URL, another
- * file, or a pointer that addresses nothing — is left in the document exactly as
- * written. `findUnresolvedRef` in `parse-openapi.ts` is what rejects one that a
- * whitelisted operation reaches.
+ * how it is configured. `resolveSchema` and `resolveRefObject` throw when a
+ * whitelisted operation reaches an external or unresolved `$ref`.
+ * `resolveLocalRefs` leaves external or unresolved refs in place.
  *
  * ATTRIBUTION: the resolution algorithm (the `$ref` follow loop with its key
  * merge, the visited-object set, the local/external split, and the JSON Pointer
@@ -45,32 +44,8 @@
 
 import type { JsonRecord } from "./types.js";
 
-function isObjectLike(value: unknown): boolean {
-  return typeof value === "object" && value !== null;
-}
-
-/**
- * Deep copy of a JSON document, so the caller's object is never mutated —
- * matching what the previous parser did with `structuredClone`.
- *
- * Hand-written rather than calling `structuredClone` so this module assumes
- * nothing about the host environment; the package ships to browsers we do not
- * choose. The input always comes from `response.json()` in
- * `fetchOpenApiDocument`, so it is plain JSON data with no cycles and no
- * non-cloneable values.
- */
-function cloneJson<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return (value as unknown[]).map((entry) => cloneJson(entry)) as unknown as T;
-  }
-  if (isObjectLike(value)) {
-    const copy: JsonRecord = {};
-    for (const [key, entry] of Object.entries(value as JsonRecord)) {
-      copy[key] = cloneJson(entry);
-    }
-    return copy as unknown as T;
-  }
-  return value;
+function isObjectLike(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -86,17 +61,32 @@ function pointerSegments(pointer: string): string[] {
   return pointer.split("/").slice(1).map(unescapePointerSegment);
 }
 
+/** Last unescaped segment of a local JSON Pointer, e.g. `"#/components/schemas/Node"` -> `"Node"`. */
+function pointerName(ref: string): string {
+  try {
+    const segments = pointerSegments(ref.slice(1));
+    return segments[segments.length - 1] ?? ref;
+  } catch {
+    const parts = ref.split("/");
+    return parts[parts.length - 1] ?? ref;
+  }
+}
+
 /**
- * Resolve a local pointer against the document root. Returns `undefined` when
- * the ref is not local, or when the pointer addresses nothing — in both cases
- * the caller leaves the `$ref` in place.
+ * Resolve a local JSON Pointer (`"#/..."`) against `root`. Returns `undefined`
+ * when the ref does not start with `"#/"`, when the pointer addresses nothing,
+ * or when percent-decoding fails.
  */
 function resolveLocalPointer(ref: string, root: unknown): unknown {
-  // Not local: another file or an absolute URL. Never followed, never fetched.
-  if (!ref.startsWith("#")) return undefined;
+  // Not local: another file, an absolute URL, or bare "#". Never followed, never fetched.
+  if (!ref.startsWith("#/")) return undefined;
   try {
     return pointerSegments(ref.slice(1)).reduce<unknown>((accumulator, key) => {
-      if (!isObjectLike(accumulator) || !(key in (accumulator as object))) {
+      if (
+        typeof accumulator !== "object" ||
+        accumulator === null ||
+        !Object.prototype.hasOwnProperty.call(accumulator, key)
+      ) {
         throw new Error("unresolved pointer");
       }
       return (accumulator as JsonRecord)[key];
@@ -107,46 +97,102 @@ function resolveLocalPointer(ref: string, root: unknown): unknown {
   }
 }
 
-function resolveInto(node: unknown, root: unknown, visited: Set<object>): void {
-  if (!isObjectLike(node)) return;
-  const object = node as JsonRecord;
-  if (visited.has(object)) return;
-  visited.add(object);
-
-  // Follow a chain of refs (`A` -> `B` -> a concrete schema). `followed` stops a
-  // chain that loops back on itself from spinning forever.
-  const followed = new Set<string>();
-  while (typeof object["$ref"] === "string") {
-    const ref = object["$ref"];
-    if (followed.has(ref)) {
-      delete object["$ref"];
-      break;
-    }
-    followed.add(ref);
-    const target = resolveLocalPointer(ref, root);
-    // External, or a pointer that addresses nothing: leave the `$ref` in place.
-    if (!isObjectLike(target)) break;
-    delete object["$ref"];
-    for (const [key, entry] of Object.entries(target as JsonRecord)) {
-      // A key written next to the `$ref` wins over the target's key.
-      if (object[key] === undefined) object[key] = entry;
-    }
+function resolveNode(
+  node: unknown,
+  doc: Record<string, unknown>,
+  operationId: string,
+  path: readonly string[],
+  strict: boolean,
+): unknown {
+  if (Array.isArray(node)) {
+    return node.map((child) => resolveNode(child, doc, operationId, path, strict));
   }
-
-  for (const entry of Object.values(object)) {
-    resolveInto(entry, root, visited);
+  if (!isObjectLike(node)) {
+    return node;
   }
+  if (typeof node["$ref"] === "string") {
+    const ref = node["$ref"];
+    if (!ref.startsWith("#/")) {
+      if (strict) {
+        throw new Error(`operation ${operationId}: external $ref "${ref}" is not supported`);
+      }
+      return { ...node };
+    }
+    if (path.includes(ref)) {
+      return {
+        type: "object",
+        description: `${pointerName(ref)} (recursive, not expanded)`,
+      };
+    }
+    const target = resolveLocalPointer(ref, doc);
+    if (target === undefined) {
+      if (strict) {
+        throw new Error(`operation ${operationId}: unresolved $ref "${ref}"`);
+      }
+      return { ...node };
+    }
+    // Sibling keys next to `$ref` are ignored (OpenAPI 3.0).
+    return resolveNode(target, doc, operationId, [...path, ref], strict);
+  }
+  const copy: JsonRecord = {};
+  for (const key of Object.keys(node)) {
+    copy[key] = resolveNode(node[key], doc, operationId, path, strict);
+  }
+  return copy;
 }
 
 /**
- * Resolve every local `$ref` in `document` and return the result. The input is
- * not modified. A recursive schema produces a real object cycle in the output,
- * which is why `findUnresolvedRef` in `parse-openapi.ts` carries a `seen` set.
+ * Resolve a schema subtree against `doc` for one whitelisted operation.
+ * Always returns a new, finite tree with no object cycles.
+ * A recursive `$ref` expands once and then becomes
+ * `{ type: "object", description: "<Name> (recursive, not expanded)" }`.
+ * Throws `Error` on any external or unresolved `$ref`.
+ */
+export function resolveSchema(
+  node: unknown,
+  doc: Record<string, unknown>,
+  operationId: string,
+  path: readonly string[] = [],
+): unknown {
+  return resolveNode(node, doc, operationId, path, true);
+}
+
+/**
+ * Follow `$ref` on a parameter or request-body object against `doc`.
+ * Enforces the same local-only and must-exist rules as `resolveSchema`,
+ * and never mutates `doc`.
+ */
+export function resolveRefObject(
+  node: unknown,
+  doc: Record<string, unknown>,
+  operationId: string,
+  path: readonly string[] = [],
+): unknown {
+  if (!isObjectLike(node) || typeof node["$ref"] !== "string") {
+    return node;
+  }
+  const ref = node["$ref"];
+  if (!ref.startsWith("#/")) {
+    throw new Error(`operation ${operationId}: external $ref "${ref}" is not supported`);
+  }
+  if (path.includes(ref)) {
+    throw new Error(`operation ${operationId}: circular $ref "${ref}" is not supported`);
+  }
+  const target = resolveLocalPointer(ref, doc);
+  if (!isObjectLike(target)) {
+    throw new Error(`operation ${operationId}: unresolved $ref "${ref}"`);
+  }
+  return resolveRefObject(target, doc, operationId, [...path, ref]);
+}
+
+/**
+ * Resolve every local `$ref` in `document` and return a new, finite copy.
+ * The input is not modified. External and unresolved `$ref`s are left in place.
+ * Recursive schemas expand once and stop at
+ * `{ type: "object", description: "<Name> (recursive, not expanded)" }`.
  */
 export function resolveLocalRefs(
   document: Record<string, unknown>,
 ): Record<string, unknown> {
-  const resolved = cloneJson(document);
-  resolveInto(resolved, resolved, new Set<object>());
-  return resolved;
+  return resolveNode(document, document, "", [], false) as Record<string, unknown>;
 }

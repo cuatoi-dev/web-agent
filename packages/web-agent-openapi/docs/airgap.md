@@ -10,28 +10,30 @@ no network access at install or at runtime.
 ## The resolver has no way to reach the network
 
 `$ref` resolution lives in `src/resolve-local-refs.ts`, inside this package.
-It follows a `$ref` only when the ref starts with `#`, and resolves it against
+It follows a `$ref` only when the ref starts with `#/`, and resolves it against
 the same in-memory document. The module contains no `fetch`, no `import()`,
 no file API and no URL handling, so an external reference cannot be followed. This
 is a property of the code, not a setting — there is nothing to misconfigure.
 
 The package has one runtime dependency, `@cuatoi/web-agent-core`.
 
-## What an external `$ref` does
+## What a broken or external `$ref` does
 
-The resolver leaves it in the document exactly as written. It reports no error
-because it has no error channel at all: `resolveLocalRefs` returns only the
-resolved document (`src/resolve-local-refs.ts:146-152`). Instead the parse function walks the schemas each **whitelisted** operation
-reaches, using `findUnresolvedRef`. If a whitelisted operation's schema still
-holds a `$ref`, the source load throws `… references an unresolved external
-$ref "<ref>". External references are not fetched.` An external `$ref` reached
-**only** by a non-whitelisted operation is ignored and the load succeeds (test
-case "ignores an external `$ref` that only a non-whitelisted operation
-reaches").
+When you load a source, the parse function resolves every `$ref` that a
+**whitelisted** operation reaches. It uses `resolveRefObject` for a parameter or
+a request body, and `resolveSchema` for a schema. The source load fails in two
+cases:
 
-A local pointer that addresses nothing — for example `#/components/schemas/Gone`
-— is treated the same way: left in place, and rejected only if a whitelisted
-operation reaches it.
+- The `$ref` does not start with `#/`, for example an `https://` URL or another
+  file: `operation <id>: external $ref "<ref>" is not supported`.
+- The local `$ref` points to nothing, for example
+  `#/components/schemas/Gone`: `operation <id>: unresolved $ref "<ref>"`.
+
+The parse function does not resolve operations that are not whitelisted. A
+broken `$ref` in an unused operation does not stop the load.
+
+`resolveLocalRefs`, an internal function of the same module, does not throw. It
+leaves an external or unresolved `$ref` in the document as written.
 
 ## The guard
 

@@ -252,13 +252,39 @@ function isZodSchema(schema: ToolInputSchema): schema is z.ZodType {
   return typeof (schema as z.ZodType).safeParse === "function";
 }
 
+/** Throws when `node` contains itself. Every later walk of the schema recurses
+ *  without a visited set, so a cycle would overflow the stack. A shared
+ *  subschema that is not on its own path is allowed. */
+function assertAcyclic(
+  node: unknown,
+  toolName: string,
+  onPath: Set<object> = new Set(),
+): void {
+  if (node === null || typeof node !== "object") return;
+  if (onPath.has(node)) {
+    throw new Error(`tool "${toolName}": input schema contains a cycle`);
+  }
+  onPath.add(node);
+  const values = Array.isArray(node)
+    ? node
+    : Object.values(node as Record<string, unknown>);
+  for (const child of values) {
+    assertAcyclic(child, toolName, onPath);
+  }
+  onPath.delete(node);
+}
+
 /** Raw JSON Schema → model-facing draft 2020-12, mirroring `zodToInputSchema`.
  *
  *  A schema already in draft 2020-12 with no tuple `items` is returned as the
  *  SAME object, not a clone. That identity is what lets `wrapExecutor` and
  *  `validateDataQuery` share one compiled ajv validator for `DataQuerySchema`
  *  instead of compiling a clone each. */
-function jsonSchemaToInputSchema(schema: JsonSchemaObject): Tool["input_schema"] {
+function jsonSchemaToInputSchema(
+  schema: JsonSchemaObject,
+  toolName: string,
+): Tool["input_schema"] {
+  assertAcyclic(schema, toolName);
   const cached = jsonInputSchemaCache.get(schema);
   if (cached) return cached;
   let converted: Tool["input_schema"];
@@ -290,7 +316,7 @@ export function buildTools(
     if (isZodSchema(def.inputSchema)) {
       input_schema = zodToInputSchema(def.inputSchema);
     } else {
-      input_schema = jsonSchemaToInputSchema(def.inputSchema);
+      input_schema = jsonSchemaToInputSchema(def.inputSchema, def.name);
       jsonSchemaForValidation = input_schema;
     }
     toolsArr.push({

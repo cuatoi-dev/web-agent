@@ -57,10 +57,25 @@ properties loop:
   (`… has duplicate parameter name "<name>" across parameter locations.`).
 
 Each property is the parameter's dereferenced `schema`, or `{}` when the spec
-gives no schema (`src/parse-openapi.ts:160`). A parameter's own `description`
+gives no schema (`src/parse-openapi.ts:138`). A parameter's own `description`
 field is kept on the descriptor, but it is not copied into the input schema
 (`src/operation-to-tool-def.ts:47`). If you want the agent to see a parameter
 description, write it inside the parameter's `schema`.
+
+## Recursive schemas
+
+A schema can refer to itself, such as a tree node that has a child node. The
+package expands each `$ref` once on each branch of the schema. When the same
+`$ref` appears again on that branch, the package stops and writes this value:
+
+```json
+{ "type": "object", "description": "Node (recursive, not expanded)" }
+```
+
+`Node` is the last part of the `$ref`. Mutual recursion (`A` to `B` to `A`)
+expands `A`, then `B`, and stops at the second `A`. A schema that two properties
+share, without recursion, is expanded in full both times. The package ignores
+keys that you write next to a `$ref`, as OpenAPI 3.0 specifies.
 
 ## How the request URL is built
 
@@ -113,6 +128,8 @@ tool result with `isError: true`:
 - **A network error** — the fetch call rejects — returns
   `Request failed: <METHOD> <url>: <message>`
   (`src/execute-operation.ts:133-138`).
+- **A response body-read error** — reading the body fails — returns
+  `could not read the response body: <message>`.
 - **A non-2xx response** returns the status line and the body, as described in
   the next section.
 
@@ -124,7 +141,7 @@ The tool result is the response body with four defined transformations, all in
 1. **Re-serialized.** The content-type check is a **substring** match, not an
    exact or a suffix match: a body counts as JSON when its lower-cased
    `content-type` **contains** `application/json`, or **contains** `+json`
-   anywhere (`src/execute-operation.ts:143`). So
+   anywhere (`src/execute-operation.ts:152`). So
    `application/hal+json; charset=utf-8` is treated as JSON even though it does
    not end in `+json`. A JSON body is parsed and re-stringified via
    `JSON.stringify(JSON.parse(raw))`, so server whitespace and formatting are
@@ -138,7 +155,7 @@ The tool result is the response body with four defined transformations, all in
    and returned with `isError: true`. An **empty** body becomes
    `HTTP <status> <statusText> (empty response body)`, and that message is also
    returned for a **successful** 2xx with an empty body — without `isError`, so
-   the agent sees a success (`src/execute-operation.ts:155-161`). A 2xx with a
+   the agent sees a success (`src/execute-operation.ts:164-170`). A 2xx with a
    non-empty body carries no status prefix. All variants are formatted by
    `statusLine` in the executor.
 4. **Malformed JSON survives.** If the body looks like JSON but does not

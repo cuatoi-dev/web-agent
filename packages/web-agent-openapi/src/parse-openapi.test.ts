@@ -198,7 +198,7 @@ describe("parseOpenApiOperations", () => {
       },
     };
     await expect(parseOpenApiOperations(source, doc)).rejects.toThrow(
-      /unresolved external \$ref "https:\/\/example\.com\/s\.json#\/A".*not fetched/
+      /operation extCat: external \$ref "https:\/\/example\.com\/s\.json#\/A" is not supported/
     );
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -293,12 +293,19 @@ describe("parseOpenApiOperations", () => {
       Node: {
         type: "object",
         properties: {
+          name: { type: "string" },
           child: { $ref: "#/components/schemas/Node" },
         },
       },
     };
     const result = await parseOpenApiOperations(source, doc);
-    expect(result[0].requestBody?.schema.properties).toHaveProperty("child");
+    expect(result[0].requestBody?.schema).toEqual({
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        child: { type: "object", description: "Node (recursive, not expanded)" },
+      },
+    });
   });
 
   it("reports the parameter-location rejection before the external-$ref rejection", async () => {
@@ -316,5 +323,113 @@ describe("parseOpenApiOperations", () => {
     await expect(parseOpenApiOperations(source, doc)).rejects.toThrow(
       /unsupported parameter location "header"/
     );
+  });
+});
+
+describe("parseOpenApiOperations — references", () => {
+  const jsonBody = (schema: unknown) => ({ content: { "application/json": { schema } } });
+  const docWith = (
+    operation: Record<string, unknown>,
+    components: Record<string, unknown> = {},
+    pathItemParameters: unknown[] = [],
+  ): Record<string, unknown> => ({
+    openapi: "3.0.3",
+    paths: { "/t": { parameters: pathItemParameters, post: operation } },
+    components,
+  });
+  const load = (operationId: string, doc: Record<string, unknown>) =>
+    parseOpenApiOperations(makeSource({ operations: [operationId] }), doc);
+
+  it("expands mutually recursive schemas A -> B -> A once and stops at the second A", async () => {
+    const doc = docWith(
+      { operationId: "mutual", requestBody: jsonBody({ $ref: "#/components/schemas/A" }) },
+      {
+        schemas: {
+          A: { type: "object", properties: { b: { $ref: "#/components/schemas/B" } } },
+          B: { type: "object", properties: { a: { $ref: "#/components/schemas/A" } } },
+        },
+      },
+    );
+    const [op] = await load("mutual", doc);
+    expect(op.requestBody?.schema).toEqual({
+      type: "object",
+      properties: {
+        b: {
+          type: "object",
+          properties: { a: { type: "object", description: "A (recursive, not expanded)" } },
+        },
+      },
+    });
+  });
+
+  it("expands the same non-recursive schema twice in full", async () => {
+    const address = { type: "object", properties: { street: { type: "string" } } };
+    const ref = { $ref: "#/components/schemas/Address" };
+    const doc = docWith(
+      {
+        operationId: "twice",
+        requestBody: jsonBody({ type: "object", properties: { first: ref, second: ref } }),
+      },
+      { schemas: { Address: address } },
+    );
+    const [op] = await load("twice", doc);
+    const properties = op.requestBody?.schema.properties as Record<string, unknown>;
+    expect(properties.first).toEqual(address);
+    expect(properties.second).toEqual(address);
+    expect(properties.first).not.toBe(properties.second);
+  });
+
+  it("rejects a missing local requestBody $ref with the operation id", async () => {
+    const doc = docWith({
+      operationId: "missingBody",
+      requestBody: { $ref: "#/components/requestBodies/X" },
+    });
+    await expect(load("missingBody", doc)).rejects.toThrow(
+      'operation missingBody: unresolved $ref "#/components/requestBodies/X"',
+    );
+  });
+
+  it("rejects an external parameter $ref without the parameter location message", async () => {
+    const doc = docWith({
+      operationId: "extParam",
+      parameters: [{ $ref: "https://example.com/param.json" }],
+    });
+    const error = await load("extParam", doc).catch((e: unknown) => e as Error);
+    expect((error as Error).message).toBe(
+      'operation extParam: external $ref "https://example.com/param.json" is not supported',
+    );
+  });
+
+  it("rejects an external requestBody $ref", async () => {
+    const doc = docWith({
+      operationId: "extBody",
+      requestBody: { $ref: "https://example.com/body.json" },
+    });
+    await expect(load("extBody", doc)).rejects.toThrow(
+      'operation extBody: external $ref "https://example.com/body.json" is not supported',
+    );
+  });
+
+  it("ignores a missing local requestBody $ref on a non-whitelisted operation", async () => {
+    const doc = docWith({ operationId: "good" });
+    (doc.paths as Record<string, unknown>)["/broken"] = {
+      post: { operationId: "broken", requestBody: { $ref: "#/components/requestBodies/X" } },
+    };
+    const result = await load("good", doc);
+    expect(result.map((d) => d.operationId)).toEqual(["good"]);
+  });
+
+  it("resolves $ref parameters before merging so they do not collide", async () => {
+    const param = (name: string, type: string) => ({ name, in: "query", schema: { type } });
+    const doc = docWith(
+      { operationId: "refs", parameters: [{ $ref: "#/components/parameters/BInt" }] },
+      { parameters: { A: param("a", "string"), B: param("b", "string"), BInt: param("b", "integer") } },
+      [{ $ref: "#/components/parameters/A" }, { $ref: "#/components/parameters/B" }],
+    );
+    const [op] = await load("refs", doc);
+    expect(op.parameters.map((p) => [p.name, p.schema.type])).toEqual([
+      ["a", "string"],
+      ["b", "integer"],
+    ]);
   });
 });

@@ -138,7 +138,16 @@ export function createApiOperationExecutor(
       };
     }
 
-    const raw = await res.text();
+    let raw: string;
+    try {
+      raw = await res.text();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        content: `could not read the response body: ${msg}`,
+        isError: true,
+      };
+    }
     const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
     const looksJson = contentType.includes(JSON_CONTENT_TYPE) || contentType.includes("+json");
     let body = raw;

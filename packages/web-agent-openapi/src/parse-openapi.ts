@@ -6,12 +6,11 @@
  * dependency, `@cuatoi/web-agent-core`.
  *
  * THE AIRGAP GUARANTEE IS STRUCTURAL. The resolver follows a `$ref` only when it
- * starts with `#`, and resolves it against the same in-memory document. It holds
+ * starts with `#/`, and resolves it against the same in-memory document. It holds
  * no `fetch`, no `import()`, no file API and no URL handling, so an external
- * `https://` `$ref` cannot be followed — it is left untouched in the document
- * and rejected below by `findUnresolvedRef` if a whitelisted operation reaches
- * it. The "never fetches" test in `parse-openapi.test.ts` asserts
- * `globalThis.fetch` is called zero times; keep it.
+ * `https://` `$ref` cannot be followed — `resolveSchema` and `resolveRefObject`
+ * reject it if a whitelisted operation reaches it. The "never fetches" test in
+ * `parse-openapi.test.ts` asserts `globalThis.fetch` is called zero times; keep it.
  */
 import type {
   ApiHttpMethod,
@@ -22,7 +21,7 @@ import type {
   ApiSourceConfig,
   IndexedOperation,
 } from "./types.js";
-import { resolveLocalRefs } from "./resolve-local-refs.js";
+import { resolveRefObject, resolveSchema } from "./resolve-local-refs.js";
 
 const HTTP_METHODS: readonly ApiHttpMethod[] = [
   "get",
@@ -53,33 +52,6 @@ function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/**
- * Find any residual `$ref` inside an already-dereferenced schema. Local refs are
- * materialized by the parser, so anything left is unresolved (external).
- * `seen` is required: a self-referential local `$ref` produces a real object cycle
- * (measured 2026-08-07 — JSON.stringify throws on it).
- */
-function findUnresolvedRef(value: unknown, seen: Set<object>): string | null {
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findUnresolvedRef(item, seen);
-      if (found) return found;
-    }
-    return null;
-  }
-  const record = asRecord(value);
-  if (!record) return null;
-  if (seen.has(record)) return null;
-  seen.add(record);
-  const ref = asString(record["$ref"]);
-  if (ref) return ref;
-  for (const entry of Object.values(record)) {
-    const found = findUnresolvedRef(entry, seen);
-    if (found) return found;
-  }
-  return null;
-}
-
 function indexOperations(doc: Record<string, unknown>): Map<string, IndexedOperation> {
   const index = new Map<string, IndexedOperation>();
   const paths = asRecord(doc["paths"]);
@@ -101,7 +73,11 @@ function indexOperations(doc: Record<string, unknown>): Map<string, IndexedOpera
   return index;
 }
 
-function effectiveParameters(indexed: IndexedOperation): unknown[] {
+function effectiveParameters(
+  indexed: IndexedOperation,
+  doc: Record<string, unknown>,
+  operationId: string,
+): unknown[] {
   const merged = new Map<string, unknown>();
   const keyOf = (raw: unknown): string | null => {
     const record = asRecord(raw);
@@ -109,8 +85,9 @@ function effectiveParameters(indexed: IndexedOperation): unknown[] {
     return `${asString(record["in"]) ?? ""} ${asString(record["name"]) ?? ""}`;
   };
   for (const raw of [...indexed.pathItemParameters, ...asArray(indexed.operation["parameters"])]) {
-    const key = keyOf(raw);
-    if (key) merged.set(key, raw); // operation-level entries overwrite path-item ones
+    const resolved = resolveRefObject(raw, doc, operationId);
+    const key = keyOf(resolved);
+    if (key) merged.set(key, resolved); // operation-level entries overwrite path-item ones
   }
   return [...merged.values()];
 }
@@ -125,13 +102,10 @@ export function parseOpenApiOperations(
   doc: Record<string, unknown>,
 ): Promise<ApiOperationDescriptor[]> {
   try {
-    // Local `$ref`s only, resolved against a copy so the caller's document is not
-    // modified. An external ref, or a pointer that addresses nothing, is left in
-    // place; only refs reached by a whitelisted operation are rejected, via
-    // findUnresolvedRef below.
-    const schema = resolveLocalRefs(doc);
-
-    const index = indexOperations(schema);
+    // Only whitelisted operations are resolved, so broken `$ref`s in unused
+    // operations do not fail the load. `resolveRefObject` never mutates `doc`,
+    // and `resolveSchema` always returns a new, finite tree.
+    const index = indexOperations(doc);
     const descriptors: ApiOperationDescriptor[] = [];
 
     for (const operationId of source.operations) {
@@ -143,7 +117,7 @@ export function parseOpenApiOperations(
       }
 
       const parameters: ApiOperationParameter[] = [];
-      for (const raw of effectiveParameters(indexed)) {
+      for (const raw of effectiveParameters(indexed, doc, operationId)) {
         const param = asRecord(raw);
         if (!param) continue;
         const name = asString(param["name"]) ?? "";
@@ -153,11 +127,15 @@ export function parseOpenApiOperations(
             `API source "${source.name}" operation "${operationId}" uses unsupported parameter location "${location}" for parameter "${name}". Only "path" and "query" parameters and an application/json request body are supported.`,
           );
         }
+        const resolvedParamSchema =
+          param["schema"] !== undefined
+            ? resolveSchema(param["schema"], doc, operationId)
+            : undefined;
         parameters.push({
           name,
           in: location as ApiParameterLocation,
           required: param["required"] === true,
-          schema: asRecord(param["schema"]) ?? {},
+          schema: asRecord(resolvedParamSchema) ?? {},
           ...(asString(param["description"]) !== undefined
             ? { description: asString(param["description"]) }
             : {}),
@@ -165,11 +143,26 @@ export function parseOpenApiOperations(
       }
 
       let requestBody: ApiOperationRequestBody | undefined;
-      const rawBody = asRecord(indexed.operation["requestBody"]);
+      const rawBody =
+        indexed.operation["requestBody"] !== undefined
+          ? asRecord(resolveRefObject(indexed.operation["requestBody"], doc, operationId))
+          : null;
       if (rawBody) {
         const content = asRecord(rawBody["content"]);
         const mediaTypes = content ? Object.keys(content) : [];
         if (mediaTypes.length > 0) {
+          let jsonSchema: unknown;
+          for (const mediaType of mediaTypes) {
+            const mediaEntry = asRecord(content?.[mediaType]);
+            if (!mediaEntry) continue;
+            const resolved =
+              mediaEntry["schema"] !== undefined
+                ? resolveSchema(mediaEntry["schema"], doc, operationId)
+                : undefined;
+            if (mediaType === JSON_MEDIA_TYPE) {
+              jsonSchema = resolved;
+            }
+          }
           const json = asRecord(content?.[JSON_MEDIA_TYPE]);
           if (!json) {
             throw new Error(
@@ -178,21 +171,9 @@ export function parseOpenApiOperations(
           }
           requestBody = {
             required: rawBody["required"] === true,
-            schema: asRecord(json["schema"]) ?? {},
+            schema: asRecord(jsonSchema) ?? {},
           };
         }
-      }
-
-      const seen = new Set<object>();
-      const unresolved =
-        findUnresolvedRef(
-          parameters.map((p) => p.schema),
-          seen,
-        ) ?? (requestBody ? findUnresolvedRef(requestBody.schema, seen) : null);
-      if (unresolved) {
-        throw new Error(
-          `API source "${source.name}" operation "${operationId}" references an unresolved external $ref "${unresolved}". External references are not fetched.`,
-        );
       }
 
       descriptors.push({

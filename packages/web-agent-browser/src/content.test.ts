@@ -67,6 +67,9 @@ afterEach(resetModule);
 describe("content script lazy registration", () => {
   // Must stay first: after any mount, customElements keeps the tags for the
   // rest of the file, so a later `undefined` assertion could never pass.
+  // The first test pays for the cold import of the content script's module
+  // graph. That takes seconds, and longer when other suites use the CPU, so
+  // this test has a longer limit than the default 5 s.
   it("registers nothing until the bubble mounts", async () => {
     for (const tag of TAGS) expect(customElements.get(tag)).toBeUndefined();
 
@@ -76,11 +79,11 @@ describe("content script lazy registration", () => {
     expect(document.querySelector("web-agent-bubble")).toBeNull();
 
     postFromWindow("wa-bridge-enable");
-    await until(() => document.querySelector("web-agent-bubble") !== null);
+    await until(() => document.querySelector("web-agent-bubble") !== null, 15_000);
 
     for (const tag of TAGS) expect(customElements.get(tag)).toBeDefined();
     expect(document.querySelector("web-agent-bubble")).not.toBeNull();
-  });
+  }, 30_000);
 
   it("two enable messages produce exactly one bubble", async () => {
     await import("./content");

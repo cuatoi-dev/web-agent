@@ -174,6 +174,27 @@ describe("buildApiRequest — query, body, method, credentials", () => {
 });
 
 describe("createApiOperationExecutor — response handling", () => {
+  it("returns a tool error outcome when reading the response body rejects", async () => {
+    const fakeFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      headers: new Headers(),
+      text: () => Promise.reject(new TypeError("stream aborted")),
+    });
+    const execute = createApiOperationExecutor(
+      makeSource({ fetch: fakeFetch }),
+      makeDescriptor(),
+      LOCATIONS,
+    );
+
+    const outcome = await execute({ id: "ORD-1001" }, CTX);
+    expect(outcome).toEqual({
+      content: "could not read the response body: stream aborted",
+      isError: true,
+    });
+  });
+
   it("returns compacted JSON for a JSON response", async () => {
     const fakeFetch = vi.fn().mockResolvedValue(
       new Response('{\n  "id": 1\n}', {

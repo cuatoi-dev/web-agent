@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolveLocalRefs } from "./resolve-local-refs.js";
+import { resolveLocalRefs, resolveRefObject, resolveSchema } from "./resolve-local-refs.js";
 
 interface SchemaNode {
   type?: string;
@@ -56,7 +56,7 @@ describe("resolveLocalRefs", () => {
     expect(resolved.node).toEqual({ type: "string" });
   });
 
-  it("terminates a mutually recursive pair and produces a real cycle", () => {
+  it("expands a mutually recursive pair once and stops", () => {
     const doc = {
       components: {
         schemas: {
@@ -71,11 +71,14 @@ describe("resolveLocalRefs", () => {
     const schemaA = schemas["A"];
     const propB = schemaA?.properties?.["b"] as SchemaNode;
     const propA = propB?.properties?.["a"] as SchemaNode;
-    expect(propA.properties).toBe(schemaA.properties);
-    expect(() => JSON.stringify(resolved)).toThrow();
+    expect(propA.properties?.["b"]).toEqual({
+      type: "object",
+      description: "B (recursive, not expanded)",
+    });
+    expect(() => JSON.stringify(resolved)).not.toThrow();
   });
 
-  it("terminates a self-referential schema", () => {
+  it("expands a self-referential schema once and stops", () => {
     const doc = {
       components: {
         schemas: {
@@ -88,7 +91,10 @@ describe("resolveLocalRefs", () => {
     const schemas = components.schemas as Record<string, SchemaNode>;
     const node = schemas["Node"];
     const child = node?.properties?.["child"] as SchemaNode;
-    expect(child.properties).toBe(node.properties);
+    expect(child.properties?.["child"]).toEqual({
+      type: "object",
+      description: "Node (recursive, not expanded)",
+    });
   });
 
   it("does not loop on a ref pointing directly at itself", () => {
@@ -99,7 +105,7 @@ describe("resolveLocalRefs", () => {
     const components = resolved["components"] as SchemaNode;
     const schemas = components.schemas as Record<string, SchemaNode>;
     const x = schemas["X"];
-    expect(x.$ref).toBeUndefined();
+    expect(x).toEqual({ type: "object", description: "X (recursive, not expanded)" });
   });
 
   it("unescapes pointer tokens in the correct order", () => {
@@ -172,13 +178,13 @@ describe("resolveLocalRefs", () => {
     expect(docNode.$ref).toBe("#/components/schemas/Cat");
   });
 
-  it("keeps a key written next to a $ref over the target's key", () => {
+  it("ignores sibling keys next to a $ref", () => {
     const doc = {
       components: { schemas: { Cat: { description: "theirs", type: "object" } } },
       node: { $ref: "#/components/schemas/Cat", description: "mine" },
     };
     const resolved = resolveLocalRefs(doc);
-    expect(resolved.node).toEqual({ description: "mine", type: "object" });
+    expect(resolved.node).toEqual({ description: "theirs", type: "object" });
   });
 
   it("leaves a non-string $ref alone", () => {
@@ -194,5 +200,66 @@ describe("resolveLocalRefs", () => {
     };
     const resolved = resolveLocalRefs(doc);
     expect(resolved.parameters).toEqual([{ name: "id", in: "path" }]);
+  });
+});
+
+describe("resolveSchema", () => {
+  const doc = {
+    components: { schemas: { Cat: { type: "object", properties: { name: { type: "string" } } } } },
+  };
+
+  it.each(["https://example.com/s.json#/A", "#"])("throws on the non-local ref %s", (ref) => {
+    expect(() => resolveSchema({ $ref: ref }, doc, "op1")).toThrow(
+      `operation op1: external $ref "${ref}" is not supported`,
+    );
+  });
+
+  it("throws on a pointer that addresses nothing", () => {
+    expect(() => resolveSchema({ $ref: "#/components/schemas/Missing" }, doc, "op1")).toThrow(
+      'operation op1: unresolved $ref "#/components/schemas/Missing"',
+    );
+  });
+
+  it("does not resolve a pointer to an inherited object member", () => {
+    expect(() => resolveSchema({ $ref: "#/components/constructor" }, doc, "op1")).toThrow(
+      'operation op1: unresolved $ref "#/components/constructor"',
+    );
+  });
+
+  it("expands a shared schema twice into distinct objects", () => {
+    const ref = { $ref: "#/components/schemas/Cat" };
+    const result = resolveSchema({ a: ref, b: ref }, doc, "op1") as { a: unknown; b: unknown };
+    expect(result.a).toEqual(doc.components.schemas.Cat);
+    expect(result.b).toEqual(doc.components.schemas.Cat);
+    expect(result.a).not.toBe(result.b);
+  });
+});
+
+describe("resolveRefObject", () => {
+  const doc = {
+    components: {
+      parameters: {
+        A: { $ref: "#/components/parameters/B" },
+        B: { name: "id", in: "path" },
+        Loop: { $ref: "#/components/parameters/Loop" },
+        Text: "not an object",
+      },
+    },
+  };
+
+  it("follows a chain to the target object", () => {
+    expect(resolveRefObject({ $ref: "#/components/parameters/A" }, doc, "op1")).toEqual({
+      name: "id",
+      in: "path",
+    });
+  });
+
+  it.each([
+    ["other.yaml#/A", 'external $ref "other.yaml#/A" is not supported'],
+    ["#/components/parameters/Gone", 'unresolved $ref "#/components/parameters/Gone"'],
+    ["#/components/parameters/Text", 'unresolved $ref "#/components/parameters/Text"'],
+    ["#/components/parameters/Loop", 'circular $ref "#/components/parameters/Loop" is not supported'],
+  ])("throws for %s", (ref, message) => {
+    expect(() => resolveRefObject({ $ref: ref }, doc, "op1")).toThrow(`operation op1: ${message}`);
   });
 });
