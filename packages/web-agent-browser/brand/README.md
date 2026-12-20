@@ -5,15 +5,10 @@ writes `dist/brand.json`, which both agents read at runtime.
 
 This page is the key reference. For step-by-step instructions, see:
 
-- [Branding guide](../docs/branding-guide.md) — create, build, load and check a
+- [Branding guide](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/docs/branding-guide.md) — create, build, load and check a
   branded extension, and fix each build error.
-- [Custom skills](../docs/custom-skills.md) — add a skill in `skills/`, or have
+- [Custom skills](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/docs/custom-skills.md) — add a skill in `skills/`, or have
   the agent save one at run time.
-
-`web-agent-brand init` copies this file into each new brand package, and the
-published npm package does not include `docs/`. In a brand package, the two
-links above do not work. Read the pages in the web-agent repository at
-`packages/web-agent-browser/docs/`.
 
 ## Files
 
@@ -174,7 +169,7 @@ hosts:
 ```
 
 A pattern is `<all_urls>`, or `scheme://host/path` — for example
-`https://acme.com/*`. A port is allowed: `http://localhost:10040/*`.
+`https://acme.com/*`. A port is allowed: `http://localhost:8080/*`.
 
 These are granted when the extension is installed. Chrome shows the origins in
 the install warning, and the user is never prompted again while they work.
@@ -315,9 +310,9 @@ The default entries are:
 
 | ID | Label | Provider | Vision |
 |---|---|---|---|
-| `anthropic-sonnet` | Sonnet | Gateway | true |
-| `openai-sonnet` | Sonnet OpenAI | Gateway | true |
-| `gemini-flash` | Gemini Flash | Gateway | true |
+| `anthropic-sonnet` | Sonnet | Anthropic | true |
+| `openai-sonnet` | GPT-6.2 Sol | OpenAI | true |
+| `gemini-flash` | Gemini Flash | Google | true |
 
 The first entry in `models` is the default for a fresh profile with no saved settings.
 If `model.yml` is absent, the extension falls back to its built-in model list.

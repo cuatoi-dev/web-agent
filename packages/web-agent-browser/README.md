@@ -19,7 +19,7 @@ that you made yourself.
 
 ## Usage
 
-Run these commands outside a copy of the web-agent repository:
+Run these commands outside a copy of the web-agent repository. Inside the repository, the `web-agent-brand` command is not found:
 
 ```bash
 npx -p @cuatoi/web-agent-browser web-agent-brand init acme-agent

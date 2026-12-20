@@ -114,15 +114,18 @@ export class OpenAILanguageModel implements LanguageModel {
       messages: openaiMsgs,
       ...(opts.tools?.length ? { tools: toOpenAITools(opts.tools) } : {}),
       ...(opts.toolChoice ? { tool_choice: toOpenAIToolChoice(opts.toolChoice) } : {}),
+      // OpenAI rejects `max_tokens` on o-series models and on GPT-5 and later.
+      // Other names keep `max_tokens`: OpenAI-compatible servers expect it.
+      ...(isReasoningModel || /^gpt-([5-9]|\d{2})/.test(opts.model)
+        ? { max_completion_tokens: opts.maxOutputTokens }
+        : { max_tokens: opts.maxOutputTokens }),
       ...(isReasoningModel
         ? {
-            max_completion_tokens: opts.maxOutputTokens,
             ...(resolvedReasoningEffort
               ? { reasoning_effort: resolvedReasoningEffort }
               : {}),
           }
         : {
-            max_tokens: opts.maxOutputTokens,
             ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
             ...(opts.topP !== undefined ? { top_p: opts.topP } : {}),
           }),

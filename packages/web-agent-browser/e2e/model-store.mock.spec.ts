@@ -239,7 +239,7 @@ test.describe("Model store, relay and switchers", () => {
     await expect.poll(() => openaiRequests.length).toBe(1);
     const req = openaiRequests[0];
     expect(req.url).toBe("http://localhost:30000/api/openai/v1/chat/completions");
-    expect(req.postData.model).toBe("sonnet");
+    expect(req.postData.model).toBe("claude-sonnet-5-5");
     const msgsStr = JSON.stringify(req.postData.messages);
     expect(msgsStr).toContain("first question");
     expect(msgsStr).toContain("Anthropic reply.");

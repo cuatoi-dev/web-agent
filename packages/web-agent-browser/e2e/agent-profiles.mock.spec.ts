@@ -261,7 +261,7 @@ test.describe("Agent profiles mock e2e", () => {
 
       await expect.poll(() => interceptedReq).not.toBeNull();
       expect(interceptedReq.url).toBe("http://localhost:30000/api/anthropic/v1/messages");
-      expect(interceptedReq.postData.model).toBe("sonnet");
+      expect(interceptedReq.postData.model).toBe("claude-sonnet-5-5");
       expect(interceptedReq.postData.stream).toBe(false);
       expect(interceptedReq.headers["x-api-key"]).toBe("options-secret-key");
       expect(interceptedReq.headers["x-web-agent-token"]).toBeUndefined();

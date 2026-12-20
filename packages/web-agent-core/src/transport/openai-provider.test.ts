@@ -239,6 +239,21 @@ describe("OpenAILanguageModel — injected fetch", () => {
     expect(url).toBe("http://localhost:3000/api/openai/v1/chat/completions");
   });
 
+  it("sends max_completion_tokens to GPT-5 and later, and max_tokens to other names", async () => {
+    const stubFetch = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockImplementation(() => Promise.resolve(jsonResponse(RESPONSE_FIXTURE)));
+    const model = new OpenAILanguageModel(cfg, { fetch: stubFetch });
+
+    for (const name of ["gpt-6.2-sol", "gpt-4o"]) {
+      await model.generate({ messages: [{ role: "user", content: "hi" }], model: name, maxOutputTokens: 100 });
+    }
+
+    const [newer, older] = stubFetch.mock.calls.map((call) => JSON.parse(call[1]!.body as string));
+    expect(newer.max_completion_tokens).toBe(100);
+    expect(newer).not.toHaveProperty("max_tokens");
+    expect(older.max_tokens).toBe(100);
+    expect(older).not.toHaveProperty("max_completion_tokens");
+  });
+
   it("sends no Authorization header", async () => {
     const stubFetch = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>().mockResolvedValue(jsonResponse(RESPONSE_FIXTURE));
     const model = new OpenAILanguageModel(cfg, { fetch: stubFetch });

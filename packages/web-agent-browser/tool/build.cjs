@@ -27,9 +27,9 @@ function readJson(file) {
  * @returns {void}
  * @throws {Error} with a single-line message naming the file and the problem
  */
-function build(consumerDir) {
+function build(consumerDir, brandDirOverride) {
   const pkg = readJson(path.join(consumerDir, "package.json"));
-  const brandDir = path.join(consumerDir, "brand");
+  const brandDir = brandDirOverride ? path.resolve(brandDirOverride) : path.join(consumerDir, "brand");
   const brand = compileBrand(brandDir);                       // plugin.yml, model.yml, skills/, hosts
   const icon = decodePng(path.join(brandDir, "icon.png"));    // size, squareness, PNG variant
   const { manifest, truncated } = generateManifest(pkg, brand, readJson(TEMPLATE_PATH));
@@ -68,11 +68,11 @@ function build(consumerDir) {
 
 module.exports = { build, TOOLKIT_DIR, TEMPLATE_PATH };
 
-// `node tool/build.cjs [dir]`. The published entry point is
+// `node tool/build.cjs [dir] [brandDir]`. The published entry point is
 // `bin/web-agent-brand.mjs build`, which calls build() directly.
 if (require.main === module) {
   try {
-    build(path.resolve(process.argv[2] ?? process.cwd()));
+    build(path.resolve(process.argv[2] ?? process.cwd()), process.argv[3]);
   } catch (e) {
     console.error(e.message);       // one clear line, never a stack trace
     process.exit(1);

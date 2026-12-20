@@ -149,15 +149,16 @@ models:
     vision: true
 ```
 
-The default brand points to a development gateway. Replace those entries with
-your own endpoints.
+The default brand points to the public Anthropic, OpenAI and Google endpoints
+and has no API key. Replace those entries with your own endpoints, or enter a
+key on the options page.
 
 The default entries are:
 
 | ID | Label |
 |---|---|
 | `anthropic-sonnet` | Sonnet |
-| `openai-sonnet` | Sonnet OpenAI |
+| `openai-sonnet` | GPT-6.2 Sol |
 | `gemini-flash` | Gemini Flash |
 
 The build gives the extension permission to reach the origin of every
@@ -283,9 +284,6 @@ hosts:
 A pattern is `<all_urls>`, or `scheme://host/path`. The scheme is `http`,
 `https`, `file`, `ftp` or `*`. The host can have a port, for example
 `http://localhost:8080/*` (`tool/manifest.cjs:10-13`).
-
-The default brand lists `http://localhost:10040/*`. That origin is the test
-server of this repository. Remove it from your brand.
 
 ### Turn tool groups on or off
 

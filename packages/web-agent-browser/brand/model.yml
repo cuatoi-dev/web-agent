@@ -14,32 +14,29 @@
 #     format's auth header. The Key button on the options page replaces it.
 #
 # The path each wire format needs is fixed by the core providers:
-#   - openai:    ".../api/openai/v1"  -> provider appends "/chat/completions"
-#   - anthropic: ".../api/anthropic"  -> provider appends "/v1/messages"
-#   - gemini:    ".../api/gemini"     -> provider appends
+#   - openai:    ".../v1"  -> provider appends "/chat/completions"
+#   - anthropic: the base  -> provider appends "/v1/messages", so NO "/v1" suffix.
+#   - gemini:    the base  -> provider appends
 #     "/v1beta/models/{model}:generateContent", so NO "/v1" suffix.
 models:
   - id: anthropic-sonnet
     label: "Sonnet"
-    endpoint: "http://localhost:30000/api/anthropic"
+    endpoint: "https://api.anthropic.com"
     wireFormat: anthropic
-    model: sonnet
-    provider: Gateway
-    apiKey: wa-demo-token
+    model: claude-sonnet-5-5
+    provider: Anthropic
     vision: true
   - id: openai-sonnet
-    label: "Sonnet OpenAI"
-    endpoint: "http://localhost:30000/api/openai/v1"
+    label: "GPT-6.2 Sol"
+    endpoint: "https://api.openai.com/v1"
     wireFormat: openai
-    model: sonnet
-    provider: Gateway
-    apiKey: wa-demo-token
+    model: gpt-6.2-sol
+    provider: OpenAI
     vision: true
   - id: gemini-flash
     label: "Gemini Flash"
-    endpoint: "http://localhost:30000/api/gemini"
+    endpoint: "https://generativelanguage.googleapis.com"
     wireFormat: gemini
-    model: gemini-flash-lite-latest
-    provider: Gateway
-    apiKey: wa-demo-token
+    model: gemini-3.8-flash
+    provider: Google
     vision: true

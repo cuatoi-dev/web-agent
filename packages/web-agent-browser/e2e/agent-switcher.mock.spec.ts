@@ -548,9 +548,9 @@ test.describe("Agent switcher mock e2e", () => {
       const panel = document.querySelector<HTMLElementTagNameMap["agent-chat-panel"]>(selector);
       return { model: panel?.model, path: panel?.path };
     }, VISIBLE_PANEL);
-    // brand/model.yml's anthropic-sonnet entry: model "sonnet" at the shared
+    // dev brand's anthropic-sonnet entry: model "claude-sonnet-5-5" at the shared
     // gateway's anthropic path.
-    expect(routed.model).toBe("sonnet");
+    expect(routed.model).toBe("claude-sonnet-5-5");
     expect(routed.path).toBe("http://localhost:30000/api/anthropic");
   });
 
@@ -736,7 +736,7 @@ test.describe("Agent switcher mock e2e", () => {
       const panel = document.querySelector<HTMLElementTagNameMap["agent-chat-panel"]>(selector);
       return { model: panel?.model, path: panel?.path };
     }, VISIBLE_PANEL);
-    expect(routed.model).toBe("sonnet");
+    expect(routed.model).toBe("claude-sonnet-5-5");
     expect(routed.path).toBe("http://localhost:30000/api/anthropic");
   });
 

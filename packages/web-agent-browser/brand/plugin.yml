@@ -14,10 +14,10 @@ prompts:
     different page, ask them to open it. Keep replies short.
 
 # options: settings the brand fixes for every install.
-# lockModel: true makes the endpoint, wire format and model fields on
-# the options page read-only, so a white-label install cannot be pointed
-# somewhere else. The theme and the API key stay editable — they are the
-# user's, not the brand's. Defaults to false.
+# lockModel: true shows only the brand's models on the options page, with no
+# row checkboxes, no add/remove buttons, and a disabled agent editor model
+# select. Enabled, Default, Key, the chat switchers and the theme still work.
+# Defaults to false.
 # lockMcp: true or false. Defaults to false.
 options:
   lockModel: false
@@ -27,10 +27,8 @@ options:
 # model endpoint in model.yml is granted automatically; list here only what the
 # agent must reach on top of that. Use "<all_urls>" for any site. These are
 # granted at install, so the user is never prompted mid-use.
-hosts:
-  # The e2e fixtures server (repo-root AGENTS.md, Dev ports). Playwright cannot
-  # click Chrome's grant dialog, so the tests need this origin granted up front.
-  - "http://localhost:10040/*"
+# hosts:
+#   - "https://api.acme.com/*"
 
 # Tool groups for this sample brand. The side panel enables both by default.
 # Set enabled: false to remove a group.

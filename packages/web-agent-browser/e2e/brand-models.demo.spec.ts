@@ -10,8 +10,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PATCH_DIR_NAME = "brand-models-demo";
 
 const PROOF_MODELS = [
-  { id: "proof-anthropic", label: "Proof Anthropic", endpoint: "http://localhost:30000/api/anthropic", wireFormat: "anthropic", model: "sonnet", vision: true },
-  { id: "proof-openai", label: "Proof OpenAI", endpoint: "http://localhost:30000/api/openai/v1", wireFormat: "openai", model: "sonnet", vision: true },
+  { id: "proof-anthropic", label: "Proof Anthropic", endpoint: "http://localhost:30000/api/anthropic", wireFormat: "anthropic", model: "claude-sonnet-5-5", vision: true },
+  { id: "proof-openai", label: "Proof OpenAI", endpoint: "http://localhost:30000/api/openai/v1", wireFormat: "openai", model: "claude-sonnet-5-5", vision: true },
   { id: "proof-gemini", label: "Proof Gemini", endpoint: "http://localhost:30000/api/gemini", wireFormat: "gemini", model: "gemini-flash-lite-latest", vision: true },
 ];
 

@@ -28,7 +28,7 @@
     "tool",
     "bin",
     "README.md",
-    "docs/third-party-notices.md"
+    "docs"
   ],
   "bin": {
     "web-agent-brand": "bin/web-agent-brand.mjs"
@@ -36,10 +36,11 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "pnpm typecheck && webpack --mode production && node tool/build.cjs .",
+    "build:e2e": "node tool/build.cjs . e2e/fixtures/brand/dev",
     "test": "vitest run",
-    "test:e2e": "E2E_ENV=mock playwright test",
-    "test:e2e:mock": "E2E_ENV=mock playwright test",
-    "test:e2e:demo": "E2E_ENV=demo xvfb-run -a -s \"-screen 0 1280x800x24\" playwright test",
+    "test:e2e": "pnpm build:e2e && E2E_ENV=mock playwright test",
+    "test:e2e:mock": "pnpm build:e2e && E2E_ENV=mock playwright test",
+    "test:e2e:demo": "pnpm build:e2e && E2E_ENV=demo xvfb-run -a -s \"-screen 0 1280x800x24\" playwright test",
     "lint": "eslint ."
   },
   "dependencies": {

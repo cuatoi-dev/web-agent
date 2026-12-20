@@ -50,7 +50,7 @@ export const test = base.extend<{ demoExtension: DemoExtensionFixture }>({
         const modelChoice = process.env.DEMO_MODEL;
         const configuredModel = await worker.evaluate(async (modelId) => {
           await chrome.storage.local.set({ enabledOrigins: ["http://localhost:10040"] });
-          let chosen = "sonnet";
+          let chosen = "claude-sonnet-5-5";
           try {
             const resp = await fetch(chrome.runtime.getURL("brand.json"));
             const brand = (await resp.json()) as { models?: Array<{ id: string; endpoint: string; wireFormat: string; model: string }> };
@@ -187,7 +187,7 @@ export async function ask(
   const entry: DemoPromptRecord = {
     test: test.info().title,
     prompt,
-    model: opts.model ?? process.env.DEMO_MODEL ?? "sonnet",
+    model: opts.model ?? process.env.DEMO_MODEL ?? "claude-sonnet-5-5",
     trace,
     reply,
     error: panelError,

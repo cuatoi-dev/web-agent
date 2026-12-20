@@ -790,17 +790,33 @@ describe("compileBrand", () => {
     );
   });
 
-  it("compiles the default model entries with only their supported fields", () => {
+  it("compiles the default model entries with public endpoints and no apiKey", () => {
     const brand = compileBrand(BRAND_DIR);
-    const models = brand.models as { id: string; label: string; provider?: string; vision?: boolean; apiKey?: string }[];
+    const models = brand.models as { id: string; label: string; endpoint: string; model: string; provider?: string; vision?: boolean; apiKey?: string }[];
     expect(models.map((entry) => entry.id)).toEqual(["anthropic-sonnet", "openai-sonnet", "gemini-flash"]);
-    expect(models.map((entry) => entry.label)).toEqual(["Sonnet", "Sonnet OpenAI", "Gemini Flash"]);
+    expect(models.map((entry) => entry.label)).toEqual(["Sonnet", "GPT-6.2 Sol", "Gemini Flash"]);
     for (const entry of models) {
-      expect(Object.keys(entry).sort()).toEqual(["apiKey", "endpoint", "id", "label", "model", "provider", "vision", "wireFormat"]);
+      expect(Object.keys(entry).sort()).toEqual(["endpoint", "id", "label", "model", "provider", "vision", "wireFormat"]);
+      expect(entry.apiKey).toBeUndefined();
+      expect(entry.endpoint).not.toMatch(/localhost|30000/);
     }
-    expect(models.map((e) => [e.provider, e.vision])).toEqual([["Gateway", true], ["Gateway", true], ["Gateway", true]]);
-    // The three Gateway entries share one non-empty key. The literal is not
-    // repeated here: the acceptance grep allows it only in model.yml.
+    expect(models.map((e) => [e.provider, e.vision])).toEqual([["Anthropic", true], ["OpenAI", true], ["Google", true]]);
+    expect(models[0].endpoint).toBe("https://api.anthropic.com");
+    expect(models[0].model).toBe("claude-sonnet-5-5");
+    expect(models[1].endpoint).toBe("https://api.openai.com/v1");
+    expect(models[1].model).toBe("gpt-6.2-sol");
+    expect(models[2].endpoint).toBe("https://generativelanguage.googleapis.com");
+    expect(models[2].model).toBe("gemini-3.8-flash");
+  });
+
+  it("compiles the dev fixture brand with claude-sonnet-5-5 and gateway keys", () => {
+    const devDir = path.resolve(__dirname, "../../e2e/fixtures/brand/dev");
+    const brand = compileBrand(devDir);
+    const models = brand.models as { id: string; endpoint: string; model: string; provider?: string; apiKey?: string }[];
+    expect(models.map((entry) => entry.id)).toEqual(["anthropic-sonnet", "openai-sonnet", "gemini-flash"]);
+    expect(models[0].model).toBe("claude-sonnet-5-5");
+    expect(models[1].model).toBe("claude-sonnet-5-5");
+    expect(models.map((e) => e.provider)).toEqual(["Gateway", "Gateway", "Gateway"]);
     expect(new Set(models.map((e) => e.apiKey)).size).toBe(1);
     expect((models[0].apiKey ?? "").length).toBeGreaterThan(0);
   });
