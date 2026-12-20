@@ -19,7 +19,9 @@ import { createAgentSession } from "@cuatoi/web-agent-core";
 import { openApiToolProviders } from "@cuatoi/web-agent-openapi";
 
 const session = createAgentSession({
-  // …the rest of your SessionConfig…
+  baseURL: "/api/anthropic",
+  model: "your-model-id",
+  endpointType: "anthropic",
   toolProviders: openApiToolProviders([
     {
       name: "cat-store",
@@ -44,6 +46,18 @@ source with `required: true` that fails to load is a hard startup error. A
 dependency is `@cuatoi/web-agent-core`. The resolver follows a `$ref` only
 when it starts with `#`; it has no network or file access at all, so an external
 `$ref` is never fetched — see [Airgap and bundling](./docs/airgap.md).
+
+## Limitations
+
+- The document's `servers` list is ignored. Each request path is resolved
+  against the URL of the document itself (`specUrl`).
+- Only `path` and `query` parameters are supported. An operation with a
+  `header` or `cookie` parameter makes its source fail to load.
+- Only JSON request bodies are supported. An operation whose request body has
+  no `application/json` media type makes its source fail to load.
+- The package does no authentication. It ignores `securitySchemes` and
+  `security` in the document. To add a header to each request, use the
+  source's `fetch` hook. See [Source configuration](./docs/source-config.md).
 
 ## Documentation
 

@@ -512,6 +512,13 @@ calculation. A host that adds `calcTool` without `calculationSkill` gets a
 "skill not found" tool result on that call. `calculationSkill` is opt-in and is
 not included in `coreSkills()`.
 
+```ts
+import { calcTool, calculationSkill, coreSkills } from "@cuatoi/web-agent-core";
+
+panel.tools = [calcTool];
+panel.skills = [...(panel.skills ?? coreSkills()), calculationSkill];
+```
+
 ## The date_time_calc tool
 
 `dateTimeCalcTool` does date and time arithmetic in an IANA timezone, so the
@@ -522,9 +529,10 @@ not part of `defaultTools(ctx)`. Add it to your tool list:
 
 ```ts
 import { dateTimeCalcTool, dateTimeCalculationSkill } from "@cuatoi/web-agent-core/date-time";
+import { coreSkills } from "@cuatoi/web-agent-core";
 
 panel.tools = [dateTimeCalcTool];
-panel.skills = [...(panel.skills ?? []), dateTimeCalculationSkill];
+panel.skills = [...(panel.skills ?? coreSkills()), dateTimeCalculationSkill];
 ```
 
 ```ts

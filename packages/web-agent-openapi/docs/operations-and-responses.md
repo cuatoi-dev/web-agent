@@ -29,8 +29,8 @@ The tool is named `{sanitized name}_{sanitized operationId}`, e.g.
 `ordersApi_describeOrders` — `operationToToolDef` builds `toolName` by joining
 `sanitizeName(source.name, "api")` and
 `sanitizeName(descriptor.operationId, "op")` with an underscore
-(`src/operation-to-tool-def.ts`). Core's `sanitizeName` keeps case and
-turns every other character into `_`, then strips leading and trailing
+(`src/operation-to-tool-def.ts`). Core's `sanitizeName` keeps ASCII letters,
+digits and `_`, and turns every other character into `_`, then strips leading and trailing
 underscores; when nothing is left it returns the fallback
 ([sanitize-name.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/utils/sanitize-name.ts)). A source named
 `_orders_` gives the prefix `orders`; a source named `***` gives `api`, and an

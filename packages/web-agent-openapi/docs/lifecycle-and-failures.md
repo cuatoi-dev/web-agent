@@ -53,6 +53,10 @@ fast one.
 | `required: false` | `console.warn` with `[api] optional source "<name>" (<specUrl>) failed to load — its tools are unavailable this session: <message>`, no tools contributed, the rest still load |
 | `required: true` | an `ApiRequiredSourceError` listing **every** required failure — `Required API source(s) failed to load — "<name>" (<specUrl>): <err>; …` — thrown from `load()`, which rejects `session.initPromise` |
 
+A failed `required: false` source is not reported in
+`state.toolSourceFailures`. The provider still loads, so core sees no
+failure. The `console.warn` line is the only report.
+
 ## What makes a source load fail
 
 `loadApiSource` runs three stages for each source, and any stage can throw

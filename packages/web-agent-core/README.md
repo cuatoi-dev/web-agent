@@ -33,11 +33,16 @@ const session = createAgentSession({
 });
 
 session.subscribe((state) => {
+  if (state.error) console.error(state.error);
   console.log(state.messages);
 });
 
 await session.send([{ type: "text", text: "Hello" }]);
 ```
+
+`/api/anthropic` must be your own proxy, which adds the API key and forwards
+the request to the model provider. The browser never holds the key. See
+[Endpoint types](./docs/providers.md#reverse-proxy-routes).
 
 ## Documentation
 
@@ -45,6 +50,9 @@ Full guides live in [`docs/README.md`](./docs/README.md): composition, tools,
 custom tools, skills, generative UI, image support, sessions, compaction,
 providers, [lifecycle hooks](./docs/hooks.md), the agent cursor, the UI registry seam, tool providers, the
 [scheduler](./docs/scheduler.md) and [todo tracking](./docs/todo.md).
+
+Every session option is in [Configuration](./docs/configuration.md), and
+every export is in the [API reference](./docs/api-reference.md).
 
 ## License
 

@@ -17,10 +17,11 @@ your own model endpoint. It ships as the `@cuatoi/web-agent-*` npm packages.
 - **Generative UI.** The agent replies with JSON blocks, and the host renders
   them as charts, forms and buttons.
 - **Multi-session history.** Core keeps several sessions per host and ships
-  `IdbSessionStore`, which persists them in IndexedDB so a reload keeps the
-  conversation.
+  `IdbSessionStore`. When you set `persist: true`, it saves them in IndexedDB,
+  so a reload keeps the conversation.
 - **Skills.** The agent finds a skill with `search_skills` and loads its full
-  text with `load_skill`, so a skill costs no prompt tokens until it is used.
+  text with `load_skill`. Until the model loads a skill, only the skill's name
+  and description are in the prompt.
 - **Your design system.** Every colour, font and spacing value is a `--wa-*`
   theme token, and the set of UI primitives is a build-time seam.
 - **A Chrome extension toolkit.** `@cuatoi/web-agent-browser` builds a brand

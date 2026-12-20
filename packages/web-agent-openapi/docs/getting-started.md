@@ -91,8 +91,8 @@ A source named `ordersApi` whose document defines `describeOrders` becomes
 the tool `ordersApi_describeOrders`. `operationToToolDef` concatenates
 `sanitizeName(source.name, "api")` and
 `sanitizeName(descriptor.operationId, "op")` with an underscore
-(`src/operation-to-tool-def.ts`). Core's `sanitizeName` keeps case and
-turns every other character into `_`, then strips leading and trailing
+(`src/operation-to-tool-def.ts`). Core's `sanitizeName` keeps ASCII letters,
+digits and `_`, and turns every other character into `_`, then strips leading and trailing
 underscores; when nothing is left it returns the fallback it was given
 ([sanitize-name.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/utils/sanitize-name.ts)). So a source named
 `_orders_` gives the prefix `orders`, and a source named `***` gives `api`,

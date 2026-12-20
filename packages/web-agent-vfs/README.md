@@ -36,7 +36,9 @@ const session = createAgentSession({
 await session.initPromise; // required: false, so a bad mount never blocks startup
 ```
 
-`vfsTools(options)` returns one `ToolProvider`. With no options, it mounts the
+`vfsTools(options)` returns a `VfsToolProvider`: a `ToolProvider` with two more
+fields, `vfs` (the `VfsHandle` in [Host API](#host-api)) and `memory` (a
+`ResolvedMemory`, or `null` when memory is off). With no options, it mounts the
 default layout below. Pass `mounts` to add more mount points, or `tmp`/`home`/
 `shared` to replace a default backend.
 
@@ -304,7 +306,8 @@ unsubscribe();
   <prefix> read only. Writable paths: …`.
 - **Confirms.** `delete_file` and `move_file` ask the user through the tool
   context's `confirmInteraction` when either end is on the user's disk. Your
-  host must wire it, as `agent-chat-panel` does. Without it the tools return an
+  host must wire it, as `agent-chat-panel` from `@cuatoi/web-agent-lit` does.
+  Without it the tools return an
   error and change nothing. `write_file` and `edit_file` never ask.
 - **Lifetime.** `mount` throws a `ConfigError` when the prefix is `/` or
   overlaps a mount. `unmount` removes only a mount added by `mount` and returns
@@ -315,7 +318,8 @@ unsubscribe();
 ### The folder button
 
 `vfsTools()` also registers a folder button in the chat composer. You need
-no extra code: any `agent-chat-panel` that loads the provider shows it.
+no extra code: any `agent-chat-panel` (from `@cuatoi/web-agent-lit`) that
+loads the provider shows it.
 
 - **Where the browser has `showDirectoryPicker`** (a secure context in
   Chrome or Edge), the button opens a menu: "Attach folder (read only)" and
@@ -351,6 +355,82 @@ const provider = vfsTools({
   seedAgentsMd: "# Workspace\n",
 });
 ```
+
+## Host API
+
+`provider.vfs` is a `VfsHandle`. Your app uses it to read and change the
+files without a tool call.
+
+| Method | Signature | What it does |
+|---|---|---|
+| `mounts` | `mounts(): VfsMountInfo[]` | Lists every mount with its `prefix`, `writable`, `deletable`, `external` and `tabScoped` flags |
+| `list` | `list(prefix: string): Promise<VfsResolvedEntry[]>` | Lists every file under `prefix` |
+| `get` | `get(absPath: string): Promise<VfsFile \| undefined>` | Reads one file, or `undefined` when there is none |
+| `write` | `write(absPath: string, content: string \| Blob): Promise<void>` | Writes a file directly. It overwrites without the tools' read-before-write check |
+| `delete` | `delete(absPath: string): Promise<void>` | Deletes a file. Throws when the mount is read-only or the file is not found |
+| `mount` | `mount(prefix: string, backend: VfsBackend, options?: { external?: boolean }): void` | Adds a mount at run time. Throws `ConfigError` when `prefix` is `/` or overlaps a mount |
+| `unmount` | `unmount(prefix: string): boolean` | Removes a mount added by `mount`. Returns `false` when there is none |
+| `subscribe` | `subscribe(listener: () => void): () => void` | Calls `listener` after each mount, unmount and successful `write`. Returns the unsubscribe function |
+
+`ConfigError` is the error class for a bad mount table. `vfsTools()` builds
+the table on the first `load()` or `vfs` call, so a bad `mounts` option
+rejects `load()` or throws there. Catch it by class:
+
+```ts
+import { ConfigError, MemoryBackend, vfsTools } from "@cuatoi/web-agent-vfs";
+
+const provider = vfsTools();
+try {
+  provider.vfs.mount("/", MemoryBackend());
+} catch (e) {
+  if (e instanceof ConfigError) console.warn(e.message); // vfs.mount: / overlaps an existing mount
+}
+```
+
+### Types
+
+| Type | What it is |
+|---|---|
+| `VfsToolProvider` | What `vfsTools()` returns: a `ToolProvider` plus `vfs` and `memory` |
+| `VfsHandle` | The host handle in the table above |
+| `VfsOptions` | The options of `vfsTools()` |
+| `VfsMountInfo` | One entry of `mounts()` |
+| `VfsBackend` | The storage interface a mount uses. See [Writing your own backend](#writing-your-own-backend) |
+| `VfsFile` | One file: `content`, `encoding` (`"utf8"` or `"base64"`), `mimeType` and `mtimeMs` |
+| `VfsEntry` | One listed file: `path`, `mimeType`, `encoding`, `mtimeMs` and `size` |
+| `VfsResolvedEntry` | A `VfsEntry` plus its absolute path `abs`, its `mount` and its mount-relative path `rel` |
+| `VfsSearchQuery` | The query a backend's `search` receives. See [Backend search](#backend-search) |
+| `VfsSearchResult` | What a backend's `search` returns |
+| `VfsSearchFile` | One file in a `VfsSearchResult` |
+| `MemoryOptions` | The `memory` option. See [Memory](#memory) |
+| `ResolvedMemory` | `MemoryOptions` with every field filled in |
+| `FolderStore` | The `folderStore` option: `load()` and `save(folders)` |
+| `SavedFolder` | One remembered folder: `name`, `mode` and `handle` |
+
+## Files screen (`./lit`)
+
+`@cuatoi/web-agent-vfs/lit` adds a Files screen to `agent-chat-panel` from
+`@cuatoi/web-agent-lit`. It needs the optional peer dependencies listed in
+[Install](#install).
+
+```ts
+import { vfsTools } from "@cuatoi/web-agent-vfs";
+import { filesScreen } from "@cuatoi/web-agent-vfs/lit";
+
+const provider = vfsTools();
+panel.toolProviders = [provider];
+panel.screens = [filesScreen(provider.vfs)];
+```
+
+| Export | Signature | What it does |
+|---|---|---|
+| `filesScreen` | `filesScreen(vfs: VfsHandle): PanelScreen` | Returns the panel screen with id `"files"` and label `"Files"` |
+| `AgentFilesScreen` | `class AgentFilesScreen` | The `<agent-files-screen>` element the screen renders. Set its `vfs` and `screenContext` properties |
+| `downloadFile` | `downloadFile(absPath: string, f: VfsFile): void` | Saves a file to the user's downloads |
+| `isDeletable` | `isDeletable(vfs: VfsHandle, absPath: string): boolean` | `true` when the mount that holds `absPath` allows delete |
+| `relativeTime` | `relativeTime(ms: number, nowMs?: number): string` | Formats a time as `just now`, `<n> min ago`, `<n> h ago` or `<n> d ago` |
+| `base64ByteLength` | `base64ByteLength(b64: string): number` | The decoded byte length of a base64 string |
+| `TreeNode` | type | One folder or file node of the screen's tree |
 
 ## License
 

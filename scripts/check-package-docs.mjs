@@ -4,10 +4,13 @@
 // is installed alone, so such a link is broken.
 // Rule 2: a relative link must point at a file that ships.
 // Rule 3: a shipped doc must not cite a repository-only path, line number or
-// host setting. Tasks 007-008 add more rules; reuse shippedFiles() and markdownLinks().
+// host setting.
+// Rule 4: every name each export entry declares in its built .d.ts is named
+// in the package's shipped README.md or docs/*.md. Needs `pnpm -r build` first.
 // Node standard library only. "npm pack --dry-run" makes no network call.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -103,10 +106,62 @@ export function checkRepoRefs(label, mdPath, text) {
   return failures;
 }
 
+/** Packages whose export coverage is not checked yet (task 009). */
+export const COVERAGE_PENDING = ["packages/web-agent-lit", "packages/web-agent-charting"];
+
+/** The export entries to check, as [entry, typesPath]. Skips "./package.json" and
+ *  every entry whose target is a string (CSS and source files) or has no "types". */
+export function coverageEntries(pkgJson) {
+  return Object.entries(pkgJson.exports ?? {})
+    .filter(([entry, target]) => entry !== "./package.json"
+      && target !== null && typeof target === "object" && typeof target.types === "string")
+    .map(([entry, target]) => [entry, target.types]);
+}
+
+/** The names that `docsText` does not contain as a whole word. */
+export function undocumentedNames(names, docsText) {
+  return names.filter((name) => !new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\b`).test(docsText));
+}
+
+/** Every name a built .d.ts file exports, sorted. `ts` is the TypeScript module. */
+export function exportedNames(ts, dtsPath) {
+  const program = ts.createProgram([dtsPath], { noEmit: true, skipLibCheck: true });
+  const checker = program.getTypeChecker();
+  const moduleSymbol = checker.getSymbolAtLocation(program.getSourceFile(dtsPath));
+  return checker.getExportsOfModule(moduleSymbol).map((s) => s.name).sort();
+}
+
+/** Applies rule 4 to one package. Returns { failures, names } (names = how many were checked). */
+export function checkCoverage(label, pkgDir, shipped, ts) {
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8"));
+  const docsText = [...shipped]
+    .filter((p) => p === "README.md" || (p.startsWith("docs/") && p.endsWith(".md")))
+    .sort()
+    .map((p) => fs.readFileSync(path.join(pkgDir, p), "utf8"))
+    .join("\n");
+  const failures = [];
+  let names = 0;
+  for (const [entry, types] of coverageEntries(pkgJson)) {
+    const dtsPath = path.join(pkgDir, types);
+    if (!fs.existsSync(dtsPath)) {
+      failures.push(`${label} ${entry}: ${types} is missing, run pnpm -r build first`);
+      continue;
+    }
+    const exported = exportedNames(ts, dtsPath);
+    names += exported.length;
+    for (const name of undocumentedNames(exported, docsText)) {
+      failures.push(`${label} ${entry}: ${name} is not documented`);
+    }
+  }
+  return { failures, names };
+}
+
 export function main(root = REPO_ROOT, packagesDir = path.join(root, "packages")) {
   const failures = [];
   let files = 0;
   let links = 0;
+  let exportNames = 0;
+  const ts = createRequire(path.join(root, "packages/web-agent-core/package.json"))("typescript");
   for (const pkgDir of listPackageDirs(packagesDir)) {
     const label = path.relative(path.dirname(packagesDir), pkgDir).split(path.sep).join("/"); // e.g. packages/web-agent-dom
     const pending = PENDING.includes(label);
@@ -118,13 +173,18 @@ export function main(root = REPO_ROOT, packagesDir = path.join(root, "packages")
       failures.push(...checkLinks(label, md, text, shipped));
       if (!pending) failures.push(...checkRepoRefs(label, md, text));
     }
+    if (!COVERAGE_PENDING.includes(label)) {
+      const coverage = checkCoverage(label, pkgDir, shipped, ts);
+      failures.push(...coverage.failures);
+      exportNames += coverage.names;
+    }
   }
   for (const f of failures) console.error(f);
   if (failures.length > 0) {
     console.error(`check:docs: ${failures.length} problem(s)`);
     return 1;
   }
-  console.log(`check:docs: ${files} files, ${links} links, OK`);
+  console.log(`check:docs: ${files} files, ${links} links, ${exportNames} export names, OK`);
   return 0;
 }
 

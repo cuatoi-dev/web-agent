@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { vfsTools, MemoryBackend } from "./index.js";
+import { vfsTools, MemoryBackend, ConfigError } from "./index.js";
 import { buildTools, parseSavedOutput, type CustomToolDef, type ToolContext } from "@cuatoi/web-agent-core";
 import type { VfsBackend } from "./types.js";
 
@@ -146,6 +146,18 @@ describe("vfsTools", () => {
       expect(typeof provider.vfs.list).toBe("function");
       expect(typeof provider.vfs.get).toBe("function");
       expect(typeof provider.vfs.delete).toBe("function");
+    });
+
+    it("exports ConfigError, and mount('/') throws an instance of it", () => {
+      const provider = vfsTools({ tmp: MemoryBackend(), home: MemoryBackend(), shared: MemoryBackend() });
+      let caught: unknown;
+      try {
+        provider.vfs.mount("/", MemoryBackend());
+      } catch (e) {
+        caught = e;
+      }
+      expect(caught).toBeInstanceOf(ConfigError);
+      expect((caught as Error).message).toBe("vfs.mount: / overlaps an existing mount");
     });
 
     it("mounts() returns mount info including prefixes and tabScoped flag", () => {

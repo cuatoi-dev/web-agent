@@ -1,6 +1,25 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { markdownLinks, checkLinks, checkRepoRefs } from "./check-package-docs.mjs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import {
+  markdownLinks, checkLinks, checkRepoRefs,
+  coverageEntries, undocumentedNames, exportedNames, checkCoverage,
+} from "./check-package-docs.mjs";
+
+const ts = createRequire(new URL("../packages/web-agent-core/package.json", import.meta.url))("typescript");
+
+/** A throwaway package folder in the OS temp dir: { "rel/path": "content" }. */
+function fixturePackage(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-docs-"));
+  for (const [rel, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), content);
+  }
+  return dir;
+}
 
 const shipped = new Set([
   "README.md",
@@ -159,5 +178,80 @@ describe("checkRepoRefs", () => {
     assert.equal(srcFail.length, 1);
     const lineFail = checkRepoRefs("packages/web-agent-browser", path, "See `foo.ts:12`.");
     assert.equal(lineFail.length, 1);
+  });
+});
+
+describe("export coverage", () => {
+  it("coverageEntries keeps object entries with types, skips package.json, string targets and entries without types", () => {
+    const exportsMap = {
+      ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
+      "./lit": { types: "./dist/lit/index.d.ts" },
+      "./themes/*": "./src/themes/*",
+      "./package.json": "./package.json",
+      "./x": { import: "./dist/x.js" },
+    };
+    assert.deepEqual(coverageEntries({ exports: exportsMap }), [
+      [".", "./dist/index.d.ts"],
+      ["./lit", "./dist/lit/index.d.ts"],
+    ]);
+  });
+
+  it("coverageEntries returns nothing for a package without an exports map", () => {
+    assert.deepEqual(coverageEntries({ name: "browser" }), []);
+  });
+
+  it("undocumentedNames matches whole words only", () => {
+    assert.deepEqual(undocumentedNames(["runTurn", "run", "Measure"], "Call `runTurn` and `Measure`."), ["run"]);
+  });
+
+  it("undocumentedNames does not count a longer name as the shorter one", () => {
+    assert.deepEqual(undocumentedNames(["UIBlock"], "Only `UIBlockSchema` here."), ["UIBlock"]);
+  });
+
+  it("undocumentedNames is case-sensitive", () => {
+    assert.deepEqual(undocumentedNames(["Measure"], "measure the result"), ["Measure"]);
+  });
+
+  it("exportedNames lists functions, types and export-star names of a .d.ts", () => {
+    const dir = fixturePackage({
+      "index.d.ts": 'export declare function a(): void;\nexport type B = string;\nexport * from "./c.js";\n',
+      "c.d.ts": "export declare const c: number;\n",
+    });
+    assert.deepEqual(exportedNames(ts, path.join(dir, "index.d.ts")), ["B", "a", "c"]);
+  });
+
+  it("checkCoverage reports each name that no shipped README or docs page names", () => {
+    const dir = fixturePackage({
+      "package.json": JSON.stringify({ exports: { ".": { types: "./dist/index.d.ts" } } }),
+      "dist/index.d.ts": "export declare function a(): void;\nexport type B = string;\nexport declare const c: number;\n",
+      "README.md": "Use `a`.",
+      "docs/x.md": "`B` is a type.",
+      "src/notes.md": "`c` is named here, but src/ is not a docs page.",
+    });
+    const shipped = new Set(["package.json", "dist/index.d.ts", "README.md", "docs/x.md", "src/notes.md"]);
+    assert.deepEqual(checkCoverage("packages/demo", dir, shipped, ts), {
+      failures: ["packages/demo .: c is not documented"],
+      names: 3,
+    });
+  });
+
+  it("checkCoverage passes when every name is documented", () => {
+    const dir = fixturePackage({
+      "package.json": JSON.stringify({ exports: { ".": { types: "./dist/index.d.ts" } } }),
+      "dist/index.d.ts": "export declare function a(): void;\n",
+      "README.md": "Use `a`.",
+    });
+    assert.deepEqual(checkCoverage("packages/demo", dir, new Set(["README.md"]), ts), { failures: [], names: 1 });
+  });
+
+  it("checkCoverage tells you to build when the .d.ts is missing", () => {
+    const dir = fixturePackage({
+      "package.json": JSON.stringify({ exports: { ".": { types: "./dist/index.d.ts" } } }),
+      "README.md": "Nothing built yet.",
+    });
+    assert.deepEqual(checkCoverage("packages/demo", dir, new Set(["README.md"]), ts), {
+      failures: ["packages/demo .: ./dist/index.d.ts is missing, run pnpm -r build first"],
+      names: 0,
+    });
   });
 });

@@ -1,9 +1,7 @@
-export { createPageAgent, runBareTurn, buildGenerateSettings } from "./loop/agent.js";
+export { createPageAgent } from "./loop/agent.js";
 export { runTurn } from "./loop/run-turn.js";
 export type { UserMessageInput, ImageAttachment } from "./utils/types.js";
-export { normaliseInput, buildUserContent } from "./utils/types.js";
 export {
-  downscaleImage,
   downscaleToolImage,
   mediaTypeOf,
   TOOL_IMAGE_LIMITS,
@@ -19,7 +17,6 @@ export type { SessionStore, SessionMeta } from "./loop/session-store.js";
 export { IdbSessionStore } from "./loop/session-store.js";
 export type { TurnFlushRecord } from "./loop/session-lifecycle.js";
 export type { SessionRecordRange, SessionRecordPage, TurnResult } from "./loop/types.js";
-export { buildFlushRecord, reconstructState } from "./loop/session-lifecycle.js";
 
 export { buildTools } from "./tools/build-tools.js";
 export { runQueryData } from "./tools/query-data.js";
@@ -98,13 +95,10 @@ export {
   TOOL_DEFS,
   GET_FIELD_DETAILS_DEF,
   SAMPLE_FIELD_VALUES_DEF,
-  getFieldDetailsSchema,
-  sampleFieldValuesSchema,
 } from "./tools/definitions.js";
 export { sampleGreetingTool, sampleQuickReplyTool } from "./tools/sample-tools.js";
 export { calcTool, calcInputSchema, runCalc, MAX_CALC_EXPRESSION_LENGTH, MAX_CALC_OUTPUT_LENGTH, MAX_CALC_TIMEOUT_MS } from "./tools/calc.js";
 export { calculationSkill } from "./skills/calculation-skill.js";
-export { getTimeTool, getTimeInputSchema, runGetTime, unknownTimezoneMessage } from "./tools/get-time.js";
 export { loadToolProviders, RequiredToolProviderError } from "./tools/tool-provider.js";
 export type {
   ToolProvider,
@@ -119,7 +113,6 @@ export { sanitizeName } from "./utils/sanitize-name.js";
 
 export { createDataSourceProvider } from "./datasource/provider.js";
 export type { DataSourceProvider, ProviderOptions } from "./datasource/provider.js";
-export { SourceRegistry, summarizeSource } from "./datasource/registry.js";
 export type { SourceEntry } from "./datasource/registry.js";
 export { runQuery, serializeResult } from "./datasource/query-engine.js";
 export { assertNoTopLevelSortOrSelect } from "./datasource/aggregate-guard.js";
@@ -153,10 +146,10 @@ export {
   DEFAULT_WIDE_SOURCE_FIELD_THRESHOLD,
   defaultBaseURLFor,
 } from "./config.js";
-export { coreSkills, DEFAULT_SKILLS } from "./skills/default-skills.js";
+export { coreSkills } from "./skills/default-skills.js";
 export { schedulerSkills } from "./skills/scheduler-skills.js";
 export type { SkillRegistry } from "./skills/skill-registry.js";
-export { LocalStorageSkillRegistry, mergeSkills } from "./skills/skill-registry.js";
+export { LocalStorageSkillRegistry } from "./skills/skill-registry.js";
 export type {
   AgentConfig,
   GenerationConfig,
@@ -166,7 +159,7 @@ export type {
 
 export { createMockProvider, ECHO_SCRIPT } from "./transport/mock-provider.js";
 export type { MockResponse, MockScript } from "./transport/mock-provider.js";
-export { wrapProvider, withRetry, isRetryableError } from "./transport/middleware.js";
+export { wrapProvider, withRetry } from "./transport/middleware.js";
 export type { LanguageModelMiddleware } from "./transport/middleware.js";
 export { providerRegistry, setMockScript } from "./transport/registry.js";
 export type { ProviderFactory } from "./transport/registry.js";
@@ -184,8 +177,6 @@ export { modelSupportsVision, imageReachesModel } from "./transport/vision.js";
 export {
   runCompaction,
   summariseInCachedConversation,
-  hasUnansweredToolUse,
-  SUMMARY_INSTRUCTION,
   CompactionError,
 } from "./loop/compaction.js";
 export type {
@@ -204,7 +195,7 @@ export * from "./ui-blocks/schema.js";
 
 export { buttonToMessage, formSubmitToMessage, isInteractive } from "./ui-blocks/bridge.js";
 
-export { parseSlashInput, buildCommandList } from "./commands/slash-commands.js";
+export { parseSlashInput } from "./commands/slash-commands.js";
 export type { CommandEntry } from "./commands/slash-commands.js";
 
 export {

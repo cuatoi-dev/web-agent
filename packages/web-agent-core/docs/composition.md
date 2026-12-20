@@ -106,8 +106,10 @@ document.body.appendChild(panel);
 > // host with that feature turned off wants.
 > ```
 >
-> There is no other way in: the package exports only its root entry point, so a
-> deep import such as `@cuatoi/web-agent-core/tools/builders.js` throws
+> There is no other way in. The package has two entry points: `.` (the package
+> root) and `./date-time` (`dateTimeCalcTool`, `dateTimeCalculationSkill` and
+> their types). A deep import such as
+> `@cuatoi/web-agent-core/tools/builders.js` throws
 > `ERR_PACKAGE_PATH_NOT_EXPORTED` (`package.json`).
 
 ### Read-only agent (no DOM-write)

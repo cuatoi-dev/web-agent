@@ -48,9 +48,11 @@ interface ConfirmInteractionDetail {
 | `screenshot` | `screenshot(scope?: string): Promise<{ dataUrl: string; mediaType: string; width: number; height: number; warning?: string }>` | Implements `see` through `captureScreenshot` (`src/adapters/screenshot.ts`); filters out `agentUiSelector`, downscales via core's `downscaleToolImage` |
 | `describeElement` | `describeElement(el: Element): string` | `"role \"name\""` or just `role` |
 | `describeRef` | `describeRef(ref: string): { name: string; permission: AgentPermission; permissionReason?: string } \| undefined` | Non-throwing lookup used for the `"ask"`-tier gate |
+| `inspectRef` | `inspectRef(ref: string): { status: "ok" \| "stale" \| "detached" \| "unknown"; error?: string; name?: string; description?: string; permission?: AgentPermission; permissionReason?: string; disabled?: boolean; el?: Element }` | Non-throwing. A `status` other than `"ok"` carries `error`; `"ok"` carries the name, description, permission, `disabled` and the element |
 | `click` | `click(ref: string, signal?: AbortSignal): Promise<string>` | Dispatches pointer/mouse events |
 | `fill` | `fill(ref: string, value: string, signal?: AbortSignal): Promise<string>` | See [Tools](./tools.md) — `fill` and `select_option` |
 | `selectOption` | `selectOption(ref: string, option: string, signal?: AbortSignal): Promise<string>` | Matches by label, then value |
+| `selectOptions` | `selectOptions(ref: string, values: string[], signal?: AbortSignal): Promise<string>` | Native `<select>` only. A single-select element takes exactly one value |
 | `waitForIdle` | `waitForIdle(timeoutMs: number, signal?: AbortSignal): Promise<boolean>` | 300 ms quiet-window mutation observer |
 | `waitForText` | `waitForText(text: string, timeoutMs: number, signal?: AbortSignal): Promise<boolean>` | 250 ms polling substring match |
 
@@ -236,7 +238,7 @@ do not import them from the package root:
 - `hasVisiblePixels`, `ALPHA_SCAN_MAX_EDGE` (`src/utils/image-alpha.ts`)
 - `holdsFocus`, `focusLikeHuman`, `typeChunkLikeHuman`, `dispatchChangeLikeHuman`, `blurLikeHuman` (`src/utils/human-input-events.ts`)
 - The `src/tools/error-messages.ts` builders: `staleRef`, `detachedRef`,
-  `disabledRef`, `unknownTool`, `schemaViolation`, `waitTimeout`,
+  `unknownTool`, `schemaViolation`, `waitTimeout`,
   `invalidJsonPath`, `selectOptionMissing`, `navigationBlocked`,
   `stoppedByUser`, `elementNotVisible`, `screenshotMayNotContainElement`,
   `emptyScreenshot`, `invisibleTargetNote`

@@ -22,6 +22,7 @@ import { memoryBlocks, MEMORY_PROMPT_SNIPPET, resolveMemoryOptions } from "./use
 
 export type { MemoryOptions, ResolvedMemory, VfsBackend, VfsEntry, VfsFile, VfsHandle, VfsMountInfo, VfsOptions, VfsResolvedEntry, VfsSearchFile, VfsSearchQuery, VfsSearchResult, VfsToolProvider } from "./types.js";
 export type { FolderStore, SavedFolder } from "./attach-folder-provider.types.js";
+export { ConfigError } from "./mounts.js";
 export { memorySkills } from "./memory-skills.js";
 export { MemoryBackend } from "./backends/memory.js";
 export { StorageBackend } from "./backends/storage.js";

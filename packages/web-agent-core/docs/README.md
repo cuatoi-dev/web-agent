@@ -28,6 +28,8 @@ session storage. It renders nothing on its own.
 | [Tool providers](./tool-provider.md) | The async `ToolProvider` seam: `load()`, the `required` rule, and `dispose()` |
 | [Scheduler](./scheduler.md) | `scheduler` config, `set_schedule` / `list_schedules` / `cancel_schedule`, and the `/schedule` commands |
 | [Todo tracking](./todo.md) | `todo` config, `todo_write` / `todo_read`, and how the list is saved with the session |
+| [Configuration](./configuration.md) | Every `AgentConfig`, `ContextConfig` and `GenerationConfig` field, its type and its default |
+| [API reference](./api-reference.md) | Every export of the package root and of `./date-time`, grouped by area |
 
 ## Related packages
 
