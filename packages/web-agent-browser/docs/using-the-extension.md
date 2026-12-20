@@ -11,7 +11,7 @@ explains how a model request leaves the browser.
 ## Open the side panel
 
 Select the extension button in the Chrome toolbar. The button opens the side
-panel for the tab you are on (`src/background.ts:12-22`).
+panel for the tab you are on.
 
 The same click grants the extension the `activeTab` permission for that tab.
 `page_screenshot` needs that permission. If it loses access to a tab, click the
@@ -27,12 +27,11 @@ the current agent's name and description. Open it with a click, or with Enter,
 Space or the Down arrow key. The list shows the default agent first, then the
 other agents by display name. Select an agent with a click, or move with the
 arrow keys and press Enter. Press Escape, or click outside the list, to close it
-without a change (`src/lib/agent-combo.ts`).
+without a change.
 
 Each agent has its own panel and its own session list, saved under
 `web-agent-extension-panel-<id>`. An agent's conversations do not appear in
-another agent's history, in the in-page agent, or in any host app
-(`src/sidepanel.ts:buildAgentPanel`, `src/lib/agent-switcher.ts`).
+another agent's history, in the in-page agent, or in any host app.
 
 If the current agent is still working when you select another one, the side
 panel asks first. Select **Stop and switch** to stop the turn and switch, or
@@ -40,13 +39,13 @@ panel asks first. Select **Stop and switch** to stop the turn and switch, or
 
 The side panel opens on the agent you used last. If that agent is no longer in
 the brand, it opens on the default agent (`sidePanelAgent` in
-`chrome.storage.local`, `src/lib/settings.ts:getLastAgentId`).
+`chrome.storage.local`).
 
 If the brand fails to load, or defines no agent, the panel shows an error
 instead of a chat, and no combo box.
 
-The side panel reads the model table and the theme once, when it opens
-(`src/sidepanel.ts:main`). It opens on the agent's own model when that model
+The side panel reads the model table and the theme once, when it opens.
+It opens on the agent's own model when that model
 is on, and on the default model otherwise. Each provider's key and headers go
 with its own models. After you change the Models tab, close the side panel
 and open it again.
@@ -54,8 +53,7 @@ and open it again.
 ## Turn the in-page agent on for a site
 
 On the right of the agent combo box is an icon button. It turns the in-page
-agent on or off in the tab you are looking at
-(`src/lib/page-agent-icon.ts`). Select it, or move to it with the Tab key and
+agent on or off in the tab you are looking at. Select it, or move to it with the Tab key and
 press Space.
 
 The icon updates when you switch tabs, when the active tab finishes loading
@@ -70,8 +68,7 @@ icon, it checks the active tab again before it changes the in-page agent.
 The slash and the dot show the state without relying on colour.
 
 Point to the button to see its tooltip. A screen reader reads the same text.
-It names the action, then the state of the tab
-(`src/lib/panel-toggle.ts:39-70`):
+It names the action, then the state of the tab:
 
 | Tooltip | What it means |
 |---|---|
@@ -82,9 +79,9 @@ It names the action, then the state of the tab
 
 `<origin>` includes the scheme, for example `http://localhost:10040`.
 
-The extension saves your choice per origin in extension storage
-(`src/lib/settings.ts:74-87`). On a later visit to that origin, the bubble
-comes back without another click (`src/bridge.ts:61-65`).
+The extension saves your choice per origin in extension storage.
+On a later visit to that origin, the bubble
+comes back without another click.
 
 The side panel agent can make the same change with `toggle_page_agent`. See
 [Page agent tools](./page-agent-tools.md).
@@ -93,10 +90,8 @@ The side panel agent can make the same change with `toggle_page_agent`. See
 
 The extension never adds a second agent to a page. Before it mounts the bubble,
 it looks for a `web-agent-bubble` or `agent-chat-panel` element in the document
-and in every open shadow root (`src/lib/agent-detect.ts:11-32`,
-`src/content.ts:58`). If the page mounts its own agent later, within 10 seconds
-of the bubble appearing, the extension removes its bubble
-(`src/content.ts:206-220`, `src/lib/constants.ts:6`).
+and in every open shadow root. If the page mounts its own agent later, within 10 seconds
+of the bubble appearing, the extension removes its bubble.
 
 The extension registers its custom elements only when the bubble mounts. On a
 page where the bubble is off, the extension defines nothing, so the page keeps
@@ -106,8 +101,7 @@ its own `<wa-*>` classes.
 
 Beyond the tools on the other pages, both agents have these capabilities:
 
-- **A todo list.** `todo_write` and `todo_read` are on for both agents
-  (`src/lib/panel-setup.ts`, `src/content.ts`). A brand can turn them
+- **A todo list.** `todo_write` and `todo_read` are on for both agents. A brand can turn them
   off with `tools: { todo: { enabled: false } }` in `brand/plugin.yml`.
 - **A scheduler.** `set_schedule`, `list_schedules` and `cancel_schedule` are
   on for side panel agents. The in-page agent gets these tools when the brand
@@ -121,16 +115,15 @@ Beyond the tools on the other pages, both agents have these capabilities:
   in the side panel. A side panel agent can also save a skill for itself only:
   ask it to keep the skill private, and it saves with `shared: false`. Other
   agents and the in-page agent do not see that skill. A skill name is unique
-  across all agents (`src/lib/skill-registry.ts`, `SKILLS_KEY`,
-  `src/sidepanel.ts:buildAgentPanel`, `src/content.ts:102`).
+  across all agents.
 - **Brand prompts and skills.** The in-page agent reads its prompt from
   `brand/plugin.yml`'s `prompts.inPage`; each side panel agent reads its own
   from `instructions` in its `brand/agents/<id>.yml` file. Both get the skills
-  in `brand/skills/` (`src/lib/brand.ts`, `src/lib/brand-capabilities.ts`), and
+  in `brand/skills/`, and
   a side panel agent's own `skills` / `excludeSkills` narrows that further.
 
 A saved skill with the same name as a brand skill or a built-in skill replaces
-it (`src/lib/brand-capabilities.ts:19-22`). To add a skill, see
+it. To add a skill, see
 [Custom skills](./custom-skills.md).
 
 ## Choose the models and the theme
@@ -175,8 +168,7 @@ table shows only brand models and no row checkboxes. **Enabled**, **Default**,
 The theme changes the agent bubble and the side panel only. The extension never
 writes a `data-theme` attribute on the website itself. If the website already
 supplies the `--wa-*` design tokens, the extension applies no theme to the
-bubble, and the bubble follows the website's theme
-(`src/lib/theme.ts:94-119`). With **Auto**, an operating system change
+bubble, and the bubble follows the website's theme. With **Auto**, an operating system change
 updates the bubble without a reload.
 
 ## Switch the model while chatting
@@ -189,7 +181,7 @@ The default on the Models tab does not change.
 ## See and remove saved skills
 
 The options page lists every skill your agents have saved on the **Skills**
-tab (`src/lib/saved-skills.ts`).
+tab.
 
 - Each row shows the skill name, an owner label (`Shared` or the owning agent's name), and its description.
 - Select **Delete** on a row to remove that skill. The page removes it from
@@ -198,8 +190,7 @@ tab (`src/lib/saved-skills.ts`).
 - When nothing is saved, the section shows
   `No skills saved yet. Ask the agent to create one and it appears here.`
 
-The page reads the list when it opens and after each delete
-(`src/options.ts:243`, `src/lib/saved-skills.ts:100-112`). If an agent saves a skill while the options page is
+The page reads the list when it opens and after each delete. If an agent saves a skill while the options page is
 open, reopen the page to see it.
 
 ## Manage MCP servers
@@ -227,8 +218,7 @@ When the brand sets `lockMcp: true`, you cannot add a server. **Test** and
 
 ## See your agents
 
-The options page lists your agents on the **Agents** tab (`src/lib/agent-store.ts`,
-`src/lib/agent-cards.ts`).
+The options page lists your agents on the **Agents** tab.
 
 The list shows the default agent first, then the other agents by display name.
 
@@ -253,8 +243,7 @@ The list shows the default agent first, then the other agents by display name.
 ## Edit an agent
 
 On the **Agents** tab, select **Edit** on a card. The card opens in place, and
-the other cards are dimmed until you close it. You can edit one card at a time
-(`src/lib/agent-editor.ts`).
+the other cards are dimmed until you close it. You can edit one card at a time.
 
 You can change these fields:
 
@@ -299,8 +288,7 @@ brand's values again, without `Edited`.
 ## Add an agent
 
 On the **Agents** tab, select **Add agent**. A card titled **New agent** opens
-at the top of the list, and the other cards are dimmed
-(`src/lib/agent-editor.ts`).
+at the top of the list, and the other cards are dimmed.
 
 Fill in **Display name**, **Description** and **System instructions**. All
 three are required. The other fields start as **Use the options page model**,
@@ -311,8 +299,7 @@ Under **Display name**, the hint shows the agent's id, for example
 `Id: checkout-tester`. The id uses lowercase ASCII letters, digits and hyphens.
 If the id is already taken, a number is added: `checkout-tester-2`. If the name
 has no ASCII letter or digit, the id is `agent`. The id is fixed when you save
-and does not change if you rename the agent later
-(`src/lib/agent-edit-rules.ts:makeId`).
+and does not change if you rename the agent later.
 
 Select **Save agent** to store the agent, or **Cancel** to remove the new card
 without saving. The saved agent shows `Added by you`, and the side panel lists
@@ -331,7 +318,7 @@ When you select **Delete agent** in the dialog, the page removes:
 - every skill saved for that agent only,
 - the side panel's last-used agent setting, when it names that agent, so the
   side panel opens on the default agent,
-- the agent's chat history (`src/lib/agent-delete.ts`).
+- the agent's chat history.
 
 If the side panel is open, the chat history is removed when the side panel
 closes.
@@ -339,8 +326,7 @@ closes.
 ## How a model request leaves the browser
 
 The in-page bubble runs inside the visited page, so the page's cross-origin
-rules apply to it. Its requests therefore go through the service worker
-(`src/lib/relay-fetch.ts`, `src/bridge.ts:208-254`, `src/background.ts:24-50`):
+rules apply to it. Its requests therefore go through the service worker:
 
 1. The bubble posts the request to the extension's isolated content script.
 2. The content script opens a port to the service worker.
@@ -353,8 +339,7 @@ rules apply to it. Its requests therefore go through the service worker
    back over the port.
 5. The content script passes the chunks to the bubble.
 
-The authentication header depends on the provider key
-(`src/lib/auth-headers.ts`, `src/lib/relay-handler.ts`):
+The authentication header depends on the provider key:
 
 | Provider key | Header sent |
 |---|---|
@@ -371,26 +356,8 @@ scripts never receive a key: the brand object posted to the page has no
 `apiKey`.
 
 The side panel does not use the relay. It is an extension page, so it calls the
-endpoint directly and adds the same header itself
-(`src/lib/panel-setup.ts:9-46`).
+endpoint directly and adds the same header itself.
 
 ## Build and test from this repository
 
-Build the extension before you run the end-to-end tests. The Playwright fixture
-loads the unpacked extension from `dist/` (`e2e/extension.fixture.ts:6`), and
-`dist/` is not committed.
-
-```bash
-pnpm --filter @cuatoi/web-agent-browser build
-pnpm --filter @cuatoi/web-agent-browser test
-pnpm --filter @cuatoi/web-agent-browser test:e2e:mock
-```
-
-The build runs the type check, bundles the extension into `dist-template/`, then
-builds the repository's own `brand/` into `dist/`
-(`package.json` `build` script). Load `dist/` unpacked to try it.
-
-The default brand lists `http://localhost:10040/*` under `hosts`
-(`brand/plugin.yml`). That origin is the end-to-end fixtures server.
-Playwright cannot select the Chrome permission prompt, so the tests need that
-origin granted at install.
+See [web-agent-browser in CONTRIBUTING.md](https://github.com/cuatoi-dev/web-agent/blob/main/CONTRIBUTING.md#web-agent-browser) for the build and test steps from a copy of the repository.

@@ -63,25 +63,39 @@ export function checkLinks(label, mdPath, text, shipped) {
 }
 
 /** Patterns that make sense only inside the repository, not in a package's docs. */
+const APPS_RULE = /(^|[\s(`])apps\//;
 export const REPO_REF = [
   /`[^`\s]*\.(ts|js|mjs|cjs|css|json|md)`?:\d+/,          // a path with a line number
-  /(^|[\s(`])apps\//,                                     // an apps/ path
+  APPS_RULE,                                               // an apps/ path
   /(^|[\s(`])packages\/web-agent-/,                       // another package's path
   /localhost:(28780|30000)|WEB_AGENT_TOKEN|in this repo/, // this host's setup
 ];
 
-/** Packages whose docs still hold repository references. Task 007 removes web-agent-browser. */
-export const PENDING = ["packages/web-agent-browser"];
+/** Extra rules for packages that do not ship src/ (web-agent-browser). */
+export const BROWSER_REPO_REF = [
+  /`src\//,                                               // bare src/ path outside a URL
+];
+
+/** Packages whose docs still hold repository references. */
+export const PENDING = [];
+
+/** Starter agent workspace files use virtual paths such as apps/<app>/, not repository paths. */
+const STARTER_AGENTS_MD = /^brand\/agents\/[^/]+\.home\/AGENTS\.md$/;
 
 /** Applies the repository-reference rules to one shipped Markdown file. Returns failure strings. */
 export function checkRepoRefs(label, mdPath, text) {
   const failures = [];
+  const rules = label === "packages/web-agent-browser"
+    ? [...REPO_REF, ...BROWSER_REPO_REF]
+    : REPO_REF;
+  const skipApps = STARTER_AGENTS_MD.test(mdPath);
   let inFence = false;
   text.split("\n").forEach((lineText, i) => {
     if (/^\s*(```|~~~)/.test(lineText)) { inFence = !inFence; return; }
     if (inFence) return;
     const masked = lineText.replace(/https?:\/\/[^\s)`]+/g, (url) => " ".repeat(url.length));
-    for (const rule of REPO_REF) {
+    for (const rule of rules) {
+      if (skipApps && rule === APPS_RULE) continue;
       const m = masked.match(rule);
       if (m) failures.push(`${label}/${mdPath}:${i + 1} repository reference: ${m[0].replace(/`/g, "").trim()}`);
     }

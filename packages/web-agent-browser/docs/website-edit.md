@@ -9,8 +9,8 @@ title: Website edit skill
 The side panel agent can restyle and restructure the page in any tab it started
 debugging, with `page_eval`. This skill carries the rules that make an edit visible on
 screen and durable across the page's own re-renders, instead of a change the
-tool reports as done but the user cannot see. It lives in
-`src/lib/website-edit-skill.ts`.
+tool reports as done but the user cannot see. It is implemented in
+[website-edit-skill.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/src/lib/website-edit-skill.ts).
 
 ## The four-step loop
 
@@ -21,8 +21,7 @@ error level, before it reports success.
 
 ## What the agent does when it cannot see
 
-`page_screenshot` is offered only when the model accepts images
-(`src/lib/page-screenshot-tool.ts:23-28`, `src/lib/panel-page-tools.ts:59-61`). When the tool is not in its list,
+`page_screenshot` is offered only when the model accepts images. When the tool is not in its list,
 the skill tells the agent to fall back to `page_console` at error level, then
 tell the user it cannot confirm the visual result and ask what they see.
 
@@ -39,24 +38,22 @@ the component, appended to `adoptedStyleSheets` rather than replacing it.
 - **Survey first.** `document.querySelector` does not look inside shadow roots,
   so the skill gives a helper that collects every open shadow root before the
   agent queries. A closed shadow root cannot be reached, and the agent says so
-  instead of retrying (`src/lib/website-edit-skill.ts:35-54`).
+  instead of retrying.
 - **One idempotent script.** Every edit script first removes what its previous
   run added. Everything the agent adds is tagged with the `nx-` prefix, which is
-  also the list to remove when you ask it to undo the change (`:90-100`).
+  also the list to remove when you ask it to undo the change.
 - **Survive a re-render.** A framework re-render builds new shadow roots without
   the added stylesheets. The skill has the agent re-apply them from a
-  `MutationObserver` (`:102-116`).
+  `MutationObserver`.
 - **Move nodes, do not rewrite them.** The agent moves existing elements, so
-  links and text survive. It writes new text only for parts you asked it to add
-  (`:118-127`).
+  links and text survive. It writes new text only for parts you asked it to add.
 - **Defect table.** The skill lists nine common visual defects, their causes and
   their fixes, for example content cut off by `overflow:hidden`, or a dark
-  restyle that changes nothing because the page paints over `document.body`
-  (`:129-141`).
+  restyle that changes nothing because the page paints over `document.body`.
 
 ## When a tool refuses
 
-The skill tells the agent what to do for each refusal (`:143-153`):
+The skill tells the agent what to do for each refusal:
 
 | Tool result starts with | What the agent does |
 |---|---|
@@ -67,8 +64,7 @@ The skill tells the agent what to do for each refusal (`:143-153`):
 ## Turning the skill off for a brand
 
 A brand sets `skills: { websiteEdit: { enabled: false } }` in
-`brand/plugin.yml` to drop the skill from the side panel
-(`src/lib/brand-capabilities.ts:23-36`, `src/sidepanel.ts:panel.skills`). The panel
+`brand/plugin.yml` to drop the skill from the side panel. The panel
 then ships no `website_edit` entry, and the extension still builds. The
 `skills` block is described in `brand/README.md` and in
 [Custom skills](./custom-skills.md#replace-or-turn-off-a-built-in-skill).

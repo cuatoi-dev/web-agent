@@ -10,7 +10,7 @@ it, and load it in Chrome.
 
 A brand package is a folder with two things in it: a `package.json` and a
 `brand/` folder. The `web-agent-brand build` command reads both and writes a
-loadable extension to `dist/` (`tool/build.cjs:30-67`). You do not write source
+loadable extension to `dist/`. You do not write source
 code, a manifest, or a webpack configuration.
 
 To add your own skills, see [Custom skills](./custom-skills.md).
@@ -47,8 +47,7 @@ You need:
    npm install
    ```
 
-`init` creates the folder and copies the default brand into it
-(`tool/init.cjs:39-79`). The result is:
+`init` creates the folder and copies the default brand into it. The result is:
 
 ```
 acme-agent/
@@ -72,12 +71,11 @@ The default brand builds as it is. You can run Step 8 now to check your setup,
 then come back and change the brand.
 
 `init` refuses a folder that already exists and is not empty, so it never
-overwrites a brand (`tool/init.cjs:40-48`).
+overwrites a brand.
 
 ## Step 2: Set the name, version and description
 
-Open `package.json`. The build reads three fields from it
-(`tool/manifest.cjs:79-92`):
+Open `package.json`. The build reads three fields from it:
 
 | Field | Required | What it becomes |
 |---|---|---|
@@ -87,12 +85,11 @@ Open `package.json`. The build reads three fields from it
 
 `init` fills in a starting value for each field: `displayName` is the folder
 name in title case (`acme-agent` becomes `Acme Agent`), `version` is `0.1.0`, and
-`description` is `A web agent for <name>.` (`tool/init.cjs:53-57`).
+`description` is `A web agent for <name>.`.
 
 Chrome accepts a version of one to four numbers separated by dots, each from 0
 to 65535. If your version has a prerelease or build suffix, such as
-`1.4.0-beta.2`, the build removes the suffix and prints one line to say so
-(`tool/manifest.cjs:55-66`, `tool/build.cjs:59-61`).
+`1.4.0-beta.2`, the build removes the suffix and prints one line to say so.
 
 Example:
 
@@ -111,10 +108,9 @@ Keep the other fields that `init` wrote (`scripts`, `dependencies`, `files`,
 ## Step 3: Choose the models
 
 Open `brand/model.yml`. It holds a `models` list. The options page offers these
-entries, in this order, and a new install uses the first entry
-(`src/lib/brand-models.ts:10-14`, `src/lib/model-store.ts:128-131`).
+entries, in this order, and a new install uses the first entry.
 
-Each entry has these keys (`tool/compile-brand.cjs:352-415`):
+Each entry has these keys:
 
 | Key | Required | Accepted values |
 |---|---|---|
@@ -130,11 +126,11 @@ Each entry has these keys (`tool/compile-brand.cjs:352-415`):
 Each wire format adds its own path to the endpoint, so do not put that path in
 `endpoint`:
 
-| `wireFormat` | Path the extension adds | Source |
-|---|---|---|
-| `openai` | `/chat/completions` | `packages/web-agent-core/src/transport/openai-provider.ts:151` |
-| `anthropic` | `/v1/messages` | `packages/web-agent-core/src/transport/anthropic-provider.ts:118` |
-| `gemini` | `/v1beta/models/<model>:generateContent` | `packages/web-agent-core/src/transport/gemini-provider.ts:85` |
+| `wireFormat` | Path the extension adds |
+|---|---|
+| `openai` | `/chat/completions` |
+| `anthropic` | `/v1/messages` |
+| `gemini` | `/v1beta/models/<model>:generateContent` |
 
 Example:
 
@@ -163,11 +159,11 @@ The default entries are:
 
 The build gives the extension permission to reach the origin of every
 `endpoint`, on every port. For example, `https://llm.acme.com:8443/v1` becomes
-`https://llm.acme.com/*` (`tool/manifest.cjs:24-31`). Chrome grants these
+`https://llm.acme.com/*`. Chrome grants these
 permissions at install time.
 
 If you delete `model.yml`, the options page offers the extension's built-in
-model list instead (`src/lib/brand-models.ts:10-14`).
+model list instead.
 
 ## Step 4: Write the agent prompts
 
@@ -211,8 +207,7 @@ defaultAgent: acme
 
 `defaultAgent` is required, and must name a file in `brand/agents/`. The side
 panel opens on the agent the user used last. When there is none, it opens on
-`defaultAgent`, which is also first in the agent list
-(`src/lib/brand-capabilities.ts:resolveAgent`).
+`defaultAgent`, which is also first in the agent list.
 
 An agent can also ship a starter `/home/agent/AGENTS.md`. Create
 `brand/agents/<id>.home/AGENTS.md`; the side panel writes it into the agent's
@@ -229,9 +224,9 @@ prompts:
     You are the Acme Assistant on this page. You can operate this page only.
 ```
 
-The value must be a non-empty string (`tool/compile-brand.cjs`). The text
-becomes the `# App instructions` section of the bubble's system prompt
-(`src/lib/brand.ts`). If you leave out `inPage`, the bubble has no
+The value must be a non-empty string. The text
+becomes the `# App instructions` section of the bubble's system prompt.
+If you leave out `inPage`, the bubble has no
 `# App instructions` section.
 
 ## Step 5: Set the options, hosts and switches
@@ -250,8 +245,7 @@ With `lockModel: true`, the options page table shows only brand models and no ro
 checkboxes, the **+ Add model** and **Delete selected** buttons are hidden, and
 the agent editor's model select is disabled. **Enabled**, **Default**, **Key** and the chat switchers still work.
 The theme stays editable. Only the value `true` locks the table.
-Any other value, or no value, leaves row checkboxes present
-(`tool/compile-brand.cjs:646-651`).
+Any other value, or no value, leaves row checkboxes present.
 
 ### Offer the built-in providers
 
@@ -273,8 +267,7 @@ shows the select. Any other value, or no value, opens the custom form directly.
 ### Add hosts
 
 `hosts` lists extra origins the extension can call, as Chrome match patterns.
-You do not need to list your model endpoints. The build adds them
-(`tool/manifest.cjs:24-40`).
+You do not need to list your model endpoints. The build adds them.
 
 ```yaml
 hosts:
@@ -283,7 +276,7 @@ hosts:
 
 A pattern is `<all_urls>`, or `scheme://host/path`. The scheme is `http`,
 `https`, `file`, `ftp` or `*`. The host can have a port, for example
-`http://localhost:8080/*` (`tool/manifest.cjs:10-13`).
+`http://localhost:8080/*`.
 
 ### Turn tool groups on or off
 
@@ -305,9 +298,7 @@ extension's Content Security Policy refuses, so the check fails and the tool
 returns an error instead of a block. Every side panel agent runs without it,
 whatever its `tools` list says.
 
-Each group takes a mapping with a boolean `enabled`
-(`tool/compile-brand.cjs`, `compileFlags`; `src/lib/brand-capabilities.ts`,
-`brandToolConfig`). For a
+Each group takes a mapping with a boolean `enabled`. For a
 side panel agent, a group switched off here is removed on top of that agent's
 own `tools` list — an agent set to `tools: "*"` still loses the group.
 
@@ -328,8 +319,7 @@ agent whose `skills` list names `test_plan`.
 
 ## Step 6: Replace the icon
 
-Replace `brand/icon.png` with your own icon. The file must be
-(`tool/png-icons.cjs:41-74`):
+Replace `brand/icon.png` with your own icon. The file must be:
 
 - a PNG file
 - 8-bit RGBA (colour type 6)
@@ -337,8 +327,8 @@ Replace `brand/icon.png` with your own icon. The file must be
 - square
 - at least 128 x 128 pixels
 
-The build writes `dist/icons/16.png`, `32.png`, `48.png` and `128.png` from it
-(`tool/png-icons.cjs:161-166`). If your image editor saves a palette PNG or a
+The build writes `dist/icons/16.png`, `32.png`, `48.png` and `128.png` from it.
+If your image editor saves a palette PNG or a
 PNG without an alpha channel, export it again as RGBA.
 
 ## Step 7: Add skills
@@ -354,8 +344,8 @@ Run this command in the package folder:
 npm run build
 ```
 
-`npm run build` runs `web-agent-brand build` (`tool/init.cjs:61`). The build
-does these things (`tool/build.cjs:30-67`):
+`npm run build` runs `web-agent-brand build`. The build
+does these things:
 
 1. It checks `plugin.yml`, `model.yml`, every agent file, every skill file,
    every theme file, `icon.png` and `package.json`.
@@ -433,8 +423,8 @@ npm publish
 ```
 
 `init` sets `private: true` so that you do not publish under a name you did not
-choose (`tool/init.cjs:58-60`). `files: ["dist"]` publishes the built extension
-and not the brand sources (`tool/init.cjs:62-65`). A person who installs your
+choose. `files: ["dist"]` publishes the built extension
+and not the brand sources. A person who installs your
 package loads its `dist/` folder unpacked, as in Step 9.
 
 ## Add custom themes
@@ -471,7 +461,7 @@ inherited from `base`:
 }
 ```
 
-The build checks every theme file with `web-agent-theme-check`. A token that is
+The build checks each theme file's tokens against the built-in token list before it accepts the entry. A token that is
 not a web-agent token fails the build with a message naming the entry and the
 token. A missing file, an invalid `id`, a duplicate `id`, a built-in `id`, an
 unknown `base` and a bad `scheme` fail the build too.
@@ -491,44 +481,18 @@ The user picks one theme for the whole extension. A page that ships its own
 
 ## Build from a copy of this repository
 
-If you work in this repository, you can build a brand package with the local
-toolkit instead of the published one. Run the commands in steps 1 and 2 from the
-root of the repository.
-
-1. Build the extension once. This writes the bundles to `dist-template/`:
-
-   ```bash
-   pnpm --filter @cuatoi/web-agent-browser build
-   ```
-
-2. Create the brand package:
-
-   ```bash
-   node packages/web-agent-browser/bin/web-agent-brand.mjs init <folder>
-   ```
-
-3. Edit the brand as in steps 2 to 7.
-4. Build it. Run this in the brand package folder:
-
-   ```bash
-   node <path-to>/packages/web-agent-browser/bin/web-agent-brand.mjs build
-   ```
-
-The build copies `dist-template/` from the toolkit into your package's `dist/`
-(`tool/build.cjs:38-40`). Step 1 also builds the repository's own `brand/`
-into `packages/web-agent-browser/dist/`.
+See [web-agent-browser in CONTRIBUTING.md](https://github.com/cuatoi-dev/web-agent/blob/main/CONTRIBUTING.md#web-agent-browser) for the steps to build a brand package from a copy of the repository.
 
 ## What a brand cannot change
 
 - **The built-in themes.** A brand adds themes with `plugin.yml`'s `themes` key
   (see [Add custom themes](#add-custom-themes)). The three built-in themes
   (`wa1-dark`, `wa2-dark`, `wa2-light`) stay, and the user always decides which
-  theme to use. The extension reads the `--wa-*` tokens from `wa-tokens.css`
-  (`webpack.config.cjs:57-62`).
-- **Page titles.** The side panel page title is `Web Agent`
-  (`src/sidepanel.html:3`). The options page title and heading are
-  `Web Agent options` (`src/options.html:3`, `src/options.html:437`).
-- **The bubble launcher icon.** It is a fixed SVG (`src/lib/constants.ts:107`).
+  theme to use. The extension reads the `--wa-*` tokens from `wa-tokens.css`.
+- **Page titles.** The side panel page title is `Web Agent`.
+  The options page title and heading are
+  `Web Agent options`.
+- **The bubble launcher icon.** It is a fixed SVG.
 
 ## When the build fails
 
@@ -547,12 +511,12 @@ missed comma between flow collection entries in "brand/plugin.yml" (19:18)
 ```
 
 If you run the build in a folder with no `package.json`, Node.js prints an
-`ENOENT: no such file or directory` error that names `package.json`
-(`tool/build.cjs:31`). Run the build in the brand package folder.
+`ENOENT: no such file or directory` error that names `package.json`.
+Run the build in the brand package folder.
 
 ### `package.json`
 
-Source: `tool/manifest.cjs:60-65`, `tool/manifest.cjs:80-83`.
+Source: [manifest.cjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/tool/manifest.cjs).
 
 | Message | How to fix it |
 |---|---|
@@ -562,8 +526,7 @@ Source: `tool/manifest.cjs:60-65`, `tool/manifest.cjs:80-83`.
 
 ### `brand/plugin.yml`
 
-Source: `tool/compile-brand.cjs:191-238`, `tool/compile-brand.cjs:607-642`,
-`tool/manifest.cjs:33-38`.
+Source: [compile-brand.cjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/tool/compile-brand.cjs) and [manifest.cjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/tool/manifest.cjs).
 
 | Message | How to fix it |
 |---|---|
@@ -584,7 +547,7 @@ Source: `tool/compile-brand.cjs:191-238`, `tool/compile-brand.cjs:607-642`,
 
 ### `brand/agents/<id>.yml`
 
-Source: `tool/compile-brand.cjs:compileAgents`.
+Source: [compile-brand.cjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/tool/compile-brand.cjs).
 
 | Message | How to fix it |
 |---|---|
@@ -604,7 +567,7 @@ Source: `tool/compile-brand.cjs:compileAgents`.
 
 ### `brand/model.yml`
 
-Source: `tool/compile-brand.cjs:359-396`.
+Source: [compile-brand.cjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/tool/compile-brand.cjs).
 
 | Message | How to fix it |
 |---|---|
@@ -618,7 +581,7 @@ Source: `tool/compile-brand.cjs:359-396`.
 
 ### `brand/skills/*.md`
 
-Source: `tool/compile-brand.cjs:255-286`, `tool/compile-brand.cjs:326-331`.
+Source: [compile-brand.cjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/tool/compile-brand.cjs).
 
 | Message | How to fix it |
 |---|---|
@@ -633,7 +596,7 @@ Source: `tool/compile-brand.cjs:255-286`, `tool/compile-brand.cjs:326-331`.
 
 ### `brand/icon.png`
 
-Source: `tool/png-icons.cjs:41-74`.
+Source: [png-icons.cjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/tool/png-icons.cjs).
 
 | Message | How to fix it |
 |---|---|
@@ -646,7 +609,7 @@ Source: `tool/png-icons.cjs:41-74`.
 
 ### `init`
 
-Source: `bin/web-agent-brand.mjs:29`, `tool/init.cjs:40-48`.
+Source: [web-agent-brand.mjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/bin/web-agent-brand.mjs) and [init.cjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/tool/init.cjs).
 
 | Message | How to fix it |
 |---|---|
@@ -654,4 +617,4 @@ Source: `bin/web-agent-brand.mjs:29`, `tool/init.cjs:40-48`.
 | `<folder> already exists and is not empty` | Choose a new folder name, or empty the folder. |
 
 A missing or unknown command prints the usage text and exits with code 2
-(`bin/web-agent-brand.mjs:46-48`).
+([web-agent-brand.mjs](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/bin/web-agent-brand.mjs)).

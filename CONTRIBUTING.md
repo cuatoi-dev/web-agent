@@ -122,6 +122,58 @@ every dynamic import. `apps/cat-store/webpack.config.js` sets
 asynchronously imported `node_modules` code into the one initial bundle. Neither
 host loads this code lazily.
 
+### web-agent-browser
+
+#### Build and test from this repository
+
+Build the extension before you run the end-to-end tests. The Playwright fixture
+loads the unpacked extension from `dist/` (`packages/web-agent-browser/e2e/extension.fixture.ts`),
+and `dist/` is not committed.
+
+```bash
+pnpm --filter @cuatoi/web-agent-browser build
+pnpm --filter @cuatoi/web-agent-browser test
+pnpm --filter @cuatoi/web-agent-browser test:e2e:mock
+```
+
+The build runs the type check, bundles the extension into `dist-template/`, then
+builds the repository's own `brand/` into `dist/` (the `build` script in
+`packages/web-agent-browser/package.json`). Load `dist/` unpacked to try it.
+
+The default brand lists `http://localhost:10040/*` under `hosts`
+(`packages/web-agent-browser/brand/plugin.yml`). That origin is the end-to-end
+fixtures server. Playwright cannot select the Chrome permission prompt, so the
+tests need that origin granted at install.
+
+#### Build a brand package from a copy of this repository
+
+If you work in this repository, you can build a brand package with the local
+toolkit instead of the published one. Run the commands in steps 1 and 2 from the
+root of the repository.
+
+1. Build the extension once. This writes the bundles to `dist-template/`:
+
+   ```bash
+   pnpm --filter @cuatoi/web-agent-browser build
+   ```
+
+2. Create the brand package:
+
+   ```bash
+   node packages/web-agent-browser/bin/web-agent-brand.mjs init <folder>
+   ```
+
+3. Edit the brand as in steps 2 to 7 of the branding guide.
+4. Build it. Run this in the brand package folder:
+
+   ```bash
+   node <path-to>/packages/web-agent-browser/bin/web-agent-brand.mjs build
+   ```
+
+The build copies `dist-template/` from the toolkit into your package's `dist/`.
+Step 1 also builds the repository's own `brand/` into
+`packages/web-agent-browser/dist/`.
+
 ## Code rules
 
 These are the rules a pull request is most often asked to change. [`AGENTS.md`](AGENTS.md)

@@ -138,4 +138,26 @@ describe("checkRepoRefs", () => {
     const text = "Install the package and pass `src/config.ts` as the path.";
     assert.deepEqual(checkRepoRefs(label, mdPath, text), []);
   });
+
+  it("reports a bare src/ path for web-agent-browser only", () => {
+    const text = "See `src/content.ts` for details.";
+    const browserFails = checkRepoRefs("packages/web-agent-browser", "docs/a.md", text);
+    assert.equal(browserFails.length, 1);
+    assert.ok(browserFails[0].includes("repository reference: src/"));
+    assert.deepEqual(checkRepoRefs("packages/web-agent-core", "docs/a.md", text), []);
+  });
+
+  it("ignores a src/ path inside a URL for web-agent-browser", () => {
+    const text = "See [content.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/src/content.ts).";
+    assert.deepEqual(checkRepoRefs("packages/web-agent-browser", "docs/a.md", text), []);
+  });
+
+  it("allows apps/ virtual paths in a starter AGENTS.md while still checking other rules", () => {
+    const path = "brand/agents/tesagent.home/AGENTS.md";
+    assert.deepEqual(checkRepoRefs("packages/web-agent-browser", path, "- `apps/<app>/AGENTS.md`"), []);
+    const srcFail = checkRepoRefs("packages/web-agent-browser", path, "See `src/content.ts`.");
+    assert.equal(srcFail.length, 1);
+    const lineFail = checkRepoRefs("packages/web-agent-browser", path, "See `foo.ts:12`.");
+    assert.equal(lineFail.length, 1);
+  });
 });
