@@ -70,229 +70,231 @@ from more than one entry point.
 
 ## The package entry (`.`) — re-exports from core
 
-| Export | Kind | Signature | What it does |
-|---|---|---|---|
-| `AgentConfig` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `AgentHooks` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `AgentSession` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `Aggregation` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `AppContext` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `assertImagePayload` | function | assertImagePayload(dataUrlOrBase64: string): void | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `assertNoTopLevelSortOrSelect` | function | assertNoTopLevelSortOrSelect(q: DataQuery): void | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ATTACHMENT_CHIPS_KEY` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `AttachmentChip` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `attachmentChipsMeta` | function | attachmentChipsMeta(chips: AttachmentChip[]): Record<string, unknown> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `AttachmentProvider` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `AttachmentProviderView` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `AuditEntry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `AvailableTool` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `buildSystemPrompt` | function | buildSystemPrompt(app: AppContext, opts?: { blockGuidelines?: string; imageInput?: boolean; toolSnippets?: string[]; skills?: SkillDef[]; toolNames?: string[]; }): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `buildSystemPromptParts` | function | buildSystemPromptParts(app: AppContext, opts?: { blockGuidelines?: string; imageInput?: boolean; toolSnippets?: string[]; skills?: SkillDef[]; toolNames?: string[]; }): SystemPromptParts | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `buildTools` | function | buildTools(ctx: ToolContext, defs: CustomToolDef[]): { tools: Tool[]; executors: Record<string, ToolExecutor>; } | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ButtonsBlock` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ButtonsBlockSchema` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `buttonToMessage` | function | buttonToMessage(prompt: string): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `calcInputSchema` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `calcTool` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `calculationSkill` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CommandEntry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CompactionError` | class | class CompactionError | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CompactionObserver` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CompactionOutcome` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CompactionRequestOutcome` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CompactionResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CompactionRowStatus` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CompactionStats` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `compactionTools` | function | compactionTools(): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `Condition` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ConfirmInteractionDetail` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ContextConfig` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ContextManager` | class | class ContextManager | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `coreSkills` | function | coreSkills(): SkillDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createAgentSession` | function | createAgentSession(config: SessionConfig): AgentSession | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createAnthropicLanguageModel` | function | createAnthropicLanguageModel(cfg: AgentConfig, opts?: { fetch?: (input: RequestInfo \| URL, init?: RequestInit) => Promise<Response>; }): AnthropicLanguageModel | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createDataSourceProvider` | function | createDataSourceProvider(opts: ProviderOptions): DataSourceProvider | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createFallbackProviderFactory` | function | createFallbackProviderFactory(entries: FallbackChainEntry[]): ProviderFactory | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createGeminiLanguageModel` | function | createGeminiLanguageModel(cfg: AgentConfig, opts?: { fetch?: (input: RequestInfo \| URL, init?: RequestInit) => Promise<Response>; }): GeminiLanguageModel | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createMockProvider` | function | createMockProvider(script: MockScript, opts?: { provider?: string; modelId?: string; }): LanguageModel | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createOpenAILanguageModel` | function | createOpenAILanguageModel(cfg: AgentConfig, opts?: { fetch?: (input: RequestInfo \| URL, init?: RequestInit) => Promise<Response>; }): OpenAILanguageModel | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createPageAgent` | function | createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextManager): { _client: { messages: { create(params: Record<string, unknown>, opts?: { signal?: AbortSignal; }): unknown; }; }; _model: LanguageModel; readonly modelId: string; setModel(id: string): void; buildCallOptions: (messages: ModelMessage[], overrides?: { maxOutputTokens?: number; abortSignal?: AbortSignal; }) => ProviderCallOptions; customToolDefs: CustomToolDef[]; callModel(opts: ProviderCallOptions): Promise<ProviderResult>; generate(opts: { messages: ModelMessage[]; abortSignal: AbortSignal; onStep?: () => void; }): Promise<{ text: string; response: { messages: ModelMessage[]; }; steps: { finishReason: "tool-calls" \| "stop"; usage: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheCreationTokens?: number; }; }[]; }>; } | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createScheduler` | function | createScheduler(deps: SchedulerDependencies): SchedulerRegistry | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `createTodoStore` | function | createTodoStore(options?: CreateTodoStoreOptions): TodoStore | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CueKind` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CuesConfig` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `CustomToolDef` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `DataQuery` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `DataQuerySchema` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `DataSourceProvider` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `dataTools` | function | dataTools(): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `DEFAULT_CONFIG` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `DEFAULT_WIDE_SOURCE_FIELD_THRESHOLD` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `defaultBaseURLFor` | function | defaultBaseURLFor(type: "anthropic" \| "openai" \| "gemini"): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `defaultTools` | function | defaultTools(ctx: ToolContext): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `Dimension` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `downscaleToolImage` | function | downscaleToolImage(dataUrl: string): Promise<string> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ECHO_SCRIPT` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ErrorCardBlock` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FallbackChainEntry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FieldAllowEntry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FieldDetailsQuery` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FieldDetailsResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FieldSampleQuery` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FieldSampleResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FieldSchema` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FieldType` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FilterExpr` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FORM_FIELD_DEFS` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `formatHumanDuration` | function | formatHumanDuration(ms: number): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `formatHumanEvery` | function | formatHumanEvery(spec: unknown): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `formatMs` | function | formatMs(ms: number): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FormBlock` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FormBlockSchema` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FormField` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `FormFieldSchema` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `formSubmitToMessage` | function | formSubmitToMessage(id: string, values: Record<string, unknown>): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `GenerationConfig` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `genuiTools` | function | genuiTools(): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `GET_FIELD_DETAILS_DEF` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `hasImagePayload` | function | hasImagePayload(dataUrlOrBase64: string): boolean | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `HookEntry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `HookEvent` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `HookHandler` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `HookPayloads` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `HookResults` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `IdbSessionStore` | class | class IdbSessionStore | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ImageAttachment` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `imageAttachmentProvider` | function | imageAttachmentProvider(opts?: ImageAttachmentProviderOptions): AttachmentProvider | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ImageAttachmentProviderOptions` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ImageConfig` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ImageLimits` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `imageReachesModel` | function | imageReachesModel(imageInputEnabled?: boolean, supportsVision?: boolean): boolean | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `isInteractive` | function | isInteractive(messageIndex: number, latestIndex: number, running: boolean): boolean | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `JournalEntry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `JsonSchemaObject` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `LanguageModel` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `LanguageModelMiddleware` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `loadToolProviders` | function | loadToolProviders(providers: ToolProvider[]): Promise<LoadToolProvidersResult> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `LoadToolProvidersResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `LocalStorageSkillRegistry` | class | class LocalStorageSkillRegistry | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `MAX_CALC_EXPRESSION_LENGTH` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `MAX_CALC_OUTPUT_LENGTH` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `MAX_CALC_TIMEOUT_MS` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `Measure` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `MeasureOp` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `mediaTypeOf` | function | mediaTypeOf(dataUrl: string): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `MockResponse` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `MockScript` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ModelOption` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `modelSupportsVision` | function | modelSupportsVision(endpointType: string, model: string): boolean | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PageAgent` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `parseEvery` | function | parseEvery(spec: unknown): { ms: number; } \| { error: string; } | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `parseSavedOutput` | function | parseSavedOutput(text: string): { path: string; chars: number; saved: boolean; } | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `parseSlashInput` | function | parseSlashInput(text: string): { name: string; argument: string; } | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PendingCounts` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PluginBlock` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PluginBlockSchema` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PostCompactPayload` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PostToolPayload` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PostToolResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PreCompactPayload` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PreCompactResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PreToolDecision` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PreToolPayload` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `PreToolResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ProviderCallOptions` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ProviderFactory` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ProviderFallbackNotice` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ProviderOptions` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `providerRegistry` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ProviderResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `QueryResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `QueuedMessage` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `readAttachmentChips` | function | readAttachmentChips(meta: Record<string, unknown>): AttachmentChip[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `RenderableBlock` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `RenderableBlockSchema` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `RequiredToolProviderError` | class | class RequiredToolProviderError | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `resolveModelLabel` | function | resolveModelLabel(models: ModelOption[], id: string): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `resolveRelativeUrl` | function | resolveRelativeUrl(url: string, baseUrl?: string): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `runCalc` | function | runCalc(input: Record<string, unknown>, ctx: ToolContext): ToolOutcome | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `runCompaction` | function | runCompaction(cm: ContextManager, agent: { _client: { messages: { create(params: Record<string, unknown>, opts?: { signal?: AbortSignal; }): unknown; }; }; _model: LanguageModel; readonly modelId: string; setModel(id: string): void; buildCallOptions: (messages: ModelMessage[], overrides?: { maxOutputTokens?: number; abortSignal?: AbortSignal; }) => ProviderCallOptions; customToolDefs: CustomToolDef[]; callModel(opts: ProviderCallOptions): Promise<ProviderResult>; generate(opts: { messages: ModelMessage[]; abortSignal: AbortSignal; onStep?: () => void; }): Promise<{ text: string; response: { messages: ModelMessage[]; }; steps: { finishReason: "tool-calls" \| "stop"; usage: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheCreationTokens?: number; }; }[]; }>; }, cfg: AgentConfig, opts?: { summarize?: SummarizeFn; timeoutMs?: number; observer?: CompactionObserver; }): Promise<CompactionResult> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `runHooks` | function | runHooks<E extends HookEvent>(hooks: AgentHooks, event: E, payload: HookPayloads[E]): Promise<HookResults[E]> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `runQuery` | function | runQuery(rows: Record<string, unknown>[], schema: FieldSchema[], q: DataQuery): QueryResult | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `runQueryData` | function | runQueryData(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `runTurn` | function | runTurn(agent: { _client: { messages: { create(params: Record<string, unknown>, opts?: { signal?: AbortSignal; }): unknown; }; }; _model: LanguageModel; readonly modelId: string; setModel(id: string): void; buildCallOptions: (messages: ModelMessage[], overrides?: { maxOutputTokens?: number; abortSignal?: AbortSignal; }) => ProviderCallOptions; customToolDefs: CustomToolDef[]; callModel(opts: ProviderCallOptions): Promise<ProviderResult>; generate(opts: { messages: ModelMessage[]; abortSignal: AbortSignal; onStep?: () => void; }): Promise<{ text: string; response: { messages: ModelMessage[]; }; steps: { finishReason: "tool-calls" \| "stop"; usage: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheCreationTokens?: number; }; }[]; }>; }, cm: ContextManager, ctx: ToolContext, userInput: string \| UserMessageInput, signal: AbortSignal, cfg: AgentConfig, onStep?: () => void): Promise<TurnResult> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SAMPLE_FIELD_VALUES_DEF` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `sampleGreetingTool` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `sampleQuickReplyTool` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `sanitizeName` | function | sanitizeName(name: string, fallback?: string): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SAVED_OUTPUT_TAG` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `Scalar` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ScheduleEntry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SchedulerDependencies` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SchedulerRegistry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `schedulerSkills` | function | schedulerSkills(): SkillDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `schedulerTools` | function | schedulerTools(ctx?: ToolContext): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `selectRequiredForWideSource` | function | selectRequiredForWideSource(source: string, columnCount: number, threshold: number, exampleFields: string[]): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `serializeResult` | function | serializeResult(result: QueryResult, maxChars?: number): string | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionConfig` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionEvent` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionMessage` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionMessagePart` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionMeta` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionRecordPage` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionRecordRange` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionStartPayload` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionState` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SessionStore` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `setMockScript` | function | setMockScript(s: MockScript): void | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SetScheduleInput` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SkillDef` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SkillRegistry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `skillTools` | function | skillTools(ctx?: ToolContext): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SourceEntry` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SourceInfo` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SourceSummary` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SPEED_PRESETS` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SpeedPreset` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `summariseInCachedConversation` | function | summariseInCachedConversation(cm: ContextManager, agent: { _client: { messages: { create(params: Record<string, unknown>, opts?: { signal?: AbortSignal; }): unknown; }; }; _model: LanguageModel; readonly modelId: string; setModel(id: string): void; buildCallOptions: (messages: ModelMessage[], overrides?: { maxOutputTokens?: number; abortSignal?: AbortSignal; }) => ProviderCallOptions; customToolDefs: CustomToolDef[]; callModel(opts: ProviderCallOptions): Promise<ProviderResult>; generate(opts: { messages: ModelMessage[]; abortSignal: AbortSignal; onStep?: () => void; }): Promise<{ text: string; response: { messages: ModelMessage[]; }; steps: { finishReason: "tool-calls" \| "stop"; usage: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheCreationTokens?: number; }; }[]; }>; }, cfg: AgentConfig, opts?: { signal?: AbortSignal; }): Promise<string> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SummarizeFn` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `SystemPromptParts` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `timeTools` | function | timeTools(): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TodoControllerSeam` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TodoItem` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TodoStatus` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TodoStore` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `todoTools` | function | todoTools(ctx?: ToolContext): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `toHookArray` | function | toHookArray(entry: unknown): ((p: unknown) => unknown)[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TOOL_DEFS` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TOOL_IMAGE_LIMITS` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolContext` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolDef` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolImage` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolInputSchema` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolOutcome` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolProvider` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolProviderFailure` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolRenderer` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolSourceFailure` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `ToolStepPhraseInput` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TurnEndPayload` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TurnFlushRecord` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `TurnResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `UIBlock` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `UIBlockSchema` | constant |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `UnsupportedField` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `UserMessageInput` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `UserPromptMerged` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `UserPromptPayload` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `UserPromptResult` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `validateDataQuery` | function | validateDataQuery(raw: unknown): Promise<{ ok: true; value: DataQuery; } \| { ok: false; message: string; }> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `validateRenderableBlock` | function | validateRenderableBlock(raw: unknown): Promise<{ ok: true; value: RenderableBlock; } \| { ok: false; message: string; }> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `validateUIBlock` | function | validateUIBlock(raw: unknown): Promise<{ ok: true; value: UIBlock; } \| { ok: false; message: string; }> | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `waitTools` | function | waitTools(): CustomToolDef[] | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `withRetry` | function | withRetry(cfg: AgentConfig): LanguageModelMiddleware | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `wrapProvider` | function | wrapProvider(model: LanguageModel, middleware: LanguageModelMiddleware \| LanguageModelMiddleware[]): LanguageModel | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
-| `Zod4SchemaLike` | type |  | Re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md). |
+Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API reference](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/api-reference.md).
+
+| Export | Kind |
+|---|---|
+| `AgentConfig` | type |
+| `AgentHooks` | type |
+| `AgentSession` | type |
+| `Aggregation` | type |
+| `AppContext` | type |
+| `assertImagePayload` | function |
+| `assertNoTopLevelSortOrSelect` | function |
+| `ATTACHMENT_CHIPS_KEY` | constant |
+| `AttachmentChip` | type |
+| `attachmentChipsMeta` | function |
+| `AttachmentProvider` | type |
+| `AttachmentProviderView` | type |
+| `AuditEntry` | type |
+| `AvailableTool` | type |
+| `buildSystemPrompt` | function |
+| `buildSystemPromptParts` | function |
+| `buildTools` | function |
+| `ButtonsBlock` | type |
+| `ButtonsBlockSchema` | constant |
+| `buttonToMessage` | function |
+| `calcInputSchema` | constant |
+| `calcTool` | constant |
+| `calculationSkill` | constant |
+| `CommandEntry` | type |
+| `CompactionError` | class |
+| `CompactionObserver` | type |
+| `CompactionOutcome` | type |
+| `CompactionRequestOutcome` | type |
+| `CompactionResult` | type |
+| `CompactionRowStatus` | type |
+| `CompactionStats` | type |
+| `compactionTools` | function |
+| `Condition` | type |
+| `ConfirmInteractionDetail` | type |
+| `ContextConfig` | type |
+| `ContextManager` | class |
+| `coreSkills` | function |
+| `createAgentSession` | function |
+| `createAnthropicLanguageModel` | function |
+| `createDataSourceProvider` | function |
+| `createFallbackProviderFactory` | function |
+| `createGeminiLanguageModel` | function |
+| `createMockProvider` | function |
+| `createOpenAILanguageModel` | function |
+| `createPageAgent` | function |
+| `createScheduler` | function |
+| `createTodoStore` | function |
+| `CueKind` | type |
+| `CuesConfig` | type |
+| `CustomToolDef` | type |
+| `DataQuery` | type |
+| `DataQuerySchema` | constant |
+| `DataSourceProvider` | type |
+| `dataTools` | function |
+| `DEFAULT_CONFIG` | constant |
+| `DEFAULT_WIDE_SOURCE_FIELD_THRESHOLD` | constant |
+| `defaultBaseURLFor` | function |
+| `defaultTools` | function |
+| `Dimension` | type |
+| `downscaleToolImage` | function |
+| `ECHO_SCRIPT` | constant |
+| `ErrorCardBlock` | type |
+| `FallbackChainEntry` | type |
+| `FieldAllowEntry` | type |
+| `FieldDetailsQuery` | type |
+| `FieldDetailsResult` | type |
+| `FieldSampleQuery` | type |
+| `FieldSampleResult` | type |
+| `FieldSchema` | type |
+| `FieldType` | type |
+| `FilterExpr` | type |
+| `FORM_FIELD_DEFS` | constant |
+| `formatHumanDuration` | function |
+| `formatHumanEvery` | function |
+| `formatMs` | function |
+| `FormBlock` | type |
+| `FormBlockSchema` | constant |
+| `FormField` | type |
+| `FormFieldSchema` | constant |
+| `formSubmitToMessage` | function |
+| `GenerationConfig` | type |
+| `genuiTools` | function |
+| `GET_FIELD_DETAILS_DEF` | constant |
+| `hasImagePayload` | function |
+| `HookEntry` | type |
+| `HookEvent` | type |
+| `HookHandler` | type |
+| `HookPayloads` | type |
+| `HookResults` | type |
+| `IdbSessionStore` | class |
+| `ImageAttachment` | type |
+| `imageAttachmentProvider` | function |
+| `ImageAttachmentProviderOptions` | type |
+| `ImageConfig` | type |
+| `ImageLimits` | type |
+| `imageReachesModel` | function |
+| `isInteractive` | function |
+| `JournalEntry` | type |
+| `JsonSchemaObject` | type |
+| `LanguageModel` | type |
+| `LanguageModelMiddleware` | type |
+| `loadToolProviders` | function |
+| `LoadToolProvidersResult` | type |
+| `LocalStorageSkillRegistry` | class |
+| `MAX_CALC_EXPRESSION_LENGTH` | constant |
+| `MAX_CALC_OUTPUT_LENGTH` | constant |
+| `MAX_CALC_TIMEOUT_MS` | constant |
+| `Measure` | type |
+| `MeasureOp` | type |
+| `mediaTypeOf` | function |
+| `MockResponse` | type |
+| `MockScript` | type |
+| `ModelOption` | type |
+| `modelSupportsVision` | function |
+| `PageAgent` | type |
+| `parseEvery` | function |
+| `parseSavedOutput` | function |
+| `parseSlashInput` | function |
+| `PendingCounts` | type |
+| `PluginBlock` | type |
+| `PluginBlockSchema` | constant |
+| `PostCompactPayload` | type |
+| `PostToolPayload` | type |
+| `PostToolResult` | type |
+| `PreCompactPayload` | type |
+| `PreCompactResult` | type |
+| `PreToolDecision` | type |
+| `PreToolPayload` | type |
+| `PreToolResult` | type |
+| `ProviderCallOptions` | type |
+| `ProviderFactory` | type |
+| `ProviderFallbackNotice` | type |
+| `ProviderOptions` | type |
+| `providerRegistry` | constant |
+| `ProviderResult` | type |
+| `QueryResult` | type |
+| `QueuedMessage` | type |
+| `readAttachmentChips` | function |
+| `RenderableBlock` | type |
+| `RenderableBlockSchema` | constant |
+| `RequiredToolProviderError` | class |
+| `resolveModelLabel` | function |
+| `resolveRelativeUrl` | function |
+| `runCalc` | function |
+| `runCompaction` | function |
+| `runHooks` | function |
+| `runQuery` | function |
+| `runQueryData` | function |
+| `runTurn` | function |
+| `SAMPLE_FIELD_VALUES_DEF` | constant |
+| `sampleGreetingTool` | constant |
+| `sampleQuickReplyTool` | constant |
+| `sanitizeName` | function |
+| `SAVED_OUTPUT_TAG` | constant |
+| `Scalar` | type |
+| `ScheduleEntry` | type |
+| `SchedulerDependencies` | type |
+| `SchedulerRegistry` | type |
+| `schedulerSkills` | function |
+| `schedulerTools` | function |
+| `selectRequiredForWideSource` | function |
+| `serializeResult` | function |
+| `SessionConfig` | type |
+| `SessionEvent` | type |
+| `SessionMessage` | type |
+| `SessionMessagePart` | type |
+| `SessionMeta` | type |
+| `SessionRecordPage` | type |
+| `SessionRecordRange` | type |
+| `SessionStartPayload` | type |
+| `SessionState` | type |
+| `SessionStore` | type |
+| `setMockScript` | function |
+| `SetScheduleInput` | type |
+| `SkillDef` | type |
+| `SkillRegistry` | type |
+| `skillTools` | function |
+| `SourceEntry` | type |
+| `SourceInfo` | type |
+| `SourceSummary` | type |
+| `SPEED_PRESETS` | constant |
+| `SpeedPreset` | type |
+| `summariseInCachedConversation` | function |
+| `SummarizeFn` | type |
+| `SystemPromptParts` | type |
+| `timeTools` | function |
+| `TodoControllerSeam` | type |
+| `TodoItem` | type |
+| `TodoStatus` | type |
+| `TodoStore` | type |
+| `todoTools` | function |
+| `toHookArray` | function |
+| `TOOL_DEFS` | constant |
+| `TOOL_IMAGE_LIMITS` | constant |
+| `ToolContext` | type |
+| `ToolDef` | type |
+| `ToolImage` | type |
+| `ToolInputSchema` | type |
+| `ToolOutcome` | type |
+| `ToolProvider` | type |
+| `ToolProviderFailure` | type |
+| `ToolRenderer` | type |
+| `ToolSourceFailure` | type |
+| `ToolStepPhraseInput` | type |
+| `TurnEndPayload` | type |
+| `TurnFlushRecord` | type |
+| `TurnResult` | type |
+| `UIBlock` | type |
+| `UIBlockSchema` | constant |
+| `UnsupportedField` | type |
+| `UserMessageInput` | type |
+| `UserPromptMerged` | type |
+| `UserPromptPayload` | type |
+| `UserPromptResult` | type |
+| `validateDataQuery` | function |
+| `validateRenderableBlock` | function |
+| `validateUIBlock` | function |
+| `waitTools` | function |
+| `withRetry` | function |
+| `wrapProvider` | function |
+| `Zod4SchemaLike` | type |
 
 ## The `./themes` entry
 

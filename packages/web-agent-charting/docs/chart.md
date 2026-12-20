@@ -41,6 +41,7 @@ into its tool list, and core's `buildTools()` then builds it with every other
 host tool:
 
 ```ts
+import { coreSkills } from "@cuatoi/web-agent-core";
 import { chartingTools, chartingSkills } from "@cuatoi/web-agent-charting";
 
 panel.tools = [...chartingTools(), /* your own tools */];
