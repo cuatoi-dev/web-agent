@@ -6,9 +6,9 @@ browser agent. The agent uses them to render charts in its replies.
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-charting
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-charting
 # or
-npm install @cuatoi/web-agent-charting
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-charting
 ```
 
 The `.` entry is framework-agnostic — the `show_chart` and `show_live_chart`
@@ -17,12 +17,13 @@ transforms. The `./datasource` entry provides a dependency-free Elasticsearch
 data-source adapter. Both need no framework.
 
 The `./lit` entry needs `@cuatoi/web-agent-lit`, declared as an **optional**
-peer dependency. Install it only if you use the Lit binding:
+peer dependency, and `lit-html`, the peer dependency of `@cuatoi/web-agent-lit`.
+Install them only if you use the Lit binding:
 
 ```bash
-pnpm add @cuatoi/web-agent-lit
+npm install @cuatoi/web-agent-lit lit-html
 # or
-npm install @cuatoi/web-agent-lit
+pnpm add @cuatoi/web-agent-lit lit-html
 ```
 
 ## Usage

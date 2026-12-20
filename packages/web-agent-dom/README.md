@@ -9,7 +9,9 @@ the point-at-elements picker, through `@cuatoi/web-agent-core`'s
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-dom
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-dom
+# or
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-dom
 ```
 
 ## Usage

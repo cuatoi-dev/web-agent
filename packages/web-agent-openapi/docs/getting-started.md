@@ -26,11 +26,10 @@ helpers.
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-openapi
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-openapi
+# or
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-openapi
 ```
-
-`@cuatoi/web-agent-core` comes along as the only dependency (the
-`dependencies` block of `package.json`), so there is nothing else to add.
 
 ## Wire it into a Lit host
 
@@ -59,7 +58,7 @@ panel.toolProviders = [
 `openApiToolProviders` returns an **array**. Its single element is the one
 provider for the whole list, so the spread concatenates with any other
 providers — DOM tools, MCP servers — instead of replacing them. For MCP, see
-[`@cuatoi/web-agent-mcp`](../../web-agent-mcp/docs/README.md).
+[`@cuatoi/web-agent-mcp`](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-mcp/docs/README.md).
 
 ## Wire it into a core-only host
 

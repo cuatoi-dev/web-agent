@@ -77,6 +77,7 @@ Create `index.html`:
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./quickstart.css" />
     <style>
       html, body { margin: 0; height: 100%; }
       #agent { height: 100%; }
@@ -94,6 +95,8 @@ Bundle it:
 ```bash
 npx esbuild quickstart.ts --bundle --format=esm --outfile=quickstart.js
 ```
+
+esbuild writes the imported theme CSS to `quickstart.css`.
 
 Serve the folder, open `index.html`, and send a message. The panel creates the
 session when it connects, so this page is the whole embed.

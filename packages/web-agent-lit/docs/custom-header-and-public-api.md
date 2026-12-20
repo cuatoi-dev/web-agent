@@ -167,7 +167,7 @@ interchangeable.
 it forwards directly to the inner panel. The panel injects it into the session,
 allowing hosts to supply authentication headers or token refresh logic for
 token-gated API routes. See
-[Endpoint types](../../web-agent-core/docs/providers.md) —
+[Endpoint types](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/providers.md) —
 "Customizing authentication with fetch injection".
 
 

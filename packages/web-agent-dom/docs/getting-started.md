@@ -5,7 +5,9 @@ title: Getting started with the DOM package
 # Getting started with `@cuatoi/web-agent-dom`
 
 ```bash
-pnpm add @cuatoi/web-agent-dom
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-dom
+# or
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-dom
 ```
 
 The package depends on `@cuatoi/web-agent-core` (`package.json`

@@ -7,9 +7,9 @@ loop lives in `@cuatoi/web-agent-core`.
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-lit lit-html
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-lit lit-html
 # or
-npm install @cuatoi/web-agent-lit lit-html
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-lit lit-html
 ```
 
 `lit-html` is a required peer dependency (`^1 || ^2 || ^3`) supplied by the host
@@ -51,8 +51,9 @@ import "@cuatoi/web-agent-lit/embed/web-agent-embed";
 ## Theming
 
 Import the tokens stylesheet and set `data-theme` on the root `<html>`
-element (`wa1-dark`, `wa2-dark`, `wa2-light`). See the docs-site theming
-page for the full list of overridable tokens.
+element (`wa1-dark`, `wa2-dark`, `wa2-light`). See
+[`src/themes/TOKENS.md`](./src/themes/TOKENS.md) for the full list of
+overridable tokens.
 
 To add your own theme, see "Add a theme" in `src/themes/TOKENS.md`. The
 package ships a checker for theme files, `bin/web-agent-theme-check.mjs`

@@ -37,7 +37,7 @@ the same function again when `toolProviders` is set to a different array, so
 assigning `panel.toolProviders` after the session exists fetches the new
 specs. The same array fetches nothing again.
 
-See core's [`ToolProvider`](../../web-agent-core/docs/tool-provider.md) seam
+See core's [`ToolProvider`](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/tool-provider.md) seam
 page for the interface itself, rather than repeating it here.
 
 ## Sources load concurrently

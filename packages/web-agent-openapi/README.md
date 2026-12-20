@@ -7,7 +7,9 @@ requests.
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-openapi
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-openapi
+# or
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-openapi
 ```
 
 ## Usage

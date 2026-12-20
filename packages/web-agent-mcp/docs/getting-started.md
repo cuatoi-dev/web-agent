@@ -15,11 +15,10 @@ accident.
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-mcp
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-mcp
+# or
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-mcp
 ```
-
-`@cuatoi/web-agent-core` and `@modelcontextprotocol/sdk` install as
-dependencies (`package.json:38-41`), so you do not need to add anything else.
 
 ## Wire it into a Lit host
 

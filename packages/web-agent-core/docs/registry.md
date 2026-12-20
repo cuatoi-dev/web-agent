@@ -13,7 +13,7 @@ owned by the framework binding, and the sample Lit binding defines it at
 
 For the tag contract itself — all nine roles, their properties and events, and
 a worked `@material/web` implementation — see
-[Lit 3 support & the UI element seam](../../web-agent-lit/docs/lit3-registry.md).
+[Lit 3 support & the UI element seam](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/docs/lit3-registry.md).
 
 ## Why the seam exists
 

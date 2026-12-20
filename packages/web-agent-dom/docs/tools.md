@@ -248,7 +248,7 @@ The five other DOM tools set neither field, so their results are kept for the
 whole conversation.
 
 For the mechanism itself — how core stores, matches and replaces a result — see
-[core's custom tools page](../../web-agent-core/docs/custom-tool.md).
+[core's custom tools page](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/custom-tool.md).
 
 ## `wait_for`
 
@@ -413,5 +413,5 @@ Three outcomes are easy to confuse with each other, so to be explicit:
 - `Stopped by the user` is neither. The user pressed Stop before the action ran,
   so the page is unchanged, and the tool reports that as an ordinary result.
 
-See [core's Tools page](../../web-agent-core/docs/tools.md) for how
+See [core's Tools page](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/tools.md) for how
 `ToolDef`s are defined and built.

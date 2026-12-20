@@ -7,7 +7,9 @@ agent through `@cuatoi/web-agent-core`'s `ToolProvider` seam.
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-mcp
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-mcp
+# or
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-mcp
 ```
 
 ## Usage

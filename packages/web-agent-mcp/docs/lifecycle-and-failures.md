@@ -19,7 +19,7 @@ to enforce, because core handles collisions generically (see below). A
 per-server provider is therefore the better fit: each one reports its own name
 in errors and disposes only its own connection.
 
-See core's [`ToolProvider`](../../web-agent-core/docs/tool-provider.md) seam
+See core's [`ToolProvider`](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/docs/tool-provider.md) seam
 page for the interface itself, rather than repeating it here.
 
 ## Providers load once, at session start, concurrently

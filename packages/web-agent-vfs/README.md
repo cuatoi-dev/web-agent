@@ -8,9 +8,9 @@ so files survive a page reload.
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-vfs
+npm install @cuatoi/web-agent-core @cuatoi/web-agent-vfs
 # or
-npm install @cuatoi/web-agent-vfs
+pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-vfs
 ```
 
 The `@cuatoi/web-agent-vfs/lit` subpath (the Files screen, `filesScreen`) also
@@ -18,6 +18,8 @@ needs the optional peer dependencies `@cuatoi/web-agent-lit` and `lit-html`:
 
 ```bash
 npm install @cuatoi/web-agent-lit lit-html
+# or
+pnpm add @cuatoi/web-agent-lit lit-html
 ```
 
 ## Usage
