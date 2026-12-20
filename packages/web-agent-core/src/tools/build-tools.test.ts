@@ -1953,6 +1953,31 @@ describe("Zod 3 and Zod 4 input schema conversion", () => {
     expect(properties.city.description).toBe("from-fallback");
   });
 
+  it("Zod 4 converter reads description from node.meta() through the fallback branch", () => {
+    const city = z4.string();
+    city.meta = (() => ({ description: "only-on-meta" })) as typeof city.meta;
+    const base = z4.object({ city });
+    const schema = new Proxy(base, {
+      get(target, prop, receiver) {
+        if (prop === "~standard" || prop === "toJSONSchema") return undefined;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const def: CustomToolDef = {
+      name: "meta_fallback_tool",
+      description: "meta fallback",
+      inputSchema: schema,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    const properties = tools[0].input_schema.properties as Record<
+      string,
+      { type?: string; description?: string }
+    >;
+    expect(properties.city.type).toBe("string");
+    expect(properties.city.description).toBe("only-on-meta");
+  });
+
   it("Zod 4 schema with z.date() converts without throwing and creates a session", () => {
     const def: CustomToolDef = {
       name: "date_tool",
