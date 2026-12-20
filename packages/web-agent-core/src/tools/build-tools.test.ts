@@ -7,6 +7,7 @@ import type { PostToolPayload, PostToolResult } from "../hooks/types.js";
 import { defaultTools } from "./builders.js";
 import { coreSkills } from "../skills/default-skills.js";
 import { TOOL_DEFS } from "./definitions.js";
+import { createAgentSession } from "../controller.js";
 import { z } from "zod";
 import { z as z4 } from "zod/v4";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -1885,7 +1886,10 @@ describe("Zod 3 and Zod 4 input schema conversion", () => {
       execute: () => Promise.resolve({ content: "ok" }),
     };
     const { tools } = buildTools(mockCtx(), [def]);
-    expect(stdInput).toHaveBeenCalledWith({ target: "draft-2020-12" });
+    expect(stdInput).toHaveBeenCalledWith({
+      target: "draft-2020-12",
+      libraryOptions: { unrepresentable: "any" },
+    });
     expect(ownToJson).not.toHaveBeenCalled();
     const properties = tools[0].input_schema.properties as Record<
       string,
@@ -1914,7 +1918,10 @@ describe("Zod 3 and Zod 4 input schema conversion", () => {
       execute: () => Promise.resolve({ content: "ok" }),
     };
     const { tools } = buildTools(mockCtx(), [def]);
-    expect(ownToJson).toHaveBeenCalledTimes(1);
+    expect(ownToJson).toHaveBeenCalledWith({
+      unrepresentable: "any",
+      io: "input",
+    });
     const properties = tools[0].input_schema.properties as Record<
       string,
       { description?: string }
@@ -1944,5 +1951,56 @@ describe("Zod 3 and Zod 4 input schema conversion", () => {
     >;
     expect(properties.city.type).toBe("string");
     expect(properties.city.description).toBe("from-fallback");
+  });
+
+  it("Zod 4 schema with z.date() converts without throwing and creates a session", () => {
+    const def: CustomToolDef = {
+      name: "date_tool",
+      description: "date",
+      inputSchema: z4.object({ when: z4.date() }),
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    const properties = tools[0].input_schema.properties as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(properties.when).toEqual({});
+
+    const session = createAgentSession({
+      endpointType: "anthropic",
+      baseURL: "http://localhost:30000/api/anthropic",
+      model: "claude-sonnet-5-5",
+      persist: false,
+      tools: () => [def],
+    });
+    try {
+      expect(session.getState().error).toBeUndefined();
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it("throwing converter error names the tool", () => {
+    const schema = {
+      _zod: { def: { type: "object", shape: { city: {} } } },
+      safeParse: () => ({ success: true }),
+      "~standard": {
+        jsonSchema: {
+          input: () => {
+            throw new Error("boom");
+          },
+        },
+      },
+    };
+    const def: CustomToolDef = {
+      name: "throwing_tool",
+      description: "throws",
+      inputSchema: schema,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    expect(() => buildTools(mockCtx(), [def])).toThrow(
+      'tool "throwing_tool": input schema could not be converted: boom',
+    );
   });
 });

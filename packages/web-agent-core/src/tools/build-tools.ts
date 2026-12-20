@@ -283,32 +283,60 @@ function zodToInputSchema(
   const s = schema as unknown as {
     _zod?: unknown;
     _def?: unknown;
-    "~standard"?: { jsonSchema?: { input?: (opts: { target: string }) => Record<string, unknown> } };
-    toJSONSchema?: () => Record<string, unknown>;
+    "~standard"?: {
+      jsonSchema?: {
+        input?: (opts: {
+          target: string;
+          libraryOptions?: { unrepresentable?: "any" | "throw" };
+        }) => Record<string, unknown>;
+      };
+    };
+    toJSONSchema?: (opts: {
+      unrepresentable: "any" | "throw";
+      io: "input" | "output";
+    }) => Record<string, unknown>;
   };
   let raw: Record<string, unknown>;
-  if ("_zod" in s) {
-    // Zod 4: a standalone zod@4 schema or the `zod/v4` entry of zod 3.25.x.
-    // Checked BEFORE `_def` because a Zod 4 schema carries both markers.
-    // Prefer the schema's own converter so host metadata (.describe(), .meta(),
-    // .int(), .min(), .max()) is preserved across separate zod copies.
-    const std = s["~standard"];
-    if (typeof std?.jsonSchema?.input === "function") {
-      raw = std.jsonSchema.input({ target: "draft-2020-12" });
-    } else if (typeof s.toJSONSchema === "function") {
-      raw = s.toJSONSchema();
+  try {
+    if ("_zod" in s) {
+      // Zod 4: a standalone zod@4 schema or the `zod/v4` entry of zod 3.25.x.
+      // Checked BEFORE `_def` because a Zod 4 schema carries both markers.
+      // Prefer the schema's own converter so host metadata (.describe(), .meta(),
+      // .int(), .min(), .max()) is preserved across separate zod copies.
+      const zod4Opts = { unrepresentable: "any", io: "input" } as const;
+      const std = s["~standard"];
+      if (typeof std?.jsonSchema?.input === "function") {
+        raw = std.jsonSchema.input({
+          target: "draft-2020-12",
+          libraryOptions: { unrepresentable: "any" },
+        });
+      } else if (typeof s.toJSONSchema === "function") {
+        raw = s.toJSONSchema(zod4Opts);
+      } else {
+        // Zod 4.0, 4.1, and zod/v4 in 3.25.x have neither method; read metadata
+        // directly from the schema node so .describe()/.meta() survive.
+        raw = toJSONSchema(schema as unknown as $ZodType, {
+          target: "draft-2020-12",
+          ...zod4Opts,
+          metadata: {
+            get: (node: { meta?: () => Record<string, unknown> | undefined }) =>
+              node.meta?.(),
+          },
+        } as Parameters<typeof toJSONSchema>[1]);
+      }
+    } else if ("_def" in s) {
+      // Zod 3: convert draft-07 output to draft 2020-12.
+      raw = draft07ToDraft2020(zodToJsonSchema(schema as z.ZodType)) as Record<string, unknown>;
     } else {
-      raw = toJSONSchema(schema as unknown as $ZodType, {
-        target: "draft-2020-12",
-        io: "input",
-        unrepresentable: "any",
-      });
+      throw new ConfigError(`tool "${toolName}": inputSchema is not a Zod schema`);
     }
-  } else if ("_def" in s) {
-    // Zod 3: convert draft-07 output to draft 2020-12.
-    raw = draft07ToDraft2020(zodToJsonSchema(schema as z.ZodType)) as Record<string, unknown>;
-  } else {
-    throw new ConfigError(`tool "${toolName}": inputSchema is not a Zod schema`);
+  } catch (err) {
+    if (err instanceof ConfigError) throw err;
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `tool "${toolName}": input schema could not be converted: ${msg}`,
+      { cause: err },
+    );
   }
   delete raw.$schema;
   if (declaresProperties(schema) && isEmptyProperties(raw.properties)) {
