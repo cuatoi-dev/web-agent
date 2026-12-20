@@ -13,7 +13,7 @@ scheduler. Schedules live in memory only, so they end when the session ends.
 ## Turn on scheduling
 
 Scheduling is off by default. Set `scheduler` on the `SessionConfig`
-(`src/controller.types.ts:125`):
+(`src/controller.types.ts`):
 
 ```ts
 import { createAgentSession } from "@cuatoi/web-agent-core";
@@ -31,11 +31,11 @@ With a panel from `@cuatoi/web-agent-lit`, pass the same field through
 When `scheduler.enabled` is `true`, core does three things:
 
 - It puts the session's scheduler on `ToolContext._scheduler`
-  (`src/controller-config.ts:202`).
+  (`src/controller-config.ts`).
 - `schedulerTools(ctx)`, and so `defaultTools(ctx)`, returns `set_schedule`,
-  `list_schedules` and `cancel_schedule` (`src/tools/scheduler-tools.ts:13-14`).
+  `list_schedules` and `cancel_schedule` (`src/tools/scheduler-tools.ts`).
 - It adds three slash commands to the command list: `/schedule`,
-  `/schedule-list` and `/schedule-cancel` (`src/controller-config.ts:226`).
+  `/schedule-list` and `/schedule-cancel` (`src/controller-config.ts`).
   See [Scheduler commands](#scheduler-commands).
 
 When `scheduler` is absent or `enabled` is `false`, the seam is absent, the
@@ -57,7 +57,7 @@ set_schedule({
 })
 ```
 
-The tool checks its input in this order (`src/scheduler.ts:127-153`). The first
+The tool checks its input in this order (`src/scheduler.ts`). The first
 failure returns an error result and creates nothing:
 
 | Check | Error text |
@@ -85,7 +85,7 @@ On success the tool returns, for example, `Scheduled stock-check, every 10m, 6 r
 ## What happens when a schedule fires
 
 Each schedule uses a `setTimeout` of `every`. When the timer fires
-(`src/scheduler.ts:91-124`):
+(`src/scheduler.ts`):
 
 1. The run count goes up by one.
 2. If this schedule's previous message is still waiting in the queue, core
@@ -101,7 +101,7 @@ Each schedule uses a `setTimeout` of `every`. When the timer fires
 
 A queued command runs as a command, never as prompt text. If the command no
 longer exists when its turn comes, core drops it
-(`src/controller-queue.ts:155-167`).
+(`src/controller-queue.ts`).
 
 ### Recovery after an error
 
@@ -111,7 +111,7 @@ ends with an error does not drain either, for the same reason.
 
 A schedule tick is different, because it arrives one interval later. When a tick
 finds a stale error, it clears `state.error` and drains the queue again
-(`src/controller-queue.ts:132-151`). So a schedule continues on its own after an
+(`src/controller-queue.ts`). So a schedule continues on its own after an
 API outage ends, and you do not need to press Retry. During the outage, step 2
 above keeps the queue at one waiting message for each schedule.
 
@@ -127,7 +127,7 @@ list_schedules({})
 ```
 
 Returns `Nothing is scheduled.`, or a table with one row for each schedule
-(`src/scheduler.ts:196-209`):
+(`src/scheduler.ts`):
 
 ```
 Name | Kind | Fires | Sends | Runs | State
@@ -148,7 +148,7 @@ cancel_schedule({ name: string })
 
 Stops the timer and removes the schedule, whether it is active or spent. A name
 that matches no schedule returns `No schedule called <name>.` as an error
-(`src/scheduler.ts:184-194`).
+(`src/scheduler.ts`).
 
 ---
 
@@ -158,9 +158,9 @@ Schedules are never written to the session store. Core removes every schedule
 and stops every timer when:
 
 - a new session starts — `createSession()`, `reset()`, `/new`, deleting the
-  active session, or `clearAllSessions()` (`src/controller-sessions.ts:235`)
-- the session switches to another one (`src/controller-sessions.ts:278`)
-- the session is disposed (`src/controller.ts:338`)
+  active session, or `clearAllSessions()` (`src/controller-sessions.ts`)
+- the session switches to another one (`src/controller-sessions.ts`)
+- the session is disposed (`src/controller.ts`)
 
 A page reload also ends every schedule, because the timers live in the page.
 
@@ -187,7 +187,7 @@ You do not need to add them to `config.skills`. See
 ## Read the schedule count
 
 `session.pendingCounts()` returns the number of schedules that are not spent
-(`src/scheduler.ts:219-229`):
+(`src/scheduler.ts`):
 
 ```ts
 const { schedules, reminders, total } = session.pendingCounts();
@@ -201,8 +201,8 @@ cancelled, so a UI can show a badge from this value.
 
 ## Exports
 
-The package entry point exports these scheduler items (`src/index.ts:73`,
-`src/index.ts:76-85`, `src/index.ts:152`):
+The package entry point exports these scheduler items (`src/index.ts`,
+`src/index.ts`, `src/index.ts`):
 
 | Export | What it is |
 |---|---|

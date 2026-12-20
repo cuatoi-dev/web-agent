@@ -3,7 +3,8 @@
 // Rule 1: a relative link must not leave its package. On npm each package
 // is installed alone, so such a link is broken.
 // Rule 2: a relative link must point at a file that ships.
-// Tasks 006-008 add more rules; reuse shippedFiles() and markdownLinks().
+// Rule 3: a shipped doc must not cite a repository-only path, line number or
+// host setting. Tasks 007-008 add more rules; reuse shippedFiles() and markdownLinks().
 // Node standard library only. "npm pack --dry-run" makes no network call.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,11 +13,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Package folders under packages/. Entries without a package.json (such as .gitkeep) are skipped. */
-export function listPackageDirs(root = REPO_ROOT) {
-  const base = path.join(root, "packages");
-  return fs.readdirSync(base)
-    .map((name) => path.join(base, name))
+/** Package folders in a packages directory. Entries without a package.json (such as .gitkeep) are skipped. */
+export function listPackageDirs(packagesDir = path.join(REPO_ROOT, "packages")) {
+  return fs.readdirSync(packagesDir)
+    .map((name) => path.join(packagesDir, name))
     .filter((dir) => fs.existsSync(path.join(dir, "package.json")))
     .sort();
 }
@@ -62,18 +62,47 @@ export function checkLinks(label, mdPath, text, shipped) {
   return failures;
 }
 
-export function main(root = REPO_ROOT) {
+/** Patterns that make sense only inside the repository, not in a package's docs. */
+export const REPO_REF = [
+  /`[^`\s]*\.(ts|js|mjs|cjs|css|json|md)`?:\d+/,          // a path with a line number
+  /(^|[\s(`])apps\//,                                     // an apps/ path
+  /(^|[\s(`])packages\/web-agent-/,                       // another package's path
+  /localhost:(28780|30000)|WEB_AGENT_TOKEN|in this repo/, // this host's setup
+];
+
+/** Packages whose docs still hold repository references. Task 007 removes web-agent-browser. */
+export const PENDING = ["packages/web-agent-browser"];
+
+/** Applies the repository-reference rules to one shipped Markdown file. Returns failure strings. */
+export function checkRepoRefs(label, mdPath, text) {
+  const failures = [];
+  let inFence = false;
+  text.split("\n").forEach((lineText, i) => {
+    if (/^\s*(```|~~~)/.test(lineText)) { inFence = !inFence; return; }
+    if (inFence) return;
+    const masked = lineText.replace(/https?:\/\/[^\s)`]+/g, (url) => " ".repeat(url.length));
+    for (const rule of REPO_REF) {
+      const m = masked.match(rule);
+      if (m) failures.push(`${label}/${mdPath}:${i + 1} repository reference: ${m[0].replace(/`/g, "").trim()}`);
+    }
+  });
+  return failures;
+}
+
+export function main(root = REPO_ROOT, packagesDir = path.join(root, "packages")) {
   const failures = [];
   let files = 0;
   let links = 0;
-  for (const pkgDir of listPackageDirs(root)) {
-    const label = path.relative(root, pkgDir).split(path.sep).join("/"); // e.g. packages/web-agent-dom
+  for (const pkgDir of listPackageDirs(packagesDir)) {
+    const label = path.relative(path.dirname(packagesDir), pkgDir).split(path.sep).join("/"); // e.g. packages/web-agent-dom
+    const pending = PENDING.includes(label);
     const shipped = shippedFiles(pkgDir);
     for (const md of [...shipped].filter((p) => p.endsWith(".md")).sort()) {
       const text = fs.readFileSync(path.join(pkgDir, md), "utf8");
       files += 1;
       links += markdownLinks(text).length;
       failures.push(...checkLinks(label, md, text, shipped));
+      if (!pending) failures.push(...checkRepoRefs(label, md, text));
     }
   }
   for (const f of failures) console.error(f);
@@ -86,5 +115,5 @@ export function main(root = REPO_ROOT) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exit(main());
+  process.exit(main(REPO_ROOT, process.argv[2] ? path.resolve(process.argv[2]) : undefined));
 }

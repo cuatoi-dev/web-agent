@@ -6,7 +6,7 @@ title: DOM and state tools
 
 `domTools()` (`src/tool-provider.ts`) supplies the executors for seven tools.
 Every tool's `name`, `description`, `inputSchema` and `promptSnippet` come
-from core's `TOOL_DEFS` (`packages/web-agent-core/src/tools/definitions.ts`).
+from core's `TOOL_DEFS` ([definitions.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/tools/definitions.ts)).
 This package owns only the `execute` implementations. `query_state` is the
 one exception: its `promptSnippet` is core's snippet plus
 `" State shape summary: " + stateAdapter.describeShape()`.
@@ -24,7 +24,7 @@ one exception: its `promptSnippet` is core's snippet plus
 | `see` | Render the page (or an element by ref) to an image and look at it | `ref?: string` |
 
 (Descriptions above are based on `TOOL_DEFS.<name>.description` from
-`packages/web-agent-core/src/tools/definitions.ts`.)
+[definitions.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/tools/definitions.ts).)
 
 ## Refs and generations
 
@@ -66,7 +66,7 @@ makes it reachable by keyboard and screen reader.
 
 ## Snapshot limits
 
-`DomAdapter`'s constructor (`src/adapters/dom-adapter.ts:45-48`) sets four
+`DomAdapter`'s constructor (`src/adapters/dom-adapter.ts`) sets four
 budgets:
 
 | Limit | Default | Effect |
@@ -83,27 +83,27 @@ passes:
 
 1. **Select, breadth-first.** A first-in, first-out queue visits the page
    level by level, and each significant node it visits is selected until
-   `snapshotMaxNodes` is reached (`snapshot-walk.ts:104-159`). The node budget
+   `snapshotMaxNodes` is reached (`snapshot-walk.ts`). The node budget
    is spread across the whole page, so one long branch that comes first in
    document order does not use all of it.
 2. **Render in document order.** The selected nodes print as a nested,
    indented tree in the order they appear in the page, not in level order
-   (`snapshot-walk.ts:171-276`).
+   (`snapshot-walk.ts`).
 3. **Add collapse markers** to nodes that have significant descendants that
-   were not rendered (`snapshot-walk.ts:290-345`).
+   were not rendered (`snapshot-walk.ts`).
 
 Two rules shape the selection:
 
 - **`snapshotSubtreeMaxNodes` caps each parent's children.** Only the first
   `snapshotSubtreeMaxNodes` child nodes of a parent enter the queue
-  (`snapshot-walk.ts:146-148`). This includes text nodes and nodes that have no
+  (`snapshot-walk.ts`). This includes text nodes and nodes that have no
   role. The rest are never selected. Without this cap, one parent with hundreds
   of children (for example a long list of language links) would use the whole
   node budget at one level. A snapshot with `include_text` set does not apply
   this cap (see [Find an element with `include_text`](#find-an-element-with-include_text)).
 - **Only significant nodes add depth.** An element with no role that is not
   interactive adds no indentation, so its children stay at the same depth
-  (`snapshot-walk.ts:149-153`).
+  (`snapshot-walk.ts`).
 
 When some of a node's significant descendants are not rendered, the node gets
 a ref (even if it is not interactive) and its line ends with:
@@ -113,18 +113,18 @@ a ref (even if it is not interactive) and its line ends with:
 ```
 
 (`TOOL_DEFS.snapshot_page.description`; emitted in pass 3 at
-`snapshot-walk.ts:342`.) Call `snapshot_page` again with `scope` set to that
+`snapshot-walk.ts`.) Call `snapshot_page` again with `scope` set to that
 ref to drill in, rather than re-snapshotting the whole page.
 
 When the node budget stops the selection before every significant node is
-shown, the snapshot ends with (`snapshot-walk.ts:350-355`):
+shown, the snapshot ends with (`snapshot-walk.ts`):
 
 ```
 … TRUNCATED: N more significant nodes not shown (node budget M reached). Narrow with scope="<ref>" on a section above, or interactive_only=true.
 ```
 
 When the text is still longer than `snapshotMaxChars`, it is cut at that length
-and ends with (`snapshot-walk.ts:361-365`):
+and ends with (`snapshot-walk.ts`):
 
 ```
 … TRUNCATED (char cap C). Use scope or interactive_only to narrow.
@@ -145,7 +145,7 @@ snapshot_page({ include_text: "wikidata" })
 ```
 
 How a node matches (`makeTermMatcher` and `searchText`,
-`snapshot-match.ts:12-48`):
+`snapshot-match.ts`):
 
 - The test is a case-insensitive substring match. The term is trimmed first.
 - An element matches on its full text content (which includes its
@@ -159,20 +159,20 @@ How a node matches (`makeTermMatcher` and `searchText`,
 What the result contains:
 
 - Every selected match, plus the significant ancestors that lead to it, so the
-  result is still a tree (`snapshot-walk.ts:209-210`). Because an element's
+  result is still a tree (`snapshot-walk.ts`). Because an element's
   text content includes its descendants' text, the ancestors of a text match
   usually match too.
 - The term decides only what is selected. The walk still visits every branch,
   so a control that matches only through an attribute stays reachable
-  (`snapshot-walk.ts:118-124`).
+  (`snapshot-walk.ts`).
 - The per-parent `snapshotSubtreeMaxNodes` cap does not apply, so a match past
-  that cap is not lost (`snapshot-walk.ts:146-148`). `snapshotMaxNodes`,
+  that cap is not lost (`snapshot-walk.ts`). `snapshotMaxNodes`,
   `snapshotMaxDepth` and `snapshotMaxChars` still apply.
 - The `+N nodes hidden` markers and the `TRUNCATED` line count only matching
-  nodes (`countSignificant`, `snapshot-format.ts:69-116`).
+  nodes (`countSignificant`, `snapshot-format.ts`).
 
 When nothing matches, the tool returns this text instead of an empty tree
-(`snapshot-walk.ts:164-169`):
+(`snapshot-walk.ts`):
 
 ```
 generation: N
@@ -181,7 +181,7 @@ No element contains "X". Take a snapshot without include_text to see the page, o
 
 A filtered snapshot is still a new generation. It invalidates the refs from
 every earlier snapshot, the same as an unfiltered one
-(`src/adapters/dom-adapter.ts:84`).
+(`src/adapters/dom-adapter.ts`).
 
 `include_text` works with `scope` and `interactive_only`. With
 `interactive_only: true`, text nodes are not selected, so only interactive and
@@ -216,7 +216,7 @@ capped at `1000` chars (`DESCRIBE_SHAPE_MAX_CHARS`), folded into
 
 `snapshot_page` and `query_state` are the only two DOM tools that limit how long
 their results stay in the conversation. They set core's `ttl` and `uttl` fields
-on their tool definition (`src/tool-provider.ts:122-123` and `:135-136`):
+on their tool definition (`src/tool-provider.ts`):
 
 | Tool | `ttl` | `uttl` |
 |---|---|---|
@@ -229,7 +229,7 @@ same arguments is replaced. Every argument counts — `scope`,
 `interactive_only` and `include_text` for `snapshot_page`, and `path`,
 `keys_only` and `limit` for `query_state`. Core compares the whole argument
 object, with keys sorted (`hashArgs`,
-`packages/web-agent-core/src/loop/context-helpers.ts:41-44`). So a snapshot
+[context-helpers.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/loop/context-helpers.ts)). So a snapshot
 with a different `scope` or a different `include_text` term has its own window
 and does not push this one out.
 
@@ -289,8 +289,8 @@ Clicked [N] <description>. Note: ref N ("name") is not visible on screen. Page m
 "Not visible" here means either of two things: CSS hides the element
 (`display: none`, `visibility: hidden`, or a computed opacity of `0`), or its
 box measures zero in width or height. Both are checked in
-`performClick` (`src/adapters/interactions.ts:39-43` and `:93`). The string itself is built by
-`invisibleTargetNote` in `src/tools/error-messages.ts:76-80`.
+`performClick` (`src/adapters/interactions.ts`). The string itself is built by
+`invisibleTargetNote` in `src/tools/error-messages.ts`.
 
 This is a note on a success, not an error. The action ran. If you are a host
 asserting on the exact text of a `click` result, an equality check against the
@@ -321,7 +321,7 @@ pace.
 
 When the field is not visible — CSS-hidden or a zero-size box — `fill` still
 fills it, and appends the same success note `click` uses
-(`src/adapters/interactions.ts:172`):
+(`src/adapters/interactions.ts`):
 
 ```
 Filled [N] <description> → value="X". Note: ref N ("name") is not visible on screen.
@@ -343,7 +343,7 @@ No option "X". Available: …
 (`selectOptionMissing`, listing up to 20 options then `…+N more`.)
 
 `select_option` appends the same invisible-target note on success when the
-`<select>` is not visible (`src/adapters/interactions.ts:240`):
+`<select>` is not visible (`src/adapters/interactions.ts`):
 
 ```
 Selected "X" in [N] <description>. Note: ref N ("name") is not visible on screen.

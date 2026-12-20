@@ -6,7 +6,7 @@ title: Import paths and dependencies
 
 This package exposes three entry points: a framework-agnostic `.` entry, a Lit
 binding behind the `/lit` subpath, and a dependency-free data-source subpath at
-`/datasource`. Unit tests enforce the split (see below). Importing the
+`/datasource`. Importing the
 `.` entry cannot pull a framework package, and importing `/datasource` cannot
 pull anything at all.
 
@@ -127,7 +127,7 @@ import { chartingRenderers } from "@cuatoi/web-agent-charting/lit";
   errors naming the invalid key and listing the available aggregate result
   columns. Aggregate queries must use `aggregate.sort` to order buckets. The
   guard is a local copy of core's guard, because this subpath cannot import
-  core at runtime. Tests in `es-request.test.ts` check that both throw the
+  core at runtime, and both throw the
   same message.
 - **Aggregates run as a composite aggregation.** Groups are read in pages of
   1,000 (`ES_COMPOSITE_PAGE_SIZE`), for at most 10 pages
@@ -153,8 +153,7 @@ import { chartingRenderers } from "@cuatoi/web-agent-charting/lit";
   Elasticsearch credentials server-side; nothing here sends an `Authorization`
   header.
 - The translator imports `@cuatoi/web-agent-core` **for types only**, so its
-  compiled graph has zero runtime imports — verified by
-  `entry-no-runtime-deps.test.ts`.
+  compiled graph has zero runtime imports.
 - **`countDistinct` is approximate.** It compiles to the Elasticsearch
   `cardinality` aggregation, which uses a HyperLogLog++ sketch. Counts are exact
   for small groups and approximate on large groups.
@@ -168,7 +167,7 @@ import { chartingRenderers } from "@cuatoi/web-agent-charting/lit";
 
 ## Dependencies
 
-Quoted from `packages/web-agent-charting/package.json`:
+Quoted from `package.json`:
 
 | Package | Kind | Version | Needed for |
 |---|---|---|---|
@@ -187,29 +186,12 @@ erases at compile time).
 
 ## Why the binding lives here
 
-`AGENTS.md` at the repository root states the architecture rule: **the binding
+**The binding
 belongs with the feature it binds.** If the chart binding lived in
 `web-agent-lit`, every Lit host would carry `chart.js`. With N frameworks ×
 M features, each framework package would accumulate every binding. Adding
 React later is one new `charting/react` subpath — not an edit to every
 framework package.
-
-## The guard
-
-`packages/web-agent-charting/src/entry-framework-agnostic.test.ts` walks the
-real import graph with esbuild and asserts the `.` entry reaches no framework
-package (`@cuatoi/web-agent-lit`, `lit-html`, `lit`, `@lit/`). The `./lit`
-entry is the positive control: the same detector must find
-`@cuatoi/web-agent-lit` there. That control is what makes a passing first
-test meaningful. Type-only imports do not count, because esbuild erases them.
-
-`packages/web-agent-charting/src/datasource/entry-no-runtime-deps.test.ts` runs
-the same kind of walk but records **every** bare specifier, not only framework
-ones, and asserts the `./datasource` entry reaches **zero** — no `chart.js`, no
-`ajv`, no `@cuatoi/web-agent-core`. Its positive control is the `.` entry,
-which is measured to reach `ajv` (not `chart.js` — `chart.js` is imported only
-by the `./lit` entry for rendering; the `.` entry provides only tool definitions,
-schemas, and validation).
 
 ## Side effects
 

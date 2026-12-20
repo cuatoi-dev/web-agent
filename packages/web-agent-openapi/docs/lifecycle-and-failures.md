@@ -56,7 +56,7 @@ fast one.
 ## What makes a source load fail
 
 `loadApiSource` runs three stages for each source, and any stage can throw
-(`src/connect-sources.ts:39-46`). The `required` rule above applies to every
+(`src/connect-sources.ts`). The `required` rule above applies to every
 one of them:
 
 | Stage | Error message |
@@ -68,7 +68,7 @@ one of them:
 | Build the tools | A duplicate parameter name, or a parameter named `body` next to a request body |
 
 The three fetch messages come from `fetchOpenApiDocument`
-(`src/fetch-seam.ts:31-57`). A tool-name collision, described next, also
+(`src/fetch-seam.ts`). A tool-name collision, described next, also
 counts as a failure of the later source.
 
 ## Tool-name collisions

@@ -16,7 +16,7 @@ position.
 
 The model should call `load_skill("present_to_user")` to learn the correct
 interaction pattern. The skill (defined in
-`packages/web-agent-core/src/skills/default-skills.ts`) teaches:
+`src/skills/default-skills.ts`) teaches:
 
 1. Send a short intro line describing what you are about to show.
 2. Call the tool — the block renders inline at that position.
@@ -31,7 +31,7 @@ blocks or markdown tables.
 
 ## show_generative_ui tool
 
-Defined in `packages/web-agent-core/src/tools/show-generative-ui.ts`.
+Defined in `src/tools/show-generative-ui.ts`.
 
 Input schema (top level):
 
@@ -55,7 +55,7 @@ string on invalid spec.
 
 ## ButtonsBlock
 
-Schema from `packages/web-agent-core/src/ui-blocks/schema.ts`:
+Schema from `src/ui-blocks/schema.ts`:
 
 ```ts
 {
@@ -68,10 +68,10 @@ Schema from `packages/web-agent-core/src/ui-blocks/schema.ts`:
 ```
 
 Rendered by the `agent-buttons-block` custom element
-(`packages/web-agent-lit/src/ui-blocks/renderer/buttons-block.ts`). When the
+([buttons-block.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/ui-blocks/renderer/buttons-block.ts)). When the
 user clicks a button, its `prompt` string is submitted to the agent as a new
 user message, prefixed `[ui_action:button] `
-(`packages/web-agent-core/src/ui-blocks/bridge.ts`).
+(`src/ui-blocks/bridge.ts`).
 
 ---
 
@@ -101,7 +101,7 @@ All kinds have `name: string` and `label: string`.
 
 Form submission sends the collected field values back to the agent as
 `[ui_action:form_submit id=<id>]` followed by the values as pretty-printed
-JSON (`formSubmitToMessage()`, `packages/web-agent-core/src/ui-blocks/bridge.ts`).
+JSON (`formSubmitToMessage()`, `src/ui-blocks/bridge.ts`).
 
 ---
 

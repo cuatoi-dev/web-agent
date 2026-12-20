@@ -17,7 +17,7 @@ on-demand instruction blocks, see [Skills](./skill.md).
 
 ## CustomToolDef shape
 
-From `packages/web-agent-core/src/tools/types.ts:51-93`:
+From `src/tools/types.ts`:
 
 ```ts
 interface CustomToolDef {
@@ -46,7 +46,7 @@ interface CustomToolDef {
 | Field | Description |
 |-------|-------------|
 | `name` | Tool name the LLM uses in tool calls. Must not clash with a core tool name. `defaultTools(ctx)` ships ten always: `wait`, `get_time`, `list_data_sources`, `get_field_details`, `sample_field_values`, `query_data`, `show_generative_ui`, `search_skills`, `load_skill`, `compact_conversation` — plus `set_schedule`, `list_schedules` and `cancel_schedule` when `ctx._scheduler` is present, `todo_write` and `todo_read` when `ctx._todos` is present, `create_skill` when `ctx.skillRegistry` exposes a `save` method, and `delete_skill` when it exposes a `remove` method. |
-| `description` | Natural-language description sent to the model in the tool definition. Core builds its own `Tool` shape (`src/types.ts:16`); there is no vendor SDK. |
+| `description` | Natural-language description sent to the model in the tool definition. Core builds its own `Tool` shape (`src/types.ts`); there is no vendor SDK. |
 | `inputSchema` | Zod schema (use `.strict()` to reject unknown fields), **or** a raw JSON Schema object. Core validates arguments against either kind before `execute` runs, and returns `isError: true` with the failing field path when they do not match. `.strict()` therefore rejects an unknown key instead of passing it through. |
 | `promptSnippet` | Optional short guideline included in the system prompt (same role as core tools' `promptSnippet`). |
 | `execute` | Async function receiving validated input and `ToolContext`. Must return `ToolOutcome`. |
@@ -189,7 +189,7 @@ panel.tools = [getPromotionsTool];
 
 Set the `tools` property on `<agent-chat-panel>` or the bubble to your
 *extra* tools — the panel merges them with `defaultTools(ctx)` internally
-(see `packages/web-agent-lit/src/chat-ui/chat-panel-session.ts:63-66`) before
+(see [chat-panel-session.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/chat-panel-session.ts)) before
 calling `buildTools()`.
 
 ```ts

@@ -59,16 +59,16 @@ them.
 
 | Type | Source file | What it is |
 |---|---|---|
-| `ChartType` | `src/ui-blocks/types.ts` | Hand-written union; `CHART_TYPE_MEMBERS` and `chart-schema-drift.test.ts` keep it in step with `ChartTypeSchema`. |
-| `ChartDataset` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_DATASET_KEYS` and `chart-schema-drift.test.ts` keep it in step with `ChartDatasetSchema`. Its `data` elements are typed `number \| string \| null \| Record<string, unknown>`; the schema is stricter about object shapes. |
-| `ChartData` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_DATA_KEYS` and `chart-schema-drift.test.ts` keep it in step with `ChartDataSchema`. |
-| `ChartConfig` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_CONFIG_KEYS` and `chart-schema-drift.test.ts` keep it in step with `ChartConfigSchema`. |
-| `ChartRefreshMode` | `src/ui-blocks/types.ts` | Hand-written union; `CHART_REFRESH_MODE_MEMBERS` and `chart-schema-drift.test.ts` keep it in step with `ChartRefreshModeSchema`. |
-| `ChartRefresh` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_REFRESH_KEYS` and `chart-schema-drift.test.ts` keep it in step with `ChartRefreshSchema`. |
-| `EncodingChannel` | `src/ui-blocks/types.ts` | Hand-written interface; `ENCODING_CHANNEL_KEYS` and `chart-schema-drift.test.ts` keep it in step with `EncodingChannelSchema`. |
-| `EncodingSimpleChannel` | `src/ui-blocks/types.ts` | Hand-written interface; `ENCODING_SIMPLE_CHANNEL_KEYS` and `chart-schema-drift.test.ts` keep it in step with `EncodingSimpleChannelSchema`. |
-| `ChartEncoding` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_ENCODING_KEYS` and `chart-schema-drift.test.ts` keep it in step with `ChartEncodingSchema`. |
-| `ChartBlock` | `src/ui-blocks/types.ts` | The documented block shape (interface, with `query?: DataQuery`, `encoding?: ChartEncoding`, `refresh?`). `CHART_BLOCK_KEYS` and `chart-schema-drift.test.ts` keep it in step with `ChartBlockDiscriminant`. |
+| `ChartType` | `src/ui-blocks/types.ts` | Hand-written union; `CHART_TYPE_MEMBERS` keeps it in step with `ChartTypeSchema`. |
+| `ChartDataset` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_DATASET_KEYS` keeps it in step with `ChartDatasetSchema`. Its `data` elements are typed `number \| string \| null \| Record<string, unknown>`; the schema is stricter about object shapes. |
+| `ChartData` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_DATA_KEYS` keeps it in step with `ChartDataSchema`. |
+| `ChartConfig` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_CONFIG_KEYS` keeps it in step with `ChartConfigSchema`. |
+| `ChartRefreshMode` | `src/ui-blocks/types.ts` | Hand-written union; `CHART_REFRESH_MODE_MEMBERS` keeps it in step with `ChartRefreshModeSchema`. |
+| `ChartRefresh` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_REFRESH_KEYS` keeps it in step with `ChartRefreshSchema`. |
+| `EncodingChannel` | `src/ui-blocks/types.ts` | Hand-written interface; `ENCODING_CHANNEL_KEYS` keeps it in step with `EncodingChannelSchema`. |
+| `EncodingSimpleChannel` | `src/ui-blocks/types.ts` | Hand-written interface; `ENCODING_SIMPLE_CHANNEL_KEYS` keeps it in step with `EncodingSimpleChannelSchema`. |
+| `ChartEncoding` | `src/ui-blocks/types.ts` | Hand-written interface; `CHART_ENCODING_KEYS` keeps it in step with `ChartEncodingSchema`. |
+| `ChartBlock` | `src/ui-blocks/types.ts` | The documented block shape (interface, with `query?: DataQuery`, `encoding?: ChartEncoding`, `refresh?`). `CHART_BLOCK_KEYS` keeps it in step with `ChartBlockDiscriminant`. |
 
 ### Normalization and validation
 
@@ -84,7 +84,7 @@ them.
 ### Drift witnesses
 
 Each pairs a hand-written interface or union with its schema. `tsc` forces
-the witness to track the type; `chart-schema-drift.test.ts` forces the
+the witness to track the type; the drift check forces the
 schema's property (or enum) set to track the witness. Neither side can drift alone.
 
 | Export | Kind | Source file | Guards |

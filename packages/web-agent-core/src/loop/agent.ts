@@ -44,7 +44,7 @@ export function buildGenerateSettings(
   const gen = cfg.generation || {};
 
   // Build system instructions: base prompt + optional appended prompt
-  // P8: the `# Skills` prompt section is model-facing, so opted-out skills
+  // The `# Skills` prompt section is model-facing, so opted-out skills
   // are not listed.
   const skills = modelVisibleSkills(cfg.skills ?? coreSkills());
   const append = cfg.appendSystemPrompt ? "\n\n" + cfg.appendSystemPrompt : "";
@@ -130,7 +130,7 @@ function endOnAbort(
 }
 
 export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextManager) {
-  // P8: ctx.skills is what search_skills and load_skill read, so opted-out
+  // ctx.skills is what search_skills and load_skill read, so opted-out
   // skills are absent from both. The user-facing command list is built in the
   // controller from the FULL list and is unaffected.
   const skills = modelVisibleSkills(cfg.skills ?? coreSkills());

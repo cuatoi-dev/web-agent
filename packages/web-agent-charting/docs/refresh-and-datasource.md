@@ -26,19 +26,16 @@ source: use `show_live_chart`") assumes the generic tool's name, so a
 host-specific tool should say in its own description when the model should
 reach for it instead.
 
-cat-store registers `show_live_chart` from `chartingTools()` on its panel
-alongside the `chart` skill. The test
-`apps/cat-store/src/web/agent-panel-config.test.ts` checks that the skill and
-`show_live_chart` are registered on the same panel (and confirms
-`show_orders_revenue_chart` is no longer present).
+The cat-store sample app registers `show_live_chart` from `chartingTools()` on
+its panel alongside the `chart` skill.
 
 This is a documented requirement, not a runtime check. Nothing validates it at
 startup.
 
 ## `ChartBlock` fields
 
-The interface is in `packages/web-agent-charting/src/ui-blocks/types.ts`. The
-schema is in `packages/web-agent-charting/src/ui-blocks/chart-schema.ts`.
+The interface is in `src/ui-blocks/types.ts`. The
+schema is in `src/ui-blocks/chart-schema.ts`.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -56,7 +53,7 @@ The rule is a Draft 2020-12 `anyOf` over three `required` variants
 
 ## Refresh
 
-From `packages/web-agent-charting/src/lit/chart-block.ts`:
+From `src/lit/chart-block.ts`:
 
 - `mode` is `"auto" | "manual" | "off"` (`ChartRefreshModeSchema`, a Draft
   2020-12 `{ type: "string", enum: [...] }`), defaulting
@@ -95,7 +92,7 @@ From `packages/web-agent-charting/src/lit/chart-block.ts`:
 The datasource path combines `block.query`, `block.encoding` and a
 `DataSourceProvider` on the renderer context. The element runs the query and
 passes the rows to `buildChartJsConfig` in
-`packages/web-agent-charting/src/lit/chart-config-builder.ts`, which turns
+`src/lit/chart-config-builder.ts`, which turns
 the `encoding` into a Chart.js config. The marks it handles:
 
 - `candlestick` / `ohlc` — channels `x`, `open`, `high`, `low`, `close`. A

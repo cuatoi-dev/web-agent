@@ -9,7 +9,7 @@ as **`<wa-*>` custom element tags** in its lit-html templates, so a host can
 swap the classes those tags resolve to for its own components at build time.
 **The seam does not live in core.** Core renders nothing; the tag contract is
 owned by the framework binding, and the sample Lit binding defines it at
-`packages/web-agent-lit/src/ui/types.ts` and `wa-elements.ts`.
+[types.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/ui/types.ts) and `wa-elements.ts`.
 
 For the tag contract itself — all nine roles, their properties and events, and
 a worked `@material/web` implementation — see

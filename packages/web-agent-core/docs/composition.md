@@ -63,9 +63,9 @@ Each recipe is self-contained — copy the imports as shown.
 ### Full agent (defaults)
 
 Leave `tools`/`skills` unset — core falls back to `defaultTools(ctx)` and
-`coreSkills()` (`packages/web-agent-core/src/loop/agent.ts:49`,
-`packages/web-agent-core/src/loop/agent.ts:121`,
-`packages/web-agent-core/src/loop/agent.ts:129`):
+`coreSkills()` (`src/loop/agent.ts`,
+`src/loop/agent.ts`,
+`src/loop/agent.ts`):
 
 ```ts
 const panel = document.createElement("agent-chat-panel") as any;
@@ -79,14 +79,14 @@ document.body.appendChild(panel);
 > **`panel.tools` and `panel.skills` are convenience properties, not the raw
 > config.** `panel.tools = [...]` is **additive** — the panel always computes
 > `tools: (ctx) => [...defaultTools(ctx), ...(panel.tools ?? [])]` internally
-> (`packages/web-agent-lit/src/chat-ui/chat-panel-session.ts:63-66`). `panel.skills`,
+> ([chat-panel-session.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/chat-panel-session.ts)). `panel.skills`,
 > by contrast, is passed straight through as `cfg.skills` with **no**
-> auto-merge (`packages/web-agent-lit/src/chat-ui/chat-panel-session.ts:67`) — if you set it, you must spread
-> `coreSkills()` yourself to keep the built-in skills (see cat-store/docs-site
+> auto-merge ([chat-panel-session.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/chat-panel-session.ts)) — if you set it, you must spread
+> `coreSkills()` yourself to keep the built-in skills (see the sample host
 > examples below). To fully **replace** the tool list (read-only, headless,
 > vanilla below), set `panel.config = { tools: yourFn }` directly — `_config`
 > is spread after `tools` in `buildSessionConfig()`
-> (`packages/web-agent-lit/src/chat-ui/chat-panel-session.ts:73`) so it wins
+> ([chat-panel-session.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/chat-panel-session.ts)) so it wins
 > over the panel's computed default.
 
 > **The read-only, headless and vanilla recipes below replace the whole tool
@@ -110,7 +110,7 @@ document.body.appendChild(panel);
 >
 > There is no other way in: the package exports only its root entry point, so a
 > deep import such as `@cuatoi/web-agent-core/tools/builders.js` throws
-> `ERR_PACKAGE_PATH_NOT_EXPORTED` (`packages/web-agent-core/package.json:24-31`).
+> `ERR_PACKAGE_PATH_NOT_EXPORTED` (`package.json`).
 
 ### Read-only agent (no DOM-write)
 
@@ -138,14 +138,14 @@ panel.config = {
 };
 ```
 
-`apps/docs-site/src/docs-embed.ts:13` imports `domTools` the same way, but it is
+[docs-embed.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/docs-embed.ts) imports `domTools` the same way, but it is
 **not** an example of full replacement: it sets `bubble.tools = [searchDocsTool]`
-(`apps/docs-site/src/docs-embed.ts:53`), which is additive, and never sets
+([docs-embed.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/docs-embed.ts)), which is additive, and never sets
 `config.tools`, so it keeps the whole of `defaultTools(ctx)`. For full-replacement
 `tools` factories, see `mountAgentRunDemo` in
-`apps/cat-store/src/web/dev/gallery-demos-agent-run.ts:196`, which drives
+[gallery-demos-agent-run.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/dev/gallery-demos-agent-run.ts), which drives
 `createPageAgent` directly, and the browser extension's side panel
-(`packages/web-agent-browser/src/sidepanel.ts:161`).
+([sidepanel.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/src/sidepanel.ts)).
 
 The system prompt automatically drops DOM-write operating rules when these
 tool names are absent (see "Disabling a capability" below).
@@ -203,7 +203,7 @@ See the `@cuatoi/web-agent-charting` package docs for the `show_chart` config sh
 
 ### Authoring a custom tool from the sample defs
 
-Copy `packages/web-agent-core/src/tools/sample-tools.ts` (exports
+Copy `src/tools/sample-tools.ts` (exports
 `sampleGreetingTool` — minimal text-returning shape — and
 `sampleQuickReplyTool` — demonstrates `outcome.block`), rename, and add to
 your tools array. See [Custom tools](./custom-tool.md) for the full
@@ -235,7 +235,7 @@ panel.skills = [...coreSkills(), mySkill]; // spread coreSkills() yourself — n
 A tool returns `outcome.block` with any `type` core doesn't own — core
 validates it with `PluginBlockSchema`, a JSON Schema object that requires a
 string `type` and allows every other field through
-(`packages/web-agent-core/src/ui-blocks/schema.ts:153-160`):
+(`src/ui-blocks/schema.ts`):
 
 ```ts
 // packages/web-agent-core/src/ui-blocks/schema.ts:153-160
@@ -282,7 +282,7 @@ panel.tools = [myTool];
 panel.renderers = [...genuiRenderers, statusBadgeRenderer];
 ```
 
-See `packages/web-agent-charting/src/lit/chart-renderer.ts` in
+See [chart-renderer.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-charting/src/lit/chart-renderer.ts) in
 `@cuatoi/web-agent-charting` for a shipped, real-world `BlockRenderer`.
 
 ---
@@ -304,21 +304,20 @@ replaced by `tools`/`skills` above.
 Omitting a builder removes both the tool **and** its system-prompt guidance —
 `buildSystemPrompt()` prunes operating-rules and the `# Presenting rich UI`
 section based on which tool *names* are present in `toolNames`
-(`packages/web-agent-core/src/prompt/system-prompt.ts:40-102`). For example, a
+(`src/prompt/system-prompt.ts`). For example, a
 read-only toolset (no `click`/`fill`/`select_option`/`wait_for`) drops the
 DOM-write operating rules entirely, and a toolset with neither `show_chart`
 nor `show_generative_ui` drops the whole rich-UI section.
 
 ---
 
-## Real host examples
+## Sample host examples
 
-- **cat-store (charting present)** — `apps/cat-store/src/web/agent-panel-config.ts:15-16,201-210,227-241`
-- **docs-site (charting absent)** — `apps/docs-site/src/docs-embed.ts:4-13,53,65-66`
+- **cat-store (charting present)** — [agent-panel-config.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/agent-panel-config.ts) in the cat-store sample app.
+- **docs-site (charting absent)** — [docs-embed.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/docs-embed.ts) in the docs-site sample app.
 
-Compare them to see the present and absent patterns in full, including the
-tree-shaking result (`apps/docs-site/src/bundle-absence.test.ts` asserts that
-`chart.js` code is entirely absent from the docs-site bundle).
+Compare them to see the present and absent patterns in full. With charting
+absent, the built bundle contains no `chart.js` code.
 
 ---
 

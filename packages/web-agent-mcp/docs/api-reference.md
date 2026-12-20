@@ -4,19 +4,19 @@ title: MCP API reference
 
 # MCP API reference
 
-This page lists every export in `src/index.ts:1-19` — six functions, one
+This page lists every export in `src/index.ts` — six functions, one
 constant and six types.
 
 ## Functions
 
 | Export | Signature | Source |
 |---|---|---|
-| `mcpToolProviders` | `(servers: McpServerConfig[], options?: ConnectMcpOptions & { connect?: typeof connectMcpClient }) => ToolProvider[]` | `src/tool-providers.ts:42-48` |
-| `connectMcpClient` | `(serverName: string, serverUrl: string, options?: ConnectMcpOptions) => Promise<McpClientSession>` | `src/client.ts:129-133` |
-| `mapMcpToolToCustomToolDef` | `(serverName: string, mcpTool: McpToolInfo, callToolFn: (args: Record<string, unknown>) => Promise<McpCallToolResult>) => CustomToolDef` | `src/client.ts:65-69` |
-| `resolveMcpServerUrl` | `(url: string, baseUrl?: string) => string` | `src/client.ts:29-31` |
-| `formatMcpContent` | `(content: McpContentBlock[] \| undefined) => { text: string; images: ToolImage[] }` | `src/client.ts:34-61` |
-| `sanitizeServerName` | `(name: string) => string` | `src/client.ts:24-26` |
+| `mcpToolProviders` | `(servers: McpServerConfig[], options?: ConnectMcpOptions & { connect?: typeof connectMcpClient }) => ToolProvider[]` | `src/tool-providers.ts` |
+| `connectMcpClient` | `(serverName: string, serverUrl: string, options?: ConnectMcpOptions) => Promise<McpClientSession>` | `src/client.ts` |
+| `mapMcpToolToCustomToolDef` | `(serverName: string, mcpTool: McpToolInfo, callToolFn: (args: Record<string, unknown>) => Promise<McpCallToolResult>) => CustomToolDef` | `src/client.ts` |
+| `resolveMcpServerUrl` | `(url: string, baseUrl?: string) => string` | `src/client.ts` |
+| `formatMcpContent` | `(content: McpContentBlock[] \| undefined) => { text: string; images: ToolImage[] }` | `src/client.ts` |
+| `sanitizeServerName` | `(name: string) => string` | `src/client.ts` |
 
 `mcpToolProviders` builds one `ToolProvider` per server. See
 [Getting started](./getting-started.md) for wiring and
@@ -29,7 +29,7 @@ Normal hosts call it through `mcpToolProviders`.
 
 `mapMcpToolToCustomToolDef` wraps one MCP tool as a `CustomToolDef`. It prefixes
 the name with the sanitized server name, and its `execute` catches a thrown
-error into `{ content, isError: true }` (`src/client.ts:78-92`).
+error into `{ content, isError: true }` (`src/client.ts`).
 
 `resolveMcpServerUrl` and `sanitizeServerName` are the two small pure helpers
 that `connectMcpClient` and `mapMcpToolToCustomToolDef` build on. See
@@ -38,13 +38,13 @@ that `connectMcpClient` and `mapMcpToolToCustomToolDef` build on. See
 `formatMcpContent` extracts `text` blocks into a single trimmed string and
 converts valid `image` blocks into `ToolImage` items (`{ dataUrl, mediaType }`).
 It drops invalid images and other block types (resource, audio) silently
-(`src/client.ts:34-61`).
+(`src/client.ts`).
 
 ## Constants
 
 | Export | Type | Source |
 |---|---|---|
-| `skipOutputValidation` | `jsonSchemaValidator` | `src/client.ts:102-109` |
+| `skipOutputValidation` | `jsonSchemaValidator` | `src/client.ts` |
 
 `skipOutputValidation` is a no-op JSON Schema validator. Pass it as
 `jsonSchemaValidator` in pages whose Content Security Policy blocks code
@@ -54,12 +54,12 @@ output unchanged, so the MCP SDK does not compile an AJV validator for a tool's
 
 ## Types
 
-Every type is declared in `src/types.ts`. `src/client.ts:15-21` and
-`src/tool-providers.ts:9` re-export them, and `src/index.ts:2, 13-19`
+Every type is declared in `src/types.ts`. `src/client.ts` and
+`src/tool-providers.ts` re-export them, and `src/index.ts`
 re-exports them from those two files. You import every type from
 `@cuatoi/web-agent-mcp`.
 
-### `McpServerConfig` — `src/types.ts:60-73`
+### `McpServerConfig` — `src/types.ts`
 
 | Field | Type |
 |---|---|
@@ -72,7 +72,7 @@ re-exports them from those two files. You import every type from
 
 The first four fields are required — see [Server configuration](./server-config.md).
 
-### `McpClientSession` — `src/types.ts:4-11`
+### `McpClientSession` — `src/types.ts`
 
 | Field | Type |
 |---|---|
@@ -88,7 +88,7 @@ opaque. `ConnectMcpOptions.jsonSchemaValidator` uses the SDK's
 `jsonSchemaValidator` interface. `close()` is the supported handle for tearing
 the connection down.
 
-### `ConnectMcpOptions` — `src/types.ts:13-24`
+### `ConnectMcpOptions` — `src/types.ts`
 
 | Field | Type |
 |---|---|
@@ -103,7 +103,7 @@ the connection down.
 `timeoutMs` is accepted but never read — see
 [Server configuration](./server-config.md).
 
-### `McpToolInfo` — `src/types.ts:26-30`
+### `McpToolInfo` — `src/types.ts`
 
 | Field | Type |
 |---|---|
@@ -113,9 +113,9 @@ the connection down.
 
 A missing `description` falls back to `` `MCP tool ${name} from ${serverName}` ``;
 a missing `inputSchema` falls back to `{ type: "object", properties: {} }`
-(`src/client.ts:72, 76`).
+(`src/client.ts`).
 
-### `McpContentBlock` — `src/types.ts:32-38`
+### `McpContentBlock` — `src/types.ts`
 
 | Field | Type |
 |---|---|
@@ -125,7 +125,7 @@ a missing `inputSchema` falls back to `{ type: "object", properties: {} }`
 | `mimeType` | `string \| undefined` |
 | `[key: string]` | `unknown` |
 
-### `McpCallToolResult` — `src/types.ts:40-44`
+### `McpCallToolResult` — `src/types.ts`
 
 | Field | Type |
 |---|---|
@@ -135,5 +135,5 @@ a missing `inputSchema` falls back to `{ type: "object", properties: {} }`
 
 ## SDK version
 
-The pinned SDK is `@modelcontextprotocol/sdk` **1.27.0** (`package.json:40`),
+The pinned SDK is `@modelcontextprotocol/sdk` **1.27.0** (`package.json`),
 which advertises MCP protocol revision **2025-11-25**.

@@ -35,8 +35,8 @@ vendor element by name.
 ## 3. How the swap happens
 
 A build-time module replacement in your Webpack config, adapted from
-`apps/cat-store/webpack.config.js` (cat-store points it at
-`src/acme-registry.ts`):
+[webpack.config.js](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/webpack.config.js) in the cat-store sample app, which points it
+at `src/acme-registry.ts`:
 
 ```js
 new webpack.NormalModuleReplacementPlugin(
@@ -200,12 +200,11 @@ replacement would self-reference.
   host supplies it; without it the build fails to resolve module imports. No
   vendored copy ships in the package.
 - Any CSS and fonts. The package ships **no** CSS framework and no fonts — Beer
-  CSS and Public Sans are host-app assets (`apps/docs-site/vendor/beercss`,
-  `apps/docs-site/vendor/public-sans`, `apps/cat-store/vendor/public-sans`).
+  CSS and Public Sans are host-app assets, vendored by the host app.
 
 ## 8. How to verify
 
-Adapt `src/ui/wa-elements.test.ts` against your tag classes — with the same
+Write a conformance suite against your tag classes — with the same
 split as the porting guide describes:
 
 - **behavioural** assertions any tag set must satisfy (`press`/`value-input`/

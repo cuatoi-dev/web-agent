@@ -54,6 +54,74 @@ Install the browser once for the end-to-end tests:
 npx playwright install chromium
 ```
 
+## Package-specific build and test notes
+
+Each package has build and test notes that live here instead of in its shipped documentation.
+
+### web-agent-lit
+
+The package has a lit-html 1.x reference suite. `pnpm --filter
+@cuatoi/web-agent-lit test:lit1` runs `vitest.config.lit1.ts`, which aliases
+`lit-html` to `lit-html-v1` (`npm:lit-html@1.4.1`) and executes
+`test-dom/**/*.lit1-compat.test.ts`.
+
+The docs-site app declares `"lit-html": "^1.4.1"` as a dependency and pins the
+alias in `apps/docs-site/webpack.config.cjs`:
+`"lit-html": <packages/web-agent-lit/node_modules/lit-html-v1>`. The comment
+there notes the alias is non-exact on purpose, so it also rewrites
+`lit-html/directives/*`. The docs-site also scopes the `lit-html` alias by
+issuer in the same file.
+
+The vendor-free checks for this package:
+
+```bash
+grep -rn '@material/web' packages/web-agent-lit/src   # nothing — @material/web only appears in apps/cat-store
+grep -rn 'acme-' packages/web-agent-lit/src/chat-ui/  # must find nothing
+```
+
+### web-agent-charting
+
+Two tests guard the import split.
+`packages/web-agent-charting/src/entry-framework-agnostic.test.ts` walks the
+real import graph with esbuild and asserts the `.` entry reaches no framework
+package (`@cuatoi/web-agent-lit`, `lit-html`, `lit`, `@lit/`). The `./lit`
+entry is the positive control: the same detector must find
+`@cuatoi/web-agent-lit` there. Type-only imports do not count, because esbuild
+erases them.
+
+`packages/web-agent-charting/src/datasource/entry-no-runtime-deps.test.ts` runs
+the same kind of walk but records every bare specifier, not only framework
+ones, and asserts the `./datasource` entry reaches zero: no `chart.js`, no
+`ajv`, no `@cuatoi/web-agent-core`. Its positive control is the `.` entry,
+which reaches `ajv` (not `chart.js`; `chart.js` is imported only by the `./lit`
+entry).
+
+`chart-schema-drift.test.ts` forces each drift witness's schema property or
+enum set to track the hand-written type.
+
+### web-agent-mcp
+
+`apps/docs-site/webpack.config.cjs` sets `dynamicImportMode: "eager"`; the
+docs-site does not use this package. `apps/cat-store/webpack.config.js` puts
+every `node_modules` module into one `vendors` chunk, and its `index.html` loads
+`vendors.js` with a `<script>` tag at page start. In the cat-store build the MCP
+SDK is in `vendors.js`, and no separate `mcp-sdk-client` or `mcp-sdk-transport`
+file exists.
+
+### web-agent-openapi
+
+The "rejects an external `$ref` reached by a whitelisted operation and never
+fetches it" test spies on `globalThis.fetch` and asserts
+`expect(fetchSpy).not.toHaveBeenCalled()`. Do not weaken it to make an example
+work; it is the proof that the package makes zero network calls while parsing.
+
+Both sample apps bundle this package eagerly. `apps/docs-site/webpack.config.cjs`
+sets `parser: { javascript: { dynamicImportMode: "eager" } }`, which inlines
+every dynamic import. `apps/cat-store/webpack.config.js` sets
+`splitChunks.chunks: 'all'` with a fixed `vendors` chunk name, which hoists
+asynchronously imported `node_modules` code into the one initial bundle. Neither
+host loads this code lazily.
+
 ## Code rules
 
 These are the rules a pull request is most often asked to change. [`AGENTS.md`](AGENTS.md)

@@ -25,7 +25,7 @@ The default cap is the exported `DEFAULT_MAX_RESPONSE_CHARS = 12_000`
 characters, applied per source — the executor initializes
 `maxChars = source.maxResponseChars ?? DEFAULT_MAX_RESPONSE_CHARS` at the top
 of `createApiOperationExecutor`. It was chosen to match
-`DomAdapter.snapshotMaxChars` (also `12_000` in `packages/web-agent-dom`), so
+`DomAdapter.snapshotMaxChars` (also `12_000` in `@cuatoi/web-agent-dom`), so
 an API response can never cost the model more context than a page snapshot.
 
 ## `specUrl` resolution
@@ -45,9 +45,7 @@ explicitly whether requests send cookies (`"same-origin"`, `"include"`) or not
 either leak cookies to hosts that did not ask for them, or silently break APIs
 that need them. The same mode is used for the spec fetch itself, not just the
 operation requests — `fetchOpenApiDocument` passes
-`credentials: source.credentials` on the document request too (proven by the
-"passes credentials %s verbatim" unit test, which asserts the mode reached the
-fetch call).
+`credentials: source.credentials` on the document request too.
 
 ## `fetch?` is host-owned request customization, not an auth mechanism
 
@@ -61,13 +59,12 @@ The override replaces the fetch call for **both** the spec fetch and every
 operation request — `resolveApiFetch` is called from `fetchOpenApiDocument`
 for the document and from the operation executor for each request. With no
 override, `window.fetch` bound to `window` is used, falling back to
-`globalThis.fetch` (the branches of `resolveApiFetch` itself). The custom path
-is exercised by the "invokes custom fetch instead of global fetch" unit test.
+`globalThis.fetch` (the branches of `resolveApiFetch` itself).
 
 ## CORS requirement matrix (cross-origin sources)
 
-REST tools perform no cross-origin demo in this repo — this matrix documents
-what a cross-origin deployment needs; it is not exercised live here.
+REST tools perform no cross-origin request in this package's examples — this
+matrix documents what a cross-origin deployment needs.
 
 | Requirement | Detail |
 |---|---|

@@ -346,8 +346,8 @@ providers actually request: `add_comment`, `arrow_back`, `arrow_downward`,
 `arrow_upward`, `check`, `close`, `delete`, `download`, `edit`,
 `expand_more`, `chevron_right`, `folder`, `folder_open`, `history`, `lock`,
 `more_vert`, `send`, `stop`, plus `attach_file`
-(`web-agent-core/src/attachments/image-provider.ts`) and `ads_click`
-(`web-agent-dom/src/picker-provider.ts`, and `web-agent-browser`'s
+([image-provider.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/attachments/image-provider.ts)) and `ads_click`
+([picker-provider.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-dom/src/picker-provider.ts), and `web-agent-browser`'s
 page-agent icon via `iconNode()` directly). A port's icon set must at least
 cover those. If your set misses a requested name, `<wa-icon-button>`/`<wa-icon>`
 should fall back to the raw name in a text element and keep firing `press` —
@@ -392,27 +392,16 @@ may appear. Everything upstream — chat panel, templates, embed element,
 UI-block renderers — renders a `<wa-*>` tag and never imports a vendor widget
 by name.
 
-The checkable form of the rule, for this package today:
-
-```bash
-grep -rn '@material/web' packages/web-agent-lit/src   # nothing — @material/web only appears in apps/cat-store
-```
-
-For a `acme-*` port, the equivalent check is:
-
-```bash
-grep -rn 'acme-' packages/web-agent-lit/src/chat-ui/  # must find nothing
-```
-
-If a `acme-*` element name appears anywhere outside your registry module,
-the seam has been violated and the port is no longer swappable.
+An `acme-*` element name may appear only in your registry module. If one
+appears anywhere else, the seam has been violated and the port is no longer
+swappable.
 
 ---
 
 ## 5. How the registry is swapped
 
-The swap is a **build-time module replacement**, not a resolve alias. The
-working snippet, verbatim from `apps/cat-store/webpack.config.js`:
+The swap is a **build-time module replacement**, not a resolve alias. A
+working snippet from [webpack.config.js](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/webpack.config.js) in the cat-store sample app:
 
 ```js
 new webpack.NormalModuleReplacementPlugin(
@@ -479,11 +468,7 @@ reimplements them:
 ## 7. Assets are host-owned
 
 The package ships **no** CSS framework and no fonts. Beer CSS and Public Sans
-live in the host app's `vendor/` folder:
-
-- `apps/docs-site/vendor/beercss`
-- `apps/docs-site/vendor/public-sans`
-- `apps/cat-store/vendor/public-sans`
+live in the host app's `vendor/` folder, not in this package.
 
 A `acme-*` port ships none either. The host must provide:
 
@@ -504,22 +489,19 @@ All default-set colours resolve from tokens: `--wa-border-color`,
 One token that belongs to the sheet but is **not** consumed by the default
 set is `--wa-text-color-disabled` — it is defined in
 `src/themes/TOKENS.md` and used by the charting package's empty-state text
-(`web-agent-charting/src/lit/chart-block-styles.ts`). cat-store's Acme set
+([chart-block-styles.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-charting/src/lit/chart-block-styles.ts)). cat-store's Acme set
 does **not** use it either: its working-dots paint from `--wa-text-color`,
 because `--wa-text-color-disabled` measures 2.26:1 against the surface in
-`wa2-light` and fails WCAG AA (`apps/cat-store/src/acme-elements.ts`).
+`wa2-light` and fails WCAG AA ([acme-elements.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/acme-elements.ts)).
 
 ---
 
 ## 8. How to prove the port is correct
 
-The package's own conformance suite, `src/ui/wa-elements.test.ts`, asserts the
-default set's behaviour **and** its exact DOM shape. A `acme-*` port
-**cannot run this file unchanged** — it asserts
-tag names (`BUTTON`, `LABEL`, `DIV`), Beer CSS classes (`primary`, `border`,
-`error`, `circle`, `transparent`), `wa-*` classes, and the exact token list.
-Split the assertions in two when adapting them, the same way
-`apps/cat-store/src/acme-elements.test.ts` does against the Acme set:
+The default set's conformance suite asserts its behaviour **and** its exact
+DOM shape: tag names (`BUTTON`, `LABEL`, `DIV`), Beer CSS classes (`primary`,
+`border`, `error`, `circle`, `transparent`), `wa-*` classes, and the exact
+token list. A port cannot reuse those assertions unchanged. Split them in two:
 
 **Behavioural — any port must satisfy these:**
 

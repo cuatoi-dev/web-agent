@@ -16,7 +16,7 @@ can also save a new skill itself with `create_skill`, and delete one with
 
 ## SkillDef shape
 
-From `packages/web-agent-core/src/tools/skill-def.types.ts:5-31`:
+From `src/tools/skill-def.types.ts`:
 
 ```ts
 interface SkillDef {
@@ -74,12 +74,12 @@ When scheduling is on, core also adds `/schedule`, `/schedule-list` and
 `/schedule-cancel`. See [Scheduler commands](./scheduler.md#scheduler-commands).
 
 Core's own names — `compact`, `new` and `clear` — are reserved
-(`src/commands/slash-commands.ts:37-39`). A skill cannot claim them. If a skill
+(`src/commands/slash-commands.ts`). A skill cannot claim them. If a skill
 is named `new`, or has `clear` as an alias, `/new` and `/clear` still run
 core's reset, and core logs
 `skill '<name>' cannot claim reserved command '<name>'; core keeps it`. The skill
 still appears in the command list, and it still answers to any of its names
-that are not reserved (`src/commands/slash-commands.ts:60-70`). This rule also
+that are not reserved (`src/commands/slash-commands.ts`). This rule also
 covers skills from a `SkillRegistry`, so a stored skill cannot make `/new`
 unreachable.
 
@@ -296,7 +296,7 @@ Outcomes:
 ## coreSkills()
 
 Two built-in skills ship with core
-(`packages/web-agent-core/src/skills/default-skills.ts`), returned by the
+(`src/skills/default-skills.ts`), returned by the
 `coreSkills()` helper:
 
 | Name | Description |
@@ -310,8 +310,8 @@ The `multi_step_ui` skill is **not** part of `coreSkills()` — it moved to
 
 The `chart` skill is **not** part of `coreSkills()` — it ships with the
 optional `@cuatoi/web-agent-charting` package's `chartingSkills()` and is
-only present on hosts that compose it in (e.g. `cat-store`; this docs site
-does not). See the `@cuatoi/web-agent-charting` package docs.
+only present on hosts that compose it in (for example, the cat-store sample
+app). See the `@cuatoi/web-agent-charting` package docs.
 
 ---
 
@@ -341,7 +341,7 @@ panel.skills = [
 ## Example: docs-guide skill
 
 The docs-site defines its own skill in
-`apps/docs-site/src/docs-guide-skill.ts`:
+[docs-guide-skill.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/docs-guide-skill.ts):
 
 ```ts
 export const docsGuideSkill: SkillDef = {

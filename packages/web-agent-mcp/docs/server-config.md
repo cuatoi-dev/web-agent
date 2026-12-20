@@ -6,7 +6,7 @@ title: MCP server configuration
 
 ## `McpServerConfig`
 
-The first four fields are required (`src/types.ts:60-73`):
+The first four fields are required (`src/types.ts`):
 
 | Field | Type | Required | What it does |
 |---|---|---|---|
@@ -25,7 +25,7 @@ explicitly rather than inherit one.
 `sanitizeServerName(name)` replaces every character outside `[a-zA-Z0-9_]`
 with `_`, strips leading and trailing underscores, and falls back to `"mcp"`
 for an empty result. The final tool name is `` `${prefix}_${mcpTool.name}` ``.
-Worked rows, each covered by `src/client.test.ts:83-86`:
+Worked rows:
 
 | `name` | prefix | a tool `place_order` becomes |
 |---|---|---|
@@ -33,8 +33,8 @@ Worked rows, each covered by `src/client.test.ts:83-86`:
 | `my.server!v1` | `my_server_v1` | `my_server_v1_place_order` |
 | `""` | `mcp` | `mcp_place_order` |
 
-Sources: `src/client.ts:24-26, 70-71`;
-`packages/web-agent-core/src/utils/sanitize-name.ts:5-7`.
+Sources: `src/client.ts`;
+[sanitize-name.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/utils/sanitize-name.ts).
 
 ## How `url` is resolved
 
@@ -42,17 +42,16 @@ Sources: `src/client.ts:24-26, 70-71`;
 `/^https?:\/\//i` unchanged. It resolves anything else with
 `new URL(url, base)`, where `base` is `baseUrl`, else `window.location.href`,
 else `"http://localhost"` when there is no `window`.
-Source: `packages/web-agent-core/src/utils/resolve-url.ts:2-7`; test coverage
-`src/client.test.ts:90-103`.
+Source: [resolve-url.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/utils/resolve-url.ts).
 
 **Note:** `connectMcpClient` calls `resolveMcpServerUrl(serverUrl)` with
-**no** base argument (`src/client.ts:134`), so in a browser the page URL is
+**no** base argument (`src/client.ts`), so in a browser the page URL is
 always the base. A relative `url` like `"mcp"` resolves against wherever the
 page is served, not against a fixed path.
 
 ## `ConnectMcpOptions`
 
-Quoting `src/types.ts:13-24`:
+Quoting `src/types.ts`:
 
 | Option | Type | Default | Effect |
 |---|---|---|---|
@@ -64,7 +63,7 @@ Quoting `src/types.ts:13-24`:
 | `headers` | `Record<string, string>` | — | Extra HTTP headers attached to every request. |
 | `jsonSchemaValidator` | `jsonSchemaValidator` | the SDK's AJV validator | Validates tool `outputSchema`. Pass `skipOutputValidation` in pages whose Content Security Policy blocks code generation from strings. |
 
-Sources for the `timeoutMs` row: `src/types.ts:16` (declared), `src/client.ts:148-165`
+Sources for the `timeoutMs` row: `src/types.ts` (declared), `src/client.ts`
 (every place `options` is read).
 
 ## Passing options

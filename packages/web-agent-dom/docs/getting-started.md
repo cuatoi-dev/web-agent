@@ -34,7 +34,7 @@ It also registers `pickerAttachmentProvider(...)` as an `attachmentProvider`,
 
 Two of those tools limit how long their results stay in the conversation.
 `snapshot_page` declares `ttl: 1, uttl: 2` and `query_state` declares
-`ttl: 3, uttl: 2` (`src/tool-provider.ts:122-123` and `:135-136`), so an old
+`ttl: 3, uttl: 2` (`src/tool-provider.ts`), so an old
 snapshot or query result is replaced automatically once a newer one for the same
 arguments arrives, or once it is more than two user turns old. The other five
 tools keep every result. See [Result lifetime](./tools.md) for the numbers and
@@ -42,10 +42,11 @@ what each one counts.
 
 ## Wiring into a host
 
-Two real hosts wire it today, quoted verbatim from source:
+A host passes `domTools(...)` in its `toolProviders` array, so it composes
+with the MCP and OpenAPI providers. It also spreads `domSkills()` next to
+`coreSkills()` in its `skills` array.
 
 ```ts
-// apps/cat-store/src/web/agent-panel-config.ts:267-275 — full wiring
 panel.toolProviders = [
   ...(domAccess
     ? domTools({
@@ -57,7 +58,6 @@ panel.toolProviders = [
     : []),
   // …mcp and openapi providers…
 ];
-// apps/cat-store/src/web/agent-panel-config.ts:236-241
 panel.skills = [
   ...coreSkills(),
   ...chartingSkills(),
@@ -67,7 +67,7 @@ panel.skills = [
 ```
 
 ```ts
-// apps/docs-site/src/docs-embed.ts:59-64 — no Redux store, no images
+// No store and no images: `images: false` drops the `see` tool.
 bubble.toolProviders = domTools({
   images: false,                 // matches imageInput: false — no `see`
   actionCue: createActionCue({ getCursor: () => getAgentCursor(), speed: () => CUE_SPEED }),

@@ -33,7 +33,7 @@ registered attachment provider — for images, `icon="attach_file"` with the
 accessible name "Attach image". Clicking it calls the provider's
 `pick()`, which clicks a hidden `<input type="file" accept="image/*">` that
 `imageAttachmentProvider()` creates and owns internally
-(`packages/web-agent-core/src/attachments/image-provider.ts:33`).
+(`src/attachments/image-provider.ts`).
 
 A provider can also offer `choices()`. When it returns one or more
 entries, a press opens a menu of them instead, and the chosen entry's `id`
@@ -42,7 +42,7 @@ way.
 
 Selected files are queued as `{ dataUrl, mediaType }` entries in the
 provider's closure-local `pending` array
-(`packages/web-agent-core/src/attachments/image-provider.ts:22`). The panel
+(`src/attachments/image-provider.ts`). The panel
 never sees the queue directly — only `provider.hasPending()`. Thumbnails are
 shown in a strip above the composer. All pending images are bundled with the
 next user message when submitted.
@@ -66,7 +66,7 @@ an image. The panel passes it as `imageAttachmentProvider({ limits })`.
 with the default limits (1024 px, 512 KB, quality 0.82) before the turn, so a
 limit larger than the default has no effect. These limits apply to user attachments only. Tool images use TOOL_IMAGE_LIMITS (1536 px, 1 MB) and keep their format where they can.
 
-From `packages/web-agent-core/src/config.types.ts:46-53`:
+From `src/config.types.ts`:
 
 ```ts
 interface ImageConfig {
@@ -92,7 +92,7 @@ Processing order:
 The `see` tool takes a screenshot of the current page and injects it as an
 image message for the model to analyse. It ships with
 `@cuatoi/web-agent-dom`, not with core; core owns only its schema
-(`SEE_DEF` in `packages/web-agent-core/src/tools/definitions.ts:218`).
+(`SEE_DEF` in `src/tools/definitions.ts`).
 
 - Offered unless the host passes `domTools({ images: false })`.
 - The executor calls `domAdapter.screenshot(ref?)` to capture the viewport or
@@ -123,7 +123,7 @@ for every image part in a user message, whether to send it or to drop it
 
 A dropped image adds an `unsupported` provider warning with the feature
 `image-input`. The text of the message is still sent
-(`src/transport/message-converter.ts:65-74`).
+(`src/transport/message-converter.ts`).
 
 `modelSupportsVision()` returns `true` when:
 
@@ -133,11 +133,12 @@ A dropped image adds an `unsupported` provider warning with the feature
 | `"gemini"` | `gemini` |
 
 Any other `endpointType`, such as a custom fallback chain, returns `false`.
-`sonnet` is on the list so the gateway's `sonnet` router alias counts as a
-vision model (`src/transport/vision.ts:6-17`).
+The check is a lower-case substring match on the model name, so any model id
+that contains one of these fragments counts as a vision model
+(`src/transport/vision.ts`).
 
 A session from `createAgentSession()` always sets `imageInput`, because
-`DEFAULT_CONFIG.imageInput` is `true` (`src/config.ts:64`, applied at `src/controller-config.ts:72`). So in a
+`DEFAULT_CONFIG.imageInput` is `true` (`src/config.ts`, applied at `src/controller-config.ts`). So in a
 session the name guess does not apply, and a model without vision receives the
 image. What happens then depends on the model provider. The guess applies when
 you call a provider factory directly with a config that has no `imageInput`.
@@ -156,7 +157,7 @@ const offerScreenshot = imageReachesModel(
 
 An image with an empty base64 payload never reaches a provider. Each message
 converter checks the payload with `assertImagePayload()` and throws
-`Invalid image: base64 payload is empty` (`src/utils/image.ts:47-51`).
+`Invalid image: base64 payload is empty` (`src/utils/image.ts`).
 
 ---
 

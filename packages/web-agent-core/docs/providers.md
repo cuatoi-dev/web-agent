@@ -12,9 +12,9 @@ provider; see [Custom providers](#custom-providers).
 
 | `endpointType` | Implementation | Wire format |
 |---|---|---|
-| `"anthropic"` (default) | `AnthropicLanguageModel` (`src/transport/anthropic-provider.ts:13`) | Anthropic Messages, built in this package (`src/transport/wire.types.ts`) |
-| `"openai"` | `OpenAILanguageModel` (`src/transport/openai-provider.ts:25`) | OpenAI chat completions, translated to and from the Anthropic shape (`src/transport/openai-to-anthropic.ts`, `src/transport/openai-wire.types.ts`) |
-| `"gemini"` | `GeminiLanguageModel` (`src/transport/gemini-provider.ts:26`) | Google Gemini `generateContent`, translated to and from the Anthropic shape (`src/transport/gemini-to-anthropic.ts`, `src/transport/gemini-wire.types.ts`) |
+| `"anthropic"` (default) | `AnthropicLanguageModel` (`src/transport/anthropic-provider.ts`) | Anthropic Messages, built in this package (`src/transport/wire.types.ts`) |
+| `"openai"` | `OpenAILanguageModel` (`src/transport/openai-provider.ts`) | OpenAI chat completions, translated to and from the Anthropic shape (`src/transport/openai-to-anthropic.ts`, `src/transport/openai-wire.types.ts`) |
+| `"gemini"` | `GeminiLanguageModel` (`src/transport/gemini-provider.ts`) | Google Gemini `generateContent`, translated to and from the Anthropic shape (`src/transport/gemini-to-anthropic.ts`, `src/transport/gemini-wire.types.ts`) |
 | `"mock"` | `createMockProvider()` — deterministic, network-free; drive it with `setMockScript()` | none — no network |
 
 Core depends on no vendor software development kit (SDK). All three real
@@ -61,7 +61,7 @@ Core keeps the empty assistant message in the conversation, and the session
 shows a notice with a Retry action. See
 [Retry the last turn](./session-handling.md#retry-the-last-turn). Core removes
 empty assistant messages from the next request it sends, so the model never
-receives them (`src/transport/message-filters.ts:18-24`).
+receives them (`src/transport/message-filters.ts`).
 
 ### Request bodies
 
@@ -80,12 +80,12 @@ Core builds each request URL itself, as `baseURL + path`
 the `path` / `baseURL` you configure must differ:
 
 - **Anthropic** — the provider appends `/v1/messages`
-  (`src/transport/anthropic-provider.ts:118`) → set
+  (`src/transport/anthropic-provider.ts`) → set
   `path = "/api/anthropic"` (no trailing `/v1`). If you do include `/v1`, the
-  provider strips it (`src/transport/anthropic-provider.ts:135`), so both forms
+  provider strips it (`src/transport/anthropic-provider.ts`), so both forms
   reach the same URL.
 - **OpenAI** — the provider appends `/chat/completions`
-  (`src/transport/openai-provider.ts:151`) → set
+  (`src/transport/openai-provider.ts`) → set
   `path = "/api/openai/v1"` (include `/v1`).
 - **Gemini** — the provider appends
   `/v1beta/models/{model}:generateContent`
@@ -97,44 +97,9 @@ If you use `/api/openai` without the `/v1`, core sends the request to
 
 These are also the defaults. `defaultBaseURLFor()` returns `/api/anthropic` for
 `"anthropic"`, `/api/openai/v1` for `"openai"`, and `/api/gemini` for
-`"gemini"` (`src/config.ts:26-30`).
+`"gemini"` (`src/config.ts`).
 
-## Live host transport configuration
-
-The host apps and the browser extension set these defaults. Paths are relative
-to the site that serves the host, except in the extension, which calls the
-local gateway by full URL.
-
-| Host | `endpointType` | `path` (baseURL) | `model` | Source |
-|---|---|---|---|---|
-| cat-store | `"anthropic"` | `/api/anthropic` | `sonnet` | `apps/cat-store/src/web/agent-panel-config.ts:96-102`, applied at `:194` |
-| docs-site | `"openai"` | `/api/openai/v1` | `sonnet` | `apps/docs-site/src/docs-embed.ts:47-48`, `:151` |
-| web-agent-browser | `"anthropic"` | `http://localhost:30000/api/anthropic` | `sonnet` | `packages/web-agent-browser/brand/model.yml:22-29` |
-
-cat-store's provider switcher offers four entries
-(`apps/cat-store/src/web/agent-panel-config.ts`, the `PROVIDER_ENTRIES` list):
-Anthropic and OpenAI on `sonnet`, Gemini on `gemini-flash-lite-latest`, plus
-**Any model**. **Any model** uses the host's `"fallback-chain"` endpoint type,
-which tries the other three routes in order. cat-store registers that endpoint
-type itself (`apps/cat-store/src/web/any-model-chain.ts`, `ANY_MODEL_CHAIN`
-and the `providerRegistry.register` call below it).
-
-The browser extension uses the first enabled entry of the brand's model list on
-a fresh profile, and the options page offers the whole list
-(`packages/web-agent-browser/src/lib/brand-models.ts:10-14`,
-`packages/web-agent-browser/src/lib/model-store.ts:128-131`). When the user picks
-a default model, the extension uses that model instead. A key the user sets with
-the Key button replaces the brand's default key. When the brand has no model
-list, the compiled presets in
-`packages/web-agent-browser/src/lib/presets.ts:14-18` apply.
-
-In the mock end-to-end tier, all three hosts replace the transport with
-`type: "mock"`
-(`apps/cat-store/src/web/agent-panel-config.ts:200-206`,
-`apps/docs-site/src/docs-embed.ts:142-152`,
-`packages/web-agent-browser/src/sidepanel.ts:323-326`).
-
-### Reverse proxy routes
+## Reverse proxy routes
 
 The browser never holds a provider API key. The host apps call three routes on
 their own origin, and a reverse proxy forwards each one to the model provider
@@ -155,17 +120,15 @@ For each route, the proxy must:
 2. Remove the `Origin` header and any auth header the client sent, then set the
    provider's auth header from a server-side secret. Keep the keys in the
    proxy's environment or secret store, never in the proxy config file.
-3. Reject the request with `401 Unauthorized` unless the route's own auth
-   header carries the gateway key, `WEB_AGENT_TOKEN`:
+3. Optionally reject the request with `401 Unauthorized` unless the route's
+   own auth header carries a gateway key that you choose:
    `Authorization: Bearer <key>` (openai), `x-api-key: <key>` (anthropic),
-   `x-goog-api-key: <key>` (gemini). Reject every request when that key is
-   not set, so the proxy fails closed.
+   `x-goog-api-key: <key>` (gemini). When you turn this check on, reject every
+   request when the key is not set, so the proxy fails closed.
 
-cat-store and docs-site add that header in their `fetch` wrapper
-(`apps/cat-store/src/web/gateway-auth.ts`,
-`apps/docs-site/src/gateway-auth.ts`). The extension sends the brand's
-default key from `brand/model.yml`, or the user's key in its place
-(`packages/web-agent-browser/src/lib/auth-headers.ts`).
+A host adds that header in its own `fetch` wrapper. For example, a host that
+reads its key from an environment variable can set `path` to
+`https://your-proxy.example/api/anthropic` and `model` to `claude-sonnet-5-5`.
 
 ## Custom providers
 

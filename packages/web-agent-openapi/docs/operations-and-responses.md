@@ -17,7 +17,7 @@ the message below.
 | Every whitelisted `operationId` must exist in the document | throws `… whitelists operation "<id>", which the OpenAPI document does not define.` | `index.get(operationId)` inside `parseOpenApiOperations`' whitelist loop |
 | A duplicate `operationId` in the document | first occurrence in document order wins; not an error | `indexOperations` keeps the first `Map.set` |
 | Path-item-level `parameters` | merged into every operation under that path; operation-level entries override by `(in, name)` | `effectiveParameters` |
-| Descriptor order | whitelist order, not document order | `parseOpenApiOperations` iterates `source.operations` in order (test case "returns one descriptor per whitelisted operationId, in whitelist order") |
+| Descriptor order | whitelist order, not document order | `parseOpenApiOperations` iterates `source.operations` in order |
 
 A `requestBody` whose `content` is empty or absent is ignored — the
 `if (mediaTypes.length > 0)` branch in `parseOpenApiOperations` is skipped and
@@ -29,17 +29,17 @@ The tool is named `{sanitized name}_{sanitized operationId}`, e.g.
 `ordersApi_describeOrders` — `operationToToolDef` builds `toolName` by joining
 `sanitizeName(source.name, "api")` and
 `sanitizeName(descriptor.operationId, "op")` with an underscore
-(`src/operation-to-tool-def.ts:24-26`). Core's `sanitizeName` keeps case and
+(`src/operation-to-tool-def.ts`). Core's `sanitizeName` keeps case and
 turns every other character into `_`, then strips leading and trailing
 underscores; when nothing is left it returns the fallback
-(`packages/web-agent-core/src/utils/sanitize-name.ts:5-7`). A source named
+([sanitize-name.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/utils/sanitize-name.ts)). A source named
 `_orders_` gives the prefix `orders`; a source named `***` gives `api`, and an
 `operationId` of `***` gives `op`.
 
 The tool description is the operation's `summary`. When `summary` is absent or
 blank, the tool uses the operation's `description`. When both are absent or
 blank, it uses `API operation <operationId> from <source name>`
-(`src/operation-to-tool-def.ts:28-31`).
+(`src/operation-to-tool-def.ts`).
 
 The generated input schema is assembled in `operationToToolDef`'s
 properties loop:
@@ -57,9 +57,9 @@ properties loop:
   (`… has duplicate parameter name "<name>" across parameter locations.`).
 
 Each property is the parameter's dereferenced `schema`, or `{}` when the spec
-gives no schema (`src/parse-openapi.ts:138`). A parameter's own `description`
+gives no schema (`src/parse-openapi.ts`). A parameter's own `description`
 field is kept on the descriptor, but it is not copied into the input schema
-(`src/operation-to-tool-def.ts:47`). If you want the agent to see a parameter
+(`src/operation-to-tool-def.ts`). If you want the agent to see a parameter
 description, write it inside the parameter's `schema`.
 
 ## Recursive schemas
@@ -81,7 +81,7 @@ keys that you write next to a `$ref`, as OpenAPI 3.0 specifies.
 
 The base of every operation URL is the **spec URL**. `buildApiRequest`
 calls `resolveApiSourceUrl(source.specUrl, …)`, then resolves the bound path
-against it with `new URL(boundPath, base)` (`src/execute-operation.ts:80-81`).
+against it with `new URL(boundPath, base)` (`src/execute-operation.ts`).
 A path that starts with `/` keeps only the origin of the spec URL. The
 document's `servers` list (an OpenAPI concept) is ignored entirely; this
 package never reads it.
@@ -98,14 +98,12 @@ package never reads it.
 - the URL is concatenated rather than fed back through the URL parser, so
   `URLSearchParams`' encoding is never re-encoded.
 
-A measured example is the `buildApiRequest` unit test "substitutes a path
-parameter into the fixed template": the fixture's `specUrl` field is
-`http://localhost:28780/cat-store/openapi.json` and its `path` field is
-`/api/orders/{id}`, so an input of `{ id: "ORD-1001" }` builds
-`http://localhost:28780/api/orders/ORD-1001`.
+For example, with a `specUrl` of `https://api.example.com/openapi.json` and a
+`path` of `/api/orders/{id}`, an input of `{ id: "ORD-1001" }` builds
+`https://api.example.com/api/orders/ORD-1001`.
 
 The request itself is built the same way for every call
-(`src/execute-operation.ts:88-95`):
+(`src/execute-operation.ts`):
 
 - the method is the spec method in upper case, for example `GET`;
 - `credentials` is the source's `credentials` value;
@@ -115,7 +113,7 @@ The request itself is built the same way for every call
 
 The executor passes the tool context's abort signal (`ctx.signal`) to the
 fetch call, so aborting that signal aborts the request
-(`src/execute-operation.ts:132`).
+(`src/execute-operation.ts`).
 
 ## Errors the agent sees
 
@@ -124,10 +122,10 @@ tool result with `isError: true`:
 
 - **A binding error** — a missing or empty path value, or a leftover
   placeholder — returns the error message from `buildApiRequest`. No request is
-  sent (`src/execute-operation.ts:123-127`).
+  sent (`src/execute-operation.ts`).
 - **A network error** — the fetch call rejects — returns
   `Request failed: <METHOD> <url>: <message>`
-  (`src/execute-operation.ts:133-138`).
+  (`src/execute-operation.ts`).
 - **A response body-read error** — reading the body fails — returns
   `could not read the response body: <message>`.
 - **A non-2xx response** returns the status line and the body, as described in
@@ -141,7 +139,7 @@ The tool result is the response body with four defined transformations, all in
 1. **Re-serialized.** The content-type check is a **substring** match, not an
    exact or a suffix match: a body counts as JSON when its lower-cased
    `content-type` **contains** `application/json`, or **contains** `+json`
-   anywhere (`src/execute-operation.ts:152`). So
+   anywhere (`src/execute-operation.ts`). So
    `application/hal+json; charset=utf-8` is treated as JSON even though it does
    not end in `+json`. A JSON body is parsed and re-stringified via
    `JSON.stringify(JSON.parse(raw))`, so server whitespace and formatting are
@@ -155,7 +153,7 @@ The tool result is the response body with four defined transformations, all in
    and returned with `isError: true`. An **empty** body becomes
    `HTTP <status> <statusText> (empty response body)`, and that message is also
    returned for a **successful** 2xx with an empty body — without `isError`, so
-   the agent sees a success (`src/execute-operation.ts:164-170`). A 2xx with a
+   the agent sees a success (`src/execute-operation.ts`). A 2xx with a
    non-empty body carries no status prefix. All variants are formatted by
    `statusLine` in the executor.
 4. **Malformed JSON survives.** If the body looks like JSON but does not

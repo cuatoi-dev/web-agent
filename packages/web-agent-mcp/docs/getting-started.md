@@ -22,14 +22,13 @@ pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-mcp
 
 ## Wire it into a Lit host
 
-This is the one wiring that exists in this repo today. The excerpt below
-leaves out the DOM and OpenAPI providers that the same array also holds
-(`apps/cat-store/src/web/agent-panel-config.ts:267-289`):
+The excerpt below leaves out the DOM and OpenAPI providers that the same
+array also holds in the cat-store sample app
+([agent-panel-config.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/agent-panel-config.ts)):
 
 ```ts
 import { mcpToolProviders } from "@cuatoi/web-agent-mcp";
 
-const extraMcpServers = window.__WA_EXTRA_MCP_SERVERS__ ?? [];
 panel.toolProviders = [
   // …domTools(…) providers…
   ...mcpToolProviders([
@@ -39,7 +38,6 @@ panel.toolProviders = [
       url: "mcp",
       required: true,
     },
-    ...extraMcpServers,
   ]),
   // …openApiToolProviders(…) providers…
 ];
@@ -48,11 +46,6 @@ panel.toolProviders = [
 `mcpToolProviders` returns an **array** of providers, so the spread
 concatenates with any other providers (DOM tools, OpenAPI tools, …) instead of
 replacing them.
-
-`window.__WA_EXTRA_MCP_SERVERS__` is a cat-store test seam, not part of this
-package. The cat-store e2e spec uses it to add an unreachable optional server
-at test time (`apps/cat-store/e2e/mcp-remote-tool.mock.spec.ts:57-64`). A
-normal host lists its servers directly.
 
 ## Wire it into a core-only host
 
@@ -72,11 +65,11 @@ const session = createAgentSession({
 await session.initPromise; // rejects if a required server fails
 ```
 
-`createAgentSession` — `packages/web-agent-core/src/controller.ts:56`.
-`initPromise` — `packages/web-agent-core/src/controller.ts:198-219, 349`.
+`createAgentSession` — [controller.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/controller.ts).
+`initPromise` — [controller.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/controller.ts).
 
 Core marks a rejected `initPromise` as handled
-(`packages/web-agent-core/src/controller.ts:217-219`). A host that never awaits
+([controller.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/controller.ts)). A host that never awaits
 it gets no unhandled-rejection warning, but it also does not learn that a
 required server failed. Await it, or read `state.error` (see
 [Lifecycle and failures](./lifecycle-and-failures.md)).
@@ -84,11 +77,10 @@ required server failed. Await it, or read `state.error` (see
 ## What the agent sees
 
 On a server named `demomcp`, a tool called `place_order` becomes the tool
-`demomcp_place_order` (`src/client.ts:70-71`; e2e coverage at
-`apps/cat-store/e2e/mcp-remote-tool.mock.spec.ts:15, 33`). The server also adds
+`demomcp_place_order` (`src/client.ts`). The server also adds
 exactly one `# Tool guidelines` line, reading
 `- demomcp (MCP server) — Cat Store remote MCP endpoint`
-(`src/tool-providers.ts:78`; `packages/web-agent-core/src/prompt/system-prompt.ts:113, 186`).
+(`src/tool-providers.ts`; [system-prompt.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/prompt/system-prompt.ts)).
 
 ## Set `toolProviders` before the session starts
 
@@ -102,4 +94,4 @@ providers and loads the new ones, and the conversation is kept. See
 This package fetches nothing at install or at build. The only network call it
 ever makes is to the MCP endpoint the host already runs. Prefer a relative
 `url` (like `"mcp"` above) so the request is same-origin and CORS does not
-apply (`src/types.ts:53-54`).
+apply (`src/types.ts`).

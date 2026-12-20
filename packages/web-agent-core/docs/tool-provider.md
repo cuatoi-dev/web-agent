@@ -6,11 +6,11 @@ title: Tool providers (async tool sources)
 
 `config.tools` is synchronous, so tools that must be discovered over a network
 cannot come from it. `SessionConfig.toolProviders` is the async seam next to
-it (`src/config.types.ts:154`, inherited from `AgentConfig`).
+it (`src/config.types.ts`, inherited from `AgentConfig`).
 
 ## The interface
 
-From `packages/web-agent-core/src/tools/types.ts:107-131`:
+From `src/tools/types.ts`:
 
 ```ts
 interface ToolProvider {
@@ -29,7 +29,7 @@ interface ToolProvider {
 
 A loaded provider's `onPostTool` handlers run before the host's, and later
 handlers see an earlier handler's replaced outcome
-(`src/controller-config.ts:44-49`). See
+(`src/controller-config.ts`). See
 [the lifecycle hooks reference](./hooks.md) for the payload and result shapes.
 
 Core exports the type and the loader from the package entry point
@@ -48,7 +48,7 @@ conversation is kept in every case.
 
 ## The `required` degrade rule
 
-From `src/tools/tool-provider.ts:40-81`: a `required: false` provider that fails is
+From `src/tools/tool-provider.ts`: a `required: false` provider that fails is
 `console.warn`-logged and contributes no tools; the session continues. The
 session also records it in `state.toolSourceFailures` as
 `{ name, label, message }`. The list is replaced on every provider load and is
@@ -56,26 +56,26 @@ session also records it in `state.toolSourceFailures` as
 notice per entry, above the message list.
 A `required: true` provider that fails disposes every provider that already
 loaded and throws `RequiredToolProviderError`; the session's `initPromise`
-rejects and `state.error` is set (`src/controller.ts:204-211`).
+rejects and `state.error` is set (`src/controller.ts`).
 
 ## Providers load concurrently, and their tools come last
 
 `loadToolProviders()` starts every `load()` in the same tick
-(`src/tools/tool-provider.ts:47`), so a slow provider never serializes a fast one.
-`src/controller-config.ts:234-248` appends provider tools **after** whatever
+(`src/tools/tool-provider.ts`), so a slow provider never serializes a fast one.
+`src/controller-config.ts` appends provider tools **after** whatever
 `config.tools` produced, and `buildTools` keeps the first tool of a duplicate
 name — so a built-in of the same name wins.
 
 ## `toolProviders` versus `config.tools`
 
-| | `config.tools` (`src/config.types.ts:114`) | `toolProviders` (`src/config.types.ts:154`) |
+| | `config.tools` (`src/config.types.ts`) | `toolProviders` (`src/config.types.ts`) |
 |---|---|---|
 | Shape | sync factory `(ctx) => CustomToolDef[]` | `ToolProvider[]` with async `load()` |
 | Use when | the host already holds the tools | the tools must be discovered (MCP, OpenAPI, DOM) |
 
 ## `dispose()`
 
-Called from the session's `dispose()` (`src/controller.ts:336-348`), via
+Called from the session's `dispose()` (`src/controller.ts`), via
 `Promise.allSettled` over the providers that loaded.
 
 ## Who implements this

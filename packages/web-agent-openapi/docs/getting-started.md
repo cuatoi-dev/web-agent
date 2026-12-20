@@ -33,10 +33,10 @@ pnpm add @cuatoi/web-agent-core @cuatoi/web-agent-openapi
 
 ## Wire it into a Lit host
 
-This is the one wiring that exists in this repo today — the
-`openApiToolProviders([...])` entry inside the `panel.toolProviders = [ … ]`
-assignment in `apps/cat-store/src/web/agent-panel-config.ts:285-294` (OpenAPI
-there, next to MCP and DOM tools):
+The `openApiToolProviders([...])` entry sits inside the
+`panel.toolProviders = [ … ]` assignment in the cat-store sample app
+([agent-panel-config.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/agent-panel-config.ts)), next to MCP and DOM
+tools:
 
 ```ts
 import { openApiToolProviders } from "@cuatoi/web-agent-openapi";
@@ -91,10 +91,10 @@ A source named `ordersApi` whose document defines `describeOrders` becomes
 the tool `ordersApi_describeOrders`. `operationToToolDef` concatenates
 `sanitizeName(source.name, "api")` and
 `sanitizeName(descriptor.operationId, "op")` with an underscore
-(`src/operation-to-tool-def.ts:24-26`). Core's `sanitizeName` keeps case and
+(`src/operation-to-tool-def.ts`). Core's `sanitizeName` keeps case and
 turns every other character into `_`, then strips leading and trailing
 underscores; when nothing is left it returns the fallback it was given
-(`packages/web-agent-core/src/utils/sanitize-name.ts:5-7`). So a source named
+([sanitize-name.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/utils/sanitize-name.ts)). So a source named
 `_orders_` gives the prefix `orders`, and a source named `***` gives `api`,
 while an `operationId` of `***` gives `op`.
 Every source also gets exactly one `# Tool guidelines` line, reading
@@ -119,5 +119,4 @@ it. `$ref` resolution is a first-party module of this package,
 `#`. That module contains no `fetch`, no `import()` and no file API, so an
 external `$ref` is left in place and never fetched. There is no plugin system
 and nothing to configure. See
-[Airgap and bundling](./airgap.md) for the mechanism and the test that guards
-it.
+[Airgap and bundling](./airgap.md) for the mechanism.

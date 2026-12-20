@@ -35,14 +35,6 @@ broken `$ref` in an unused operation does not stop the load.
 `resolveLocalRefs`, an internal function of the same module, does not throw. It
 leaves an external or unresolved `$ref` in the document as written.
 
-## The guard
-
-The "rejects an external `$ref` reached by a whitelisted operation and never
-fetches it" test spies on `globalThis.fetch` and asserts
-`expect(fetchSpy).not.toHaveBeenCalled()`. **This test must never be weakened
-to make an example work** — it is the standing proof that the package makes
-zero network calls while parsing.
-
 ## Nothing is fetched at install or build
 
 At runtime this package requests only two things: the host's own `specUrl`,
@@ -56,14 +48,6 @@ only runtime dependency is `@cuatoi/web-agent-core`.
 The resolver is a first-party module of this package, reached through a normal
 static import. There is no dynamic `import()` and no separate chunk to configure,
 so a host bundler needs no special setting for it.
-
-This package has no dynamic `import()`, and a lazy import would buy nothing:
-`apps/docs-site/webpack.config.cjs` sets
-`parser: { javascript: { dynamicImportMode: "eager" } }`, which inlines every
-dynamic import, and `apps/cat-store/webpack.config.js` sets
-`splitChunks.chunks: 'all'` with a fixed `vendors` chunk name, which hoists
-asynchronously imported `node_modules` code into the one initial bundle. Neither
-host loads this code lazily.
 
 ## Documents must be objects, not strings
 

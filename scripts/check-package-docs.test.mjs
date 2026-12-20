@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { markdownLinks, checkLinks } from "./check-package-docs.mjs";
+import { markdownLinks, checkLinks, checkRepoRefs } from "./check-package-docs.mjs";
 
 const shipped = new Set([
   "README.md",
@@ -90,5 +90,52 @@ describe("checkLinks", () => {
     const failures = checkLinks(label, mdPath, "one\ntwo\n[x](../../out.md)", shipped); // check-repo-paths: allow
     assert.equal(failures.length, 1);
     assert.ok(failures[0].startsWith("packages/demo/docs/a.md:3 "));
+  });
+});
+
+describe("checkRepoRefs", () => {
+  it("reports a backticked path with a line number", () => {
+    const failures = checkRepoRefs(label, mdPath, "see `src/foo.ts:12`");
+    assert.deepEqual(failures, [
+      "packages/demo/docs/a.md:1 repository reference: src/foo.ts:12",
+    ]);
+  });
+
+  it("reports an apps/ path", () => {
+    const failures = checkRepoRefs(label, mdPath, "wired in apps/cat-store/src/x.ts");
+    assert.equal(failures.length, 1);
+    assert.ok(failures[0].startsWith("packages/demo/docs/a.md:1 repository reference: "));
+  });
+
+  it("reports another package's path", () => {
+    const failures = checkRepoRefs(label, mdPath, "see `packages/web-agent-core/src/a.ts`");
+    assert.equal(failures.length, 1);
+    assert.ok(failures[0].includes("repository reference: packages/web-agent-"));
+  });
+
+  it("reports this host's ports, token and repo wording", () => {
+    const text = [
+      "at localhost:30000/x",
+      "at localhost:28780/y",
+      "the key WEB_AGENT_TOKEN",
+      "the wiring in this repo",
+    ].join("\n");
+    const failures = checkRepoRefs(label, mdPath, text);
+    assert.deepEqual(failures.map((f) => Number(f.split(":")[1].split(" ")[0])), [1, 2, 3, 4]);
+  });
+
+  it("ignores a URL that contains the patterns", () => {
+    const text = "[link](https://example.com/apps/foo) and https://example.com/packages/web-agent-core/x";
+    assert.deepEqual(checkRepoRefs(label, mdPath, text), []);
+  });
+
+  it("ignores a reference inside a fenced code block", () => {
+    const text = ["```", "see `src/foo.ts:12`", "```"].join("\n");
+    assert.deepEqual(checkRepoRefs(label, mdPath, text), []);
+  });
+
+  it("accepts clean prose", () => {
+    const text = "Install the package and pass `src/config.ts` as the path.";
+    assert.deepEqual(checkRepoRefs(label, mdPath, text), []);
   });
 });

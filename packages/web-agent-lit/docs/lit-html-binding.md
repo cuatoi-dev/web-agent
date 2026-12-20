@@ -5,7 +5,7 @@ title: lit-html binding (host peer dependency)
 # lit-html binding (host peer dependency)
 
 @cuatoi/web-agent-lit uses **lit-html** as its templating engine via a thin
-seam (`packages/web-agent-lit/src/ui/template.ts`). The peer dependency accepts
+seam (`src/ui/template.ts`). The peer dependency accepts
 all three majors: `"^1 || ^2 || ^3"`. This page explains how to wire the agent
 to the lit-html version your host already has — no runtime bridge code needed.
 
@@ -30,7 +30,7 @@ The binding only uses the following lit-html API surface:
 | Other directives / sentinels | Yes | Yes | not used |
 | Cross-boundary `TemplateResult` | varies | varies | not used |
 
-The seam in `packages/web-agent-lit/src/ui/template.ts` (4 lines) re-exports
+The seam in `src/ui/template.ts` (4 lines) re-exports
 five symbols — `html`, `svg`, `render`, `nothing` from `lit-html`, and
 `unsafeHTML` from `lit-html/directives/unsafe-html.js`:
 
@@ -47,7 +47,7 @@ that points every `import … from "lit-html"` in the bundle at the version
 your host provides.
 
 The full peer dep range declared in
-`packages/web-agent-lit/package.json` is:
+`package.json` is:
 
 ```json
 "peerDependencies": {
@@ -215,21 +215,6 @@ module.exports = {
 For a lit-html 3 host, omit the `'lit-html'` alias entry — Webpack resolves
 from your `node_modules` automatically. (The registry swap stays; see the
 [Lit 3 support & the UI element seam](./lit3-registry.md) page.)
-
----
-
-## 5. A worked lit-html 1.x reference
-
-Two things in this repo exercise lit-html 1.x, and both are checkable:
-- **The package's own lit-1 conformance suite.** `pnpm --filter
-  @cuatoi/web-agent-lit test:lit1` runs `vitest.config.lit1.ts`, which
-  aliases `lit-html` to `lit-html-v1` (`npm:lit-html@1.4.1`) and executes
-  `test-dom/**/*.lit1-compat.test.ts`.
-- **The docs-site host.** It declares `"lit-html": "^1.4.1"` as a dependency
-  and pins the alias in `webpack.config.cjs`:
-  `"lit-html": <packages/web-agent-lit/node_modules/lit-html-v1>`. The comment
-  there notes the alias is non-exact on purpose, so it also rewrites
-  `lit-html/directives/*`.
 
 ---
 

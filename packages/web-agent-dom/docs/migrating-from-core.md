@@ -5,12 +5,12 @@ title: Moving from core
 # Moving from core
 
 `@cuatoi/web-agent-core` used to ship these seven tools itself. Core now
-ships only their **schemas**, in
-`TOOL_DEFS` (`packages/web-agent-core/src/tools/definitions.ts`). The
-executors live in this package. Core's runtime dependencies dropped from 8
-to 5 — `html-to-image` and `jsonpath-plus` moved into this package
-(`@cuatoi/web-agent-dom`'s `package.json` `dependencies`), leaving `ajv`,
-`expr-eval-fork`, `idb-keyval`, `zod`, and `zod-to-json-schema` in core.
+ships only their **schemas**, in `TOOL_DEFS`
+([definitions.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/tools/definitions.ts)) in the
+`@cuatoi/web-agent-core` package. The executors live in this package.
+`html-to-image` and `jsonpath-plus` moved into this package
+(`@cuatoi/web-agent-dom`'s `package.json` `dependencies`); core no longer
+depends on them.
 
 ## What a host upgrading from an older core must add
 
@@ -28,9 +28,9 @@ to 5 — `html-to-image` and `jsonpath-plus` moved into this package
 
 - `ToolContext.domAdapter` and `ToolContext.stateAdapter` — removed with no
   replacement slot (verified absent from `ToolContext` in
-  `packages/web-agent-core/src/tool-hooks.types.ts`).
+  [tool-hooks.types.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/tool-hooks.types.ts)).
 - The `"pointed"` `MessagePart` variant — verified absent from both
-  `packages/web-agent-core/src` and `packages/web-agent-lit/src`.
+  `@cuatoi/web-agent-core` and `@cuatoi/web-agent-lit`.
 - The state-shape line the system prompt used to add. `query_state`'s
   state-shape summary now rides in its own `promptSnippet` instead
   (`stateAdapter.describeShape()` folded in by `domTools()`).

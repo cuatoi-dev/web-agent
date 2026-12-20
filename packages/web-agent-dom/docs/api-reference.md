@@ -96,7 +96,7 @@ type ActionCueFn = (
 calls the cue with no `signal` (`src/adapters/screenshot.ts`). The adapter
 checks `signal.aborted` after the cue resolves. If the run was stopped, it does
 not dispatch the action and returns the `stoppedByUser` result instead
-(`src/adapters/interactions.ts:55`, `:124`, `:212`).
+(`src/adapters/interactions.ts`).
 
 A host writing a cue should accept `signal?: AbortSignal` and skip any step that
 runs after the animation, such as a click pulse, once `signal.aborted` is true.

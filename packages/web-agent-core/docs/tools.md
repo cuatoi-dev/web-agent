@@ -115,7 +115,7 @@ the tool declared its schema. The check lives in `wrapExecutor`
   module is reached only through a dynamic `import()`, so a host with no
   JSON-Schema tool never loads ajv. If that import or the validator itself
   fails to load, core logs a `console.warn` and runs the call **without**
-  argument validation (`src/tools/build-tools.ts:60-69`). Only a real schema
+  argument validation (`src/tools/build-tools.ts`). Only a real schema
   violation rejects the call.
 
 Both produce the same wording, `Invalid input for {name}: {detail}.`, and both
@@ -156,7 +156,7 @@ export function buildTools(
 
 `buildTools()` takes a flat `CustomToolDef[]`. `<agent-chat-panel>` builds this
 internally as `[...defaultTools(ctx), ...panel.tools]`
-(`packages/web-agent-lit/src/chat-ui/chat-panel-session.ts:63-66`). `defaultTools(ctx)`
+([chat-panel-session.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/chat-panel-session.ts)). `defaultTools(ctx)`
 supplies `wait`, `get_time`, the four data tools, `show_generative_ui`, `search_skills`,
 `load_skill`, `compact_conversation`, the three scheduler tools, the two todo
 tools and — with a writable `skillRegistry` — `create_skill` and
@@ -229,11 +229,10 @@ export interface ToolContext {
 `onPostTool` after every tool call. See [Lifecycle hooks](./hooks.md).
 
 `buildTools()` does not dispatch by name — it wraps each def's own `execute`
-function directly (`src/tools/build-tools.ts:295` calls `wrapExecutor`, defined at
-`src/tools/build-tools.ts:34`). (A separate, name-based
+function directly (`src/tools/build-tools.ts` calls `wrapExecutor`, defined at
+`src/tools/build-tools.ts`). (A separate, name-based
 `getHandler()`/`executeToolByName()` pair exists in the same file for six core
-tools — `wait`, the four data tools and `show_generative_ui` — but it isn't in `buildTools()`'s call path — it's only
-exercised by `build-tools.test.ts`.) A core executor is a plain function
+tools — `wait`, the four data tools and `show_generative_ui` — but it isn't in `buildTools()`'s call path.) A core executor is a plain function
 taking `(input, ctx)`, e.g. `src/tools/query-data.ts`:
 
 ```ts
@@ -336,14 +335,14 @@ to sample distinct values, or `list_data_sources({ source: "<name>" })` for the 
 A source can hold fields that it cannot expose, for example an Elasticsearch
 field whose type the query engine cannot use. The source lists them in
 `SourceInfo.unsupportedFields`, each as `{ name, esType, reason }`
-(`src/datasource/types.ts:57-61`). `get_field_details` returns the matching
+(`src/datasource/types.ts`). `get_field_details` returns the matching
 entries in `unsupportedFields`, narrowed by the same `filter` and by the
 allow-list, so the agent can tell the user that the field exists and why it
-cannot be used (`src/datasource/types.ts:126`).
+cannot be used (`src/datasource/types.ts`).
 
 ### Cat-store worked example
 
-The cat-store app (`apps/cat-store/src/web/orders-backend/datasource-sources.ts`)
+The cat-store sample app ([datasource-sources.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/orders-backend/datasource-sources.ts))
 registers four data sources: orders, products, cart, and an Elasticsearch
 orders source. The example below shows the first three.
 
@@ -351,7 +350,7 @@ Here is the **products** source — it reads from the Redux store and uses the
 core `runQuery()` engine:
 
 ```ts
-// apps/cat-store/src/web/orders-backend/datasource-sources.ts
+// Example data sources module
 import { SourceEntry, SourceInfo, DataQuery, QueryResult, FieldSchema, FieldAllowEntry, runQuery } from "@cuatoi/web-agent-core";
 
 export const PRODUCT_FIELDS: FieldSchema[] = [
@@ -425,7 +424,7 @@ every field it describes is discoverable and queryable, with no label.
 The sources are then wired to the panel:
 
 ```ts
-// apps/cat-store/src/web/agent-panel-config.ts:211
+// Wiring the sources to the panel
 panel.sources = getCatSources(() => store.getState());
 ```
 
@@ -477,7 +476,7 @@ const byCategory = await runQuery(myRows, myFields, {
 ## The calc tool
 
 `calcTool` evaluates an arithmetic expression, so the model does not calculate
-in its own text (`src/tools/calc.ts:86-102`). It is not part of
+in its own text (`src/tools/calc.ts`). It is not part of
 `defaultTools(ctx)`. Add it to your tool list:
 
 ```ts
@@ -491,7 +490,7 @@ calc({ expression: string })   // for example "(15 * 3.5) / 2" or "sqrt(144) + 5
 ```
 
 It uses the `expr-eval-fork` parser and applies these limits
-(`src/tools/calc.ts:5-7`):
+(`src/tools/calc.ts`):
 
 | Limit | Value | What happens |
 |---|---|---|

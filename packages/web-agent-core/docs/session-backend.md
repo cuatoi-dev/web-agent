@@ -12,7 +12,7 @@ IndexedDB via `idb-keyval`.
 
 ## SessionStore interface
 
-From `packages/web-agent-core/src/loop/types.ts:38-46` (re-exported by `src/loop/session-store.ts`):
+From `src/loop/types.ts` (re-exported by `src/loop/session-store.ts`):
 
 ```ts
 interface SessionStore {
@@ -63,7 +63,7 @@ interface SessionMeta {
 }
 ```
 
-From `packages/web-agent-core/src/loop/types.ts:7-18`. Core writes `todos` with
+From `src/loop/types.ts`. Core writes `todos` with
 `saveMeta()` every time the todo list changes, and reads it back when a session
 opens. See [Todo tracking](./todo.md#persistence).
 
@@ -71,7 +71,7 @@ opens. See [Todo tracking](./todo.md#persistence).
 
 ## Default implementation: IdbSessionStore
 
-`IdbSessionStore` from `packages/web-agent-core/src/loop/session-store.ts`
+`IdbSessionStore` from `src/loop/session-store.ts`
 uses `idb-keyval` for IndexedDB access.
 
 ### Storage layout

@@ -295,7 +295,7 @@ export async function send(
     });
     effectiveParts = prompt.parts;
     // runHooks() returns userDisplayText: undefined when no registered
-    // handler expressed an opinion (e.g. a logging-only hook, B-7/B-9's
+    // handler expressed an opinion (e.g. a logging-only hook, such as a
     // cat-store `onUserPrompt` in agent-panel-config.ts) — that must NOT
     // clobber the caller's own opts.userDisplayText. Only an explicit
     // value from a handler overrides it.

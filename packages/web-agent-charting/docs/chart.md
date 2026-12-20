@@ -27,7 +27,7 @@ shape — axes are the `options.scales.xAxes` / `yAxes` **arrays**. A Chart.js
 
 ## show_chart tool
 
-Defined in `packages/web-agent-charting/src/tools/show-chart.ts`.
+Defined in `src/tools/show-chart.ts`.
 
 ```ts
 show_chart({
@@ -53,7 +53,7 @@ The model should call `load_skill("chart")` first for full schema details.
 
 ## show_live_chart tool
 
-Defined in `packages/web-agent-charting/src/tools/show-live-chart.ts`. Unlike
+Defined in `src/tools/show-live-chart.ts`. Unlike
 `show_chart`, this tool does not take a pre-built config — it binds a chart to
 a data source query so the chart stays current.
 
@@ -94,9 +94,9 @@ field-mapping and label-resolution rules.
 ## ChartConfig shape
 
 The TypeScript interfaces are in
-`packages/web-agent-charting/src/ui-blocks/types.ts`. The JSON Schema that
+`src/ui-blocks/types.ts`. The JSON Schema that
 `show_chart` validates against is in
-`packages/web-agent-charting/src/ui-blocks/chart-schema.ts`. The shape below
+`src/ui-blocks/chart-schema.ts`. The shape below
 follows the schema. The TypeScript type for a `data` element is looser:
 `number | string | null | Record<string, unknown>`.
 
@@ -142,7 +142,7 @@ interface ChartDataset {
 
 ## Per-type data rules
 
-From `packages/web-agent-charting/src/skills/chart-skill.ts`:
+From `src/skills/chart-skill.ts`:
 
 | Chart type | `data.labels` | `datasets[i].data` element |
 |------------|--------------|--------------------------|
@@ -161,16 +161,16 @@ From `packages/web-agent-charting/src/skills/chart-skill.ts`:
 This package rewrites the six derived types (`candlestick`, `ohlc`, `payoff`,
 `equity`, `drawdown`, `waterfall`) into a native Chart.js type before
 rendering. The transforms are `transformFinancialConfig` in
-`packages/web-agent-charting/src/ui-blocks/chart-financial.ts`, and
+`src/ui-blocks/chart-financial.ts`, and
 `transformPayoffConfig`, `transformPnlConfig` and `transformWaterfallConfig`
-in `packages/web-agent-charting/src/ui-blocks/chart-spec.ts`.
+in `src/ui-blocks/chart-spec.ts`.
 
 ---
 
 ## Validation and sanitizer limits
 
-`packages/web-agent-charting/src/tools/show-chart.ts` runs these checks, with
-the helpers in `packages/web-agent-charting/src/ui-blocks/chart-sanitize.ts`.
+`src/tools/show-chart.ts` runs these checks, with
+the helpers in `src/ui-blocks/chart-sanitize.ts`.
 A violation returns an error to the model instead of a silent fix:
 
 | Stage | Check | What the model gets back |
@@ -209,7 +209,7 @@ After those checks, `sanitizeChartConfig()` runs:
 
 The model should call `load_skill("chart")` before the first `show_chart` or
 `show_live_chart` call. The skill
-(`packages/web-agent-charting/src/skills/chart-skill.ts`) covers both tools.
+(`src/skills/chart-skill.ts`) covers both tools.
 
 For choosing a tool and building a live chart, it provides:
 
@@ -249,7 +249,7 @@ Discover it with `search_skills({ query: "chart" })`.
 
 This package's Lit subpath registers `<agent-chart-block>`. Importing
 `@cuatoi/web-agent-charting/lit` runs the `customElements.define` in
-`packages/web-agent-charting/src/lit/chart-block.ts` as a side effect. The
+`src/lit/chart-block.ts` as a side effect. The
 host never instantiates the element directly — `chartRenderer` creates it
 when a `ChartBlock` is placed in the chat.
 

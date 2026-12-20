@@ -8,7 +8,7 @@ There are two ways to embed the agent: the **floating bubble** (pre-bundled
 `<web-agent-bubble>`) or **programmatic `<agent-chat-panel>`** mount. Both
 work unchanged inside your own shadow root. For the shadow-root case, see
 "Hosting the agent inside your own shadow root" later in this page. The
-snippets below are minimal examples drawn loosely from the two reference apps
+snippets below are minimal examples drawn loosely from the two sample apps
 (cat-store and docs-site); the full cat-store mount is ~150 lines and is not
 inlined here.
 
@@ -26,7 +26,7 @@ a shadow root. The values arrive, and nothing applies them.
 This table is a measurement taken in the browser on 2026-08-11. It describes
 the code as it was **before** this behaviour was fixed. The second row no
 longer reproduces, because the rule it names now ships inside the overlay's
-own subtree (`packages/web-agent-dom/src/picker-provider.ts:45, 113`).
+own subtree ([picker-provider.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-dom/src/picker-provider.ts)).
 
 | Probe | Light DOM | Inside a shadow root |
 |---|---|---|
@@ -50,7 +50,7 @@ that box.
 
 ### What the bubble sets
 
-The bubble's `toggle()` method (`src/embed/web-agent-embed.ts:354-432`)
+The bubble's `toggle()` method (`src/embed/web-agent-embed.ts`)
 creates an `<agent-chat-panel>` on first open. What it sets:
 
 - **A store only if you did not set one.** The mock is a fallback: a
@@ -60,13 +60,13 @@ creates an `<agent-chat-panel>` on first open. What it sets:
   did not set one.
 - Default backend path/type (`/api/openai/v1`, `openai`), only if you did not set
   them. The panel's `type` property accepts `"openai"`, `"anthropic"`,
-  `"gemini"`, or `"mock"` (`src/chat-ui/chat-panel-props.ts:149-155`). The
+  `"gemini"`, or `"mock"` (`src/chat-ui/chat-panel-props.ts`). The
   bubble's own `type` setter is typed as `"openai" | "anthropic" | "gemini"`
-  (`src/embed/web-agent-embed.ts:97-106`).
+  (`src/embed/web-agent-embed.ts`).
   There is no default model — the host must set `model` on the bubble, otherwise
   the session throws at start.
 - `fetch`: A custom fetch implementation can be set directly on `bubble.fetch = customFetch`
-  (`src/embed/web-agent-embed.ts:108-117`, forwarded at `:408`), allowing the host to inject auth headers.
+  (`src/embed/web-agent-embed.ts`), allowing the host to inject auth headers.
 - A `config` with an `appendSystemPrompt` specific to the docs site, only if you
   did not set `config`.
 
@@ -95,9 +95,8 @@ web-agent-bubble::part(launcher) { background: rebeccapurple; }
 web-agent-bubble::part(panel-container) { border-radius: 0; }
 ```
 
-The bubble exposes four parts: `launcher`
-(`src/embed/bubble-shadow-template.ts:105`), `launcher-icon` (`:106`), `stop-run`
-(`:108`) and `panel-container` (`:111`). `stop-run` is the Stop button that
+The bubble exposes four parts in `src/embed/bubble-shadow-template.ts`:
+`launcher`, `launcher-icon`, `stop-run` and `panel-container`. `stop-run` is the Stop button that
 appears above the launcher while a run is in flight and the panel is closed —
 a wrapper that forwards only the first three cannot reach it.
 
@@ -127,11 +126,11 @@ agent inside your own shadow root" later in this page.
 `<web-agent-bubble>` provides public methods and properties so page scripts can drive the agent without accessing its shadow root:
 
 - **`bubble.send(input, opts?)`**: `(input: string | { text: string; images?: { dataUrl: string; mediaType: string }[] }, opts?: { userDisplayText?: string }) => Promise<SendOutcome>`
-  (`src/embed/web-agent-embed.ts:267-276`). Sends a user message from the host page. If the bubble is currently closed, `send()` calls `toggle()` first so the user sees the panel open and the turn run. The text goes through the same slash-command parser the composer uses, so `send("/compact")` compacts the conversation and `send("/new")` (or `/clear`) starts a fresh session, instead of posting that text to the model. Any other text, including text that starts with a slash but matches no command, is sent as an ordinary user message. The promise resolves to what happened: `{ ran: "command", command }` when a command ran, `{ ran: "message" }` when the text went to the model, or `{ ran: "none" }` when the bubble is not connected yet and has nowhere to send (`src/chat-ui/types.ts:167-170`). `SendOutcome` is exported from the package entry.
-- **`bubble.messages`**: `SessionMessage[]` (getter, `src/embed/web-agent-embed.ts:281-283`). Returns the active session's message array, forwarded from the inner panel. Returns an empty array if the bubble has not yet opened.
-- **`bubble.running`**: `boolean` (getter, `src/embed/web-agent-embed.ts:289-291`). True while an agent turn is actively executing.
-- **`bubble.toggle()`**: `() => void` (`src/embed/web-agent-embed.ts:354`). Opens or collapses the bubble launcher and panel container.
-- **Part `stop-run`**: (`src/embed/bubble-shadow-template.ts:108`). The Stop button exposed on the collapsed launcher when a turn is running, allowing users to stop execution even with the panel closed.
+  (`src/embed/web-agent-embed.ts`). Sends a user message from the host page. If the bubble is currently closed, `send()` calls `toggle()` first so the user sees the panel open and the turn run. The text goes through the same slash-command parser the composer uses, so `send("/compact")` compacts the conversation and `send("/new")` (or `/clear`) starts a fresh session, instead of posting that text to the model. Any other text, including text that starts with a slash but matches no command, is sent as an ordinary user message. The promise resolves to what happened: `{ ran: "command", command }` when a command ran, `{ ran: "message" }` when the text went to the model, or `{ ran: "none" }` when the bubble is not connected yet and has nowhere to send (`src/chat-ui/types.ts`). `SendOutcome` is exported from the package entry.
+- **`bubble.messages`**: `SessionMessage[]` (getter, `src/embed/web-agent-embed.ts`). Returns the active session's message array, forwarded from the inner panel. Returns an empty array if the bubble has not yet opened.
+- **`bubble.running`**: `boolean` (getter, `src/embed/web-agent-embed.ts`). True while an agent turn is actively executing.
+- **`bubble.toggle()`**: `() => void` (`src/embed/web-agent-embed.ts`). Opens or collapses the bubble launcher and panel container.
+- **Part `stop-run`**: (`src/embed/bubble-shadow-template.ts`). The Stop button exposed on the collapsed launcher when a turn is running, allowing users to stop execution even with the panel closed.
 
 ```ts
 // Example: programmatic driving from page code
@@ -149,8 +148,8 @@ element with full configuration.
 ### In a Lit/React/vanilla app
 
 ```ts
-// apps/cat-store/src/web/index.ts mounts the panel;
-// apps/cat-store/src/web/agent-panel-config.ts:369 configures it
+// Mount the panel in your own element;
+// then set its properties as shown above.
 import { genuiRenderers } from "@cuatoi/web-agent-lit";
 import "@cuatoi/web-agent-lit";  // registers <web-agent-bubble> etc.
 
@@ -191,14 +190,14 @@ To hide the built-in header and drive the panel from a header of your own, see
 
 ### Keyboard event isolation
 
-`<agent-chat-panel>` registers event listeners on its root element for `keydown`, `keyup`, and `keypress` that call `stopPropagation()` (`src/chat-ui/chat-panel.ts:63-65`).
+`<agent-chat-panel>` registers event listeners on its root element for `keydown`, `keyup`, and `keypress` that call `stopPropagation()` (`src/chat-ui/chat-panel.ts`).
 
 **Consequence for hosts**: Host-global keyboard shortcuts (e.g. a global `Ctrl+K` command palette or navigation hotkeys) will NOT fire while user focus is inside the panel. This prevents composer typing from accidentally triggering application shortcuts. If a host application requires hotkeys to fire regardless of panel focus, it must register listeners on the `window` during the **capture phase** (`window.addEventListener("keydown", handler, true)`).
 
 ### Store contract
 
 The panel and core only call `getState()` on the store. The type the panel
-accepts is `HostStore` (`src/chat-ui/types.ts:100-103`):
+accepts is `HostStore` (`src/chat-ui/types.ts`):
 
 ```ts
 interface HostStore {
@@ -236,8 +235,8 @@ has its own shadow root. The nesting is:
 ```
 
 The two working references are
-`apps/cat-store/src/web/components/cat-agent-widget.ts` and
-`apps/docs-site/src/docs-agent-widget.ts`. The wrapper only needs a shadow
+[cat-agent-widget.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/components/cat-agent-widget.ts) and
+[docs-agent-widget.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/docs-agent-widget.ts). The wrapper only needs a shadow
 root. Both reference apps write it as a `LitElement` because both apps
 already use Lit; the pattern does not require Lit.
 
@@ -306,8 +305,8 @@ if (host) {
 ### Do not create a containing block
 
 `#panel-container`, `#launcher` and the resize grip are all `position: fixed`
-(`packages/web-agent-lit/src/embed/bubble-shadow-template.ts:9`, `:27`,
-`apps/cat-store/src/web/panel-resize.ts:68`). A fixed descendant resolves
+(`src/embed/bubble-shadow-template.ts`,
+[panel-resize.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/panel-resize.ts)). A fixed descendant resolves
 against the nearest ancestor that establishes a containing block.
 
 Never set `transform`, `filter`, `backdrop-filter`, `perspective`,
@@ -317,8 +316,8 @@ wrapper's box instead of the viewport.
 
 Both shipped wrappers use `display: contents` for this reason, and neither
 overrides `createRenderRoot`
-(`apps/cat-store/src/web/components/cat-agent-widget.ts:28-35`,
-`apps/docs-site/src/docs-agent-widget.ts:28-35`).
+([cat-agent-widget.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/components/cat-agent-widget.ts),
+[docs-agent-widget.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/docs-agent-widget.ts)).
 
 ### Forward the parts
 
@@ -336,30 +335,30 @@ this._bubble.setAttribute("exportparts", "launcher, launcher-icon, stop-run, pan
 my-agent-widget::part(launcher-icon) { font-family: "Material Symbols Outlined"; }
 ```
 
-Sources: `apps/docs-site/src/docs-agent-widget.ts:39-47` and
-`apps/docs-site/src/engine/styles.css:178-190`. docs-site forwards only
+Sources: [docs-agent-widget.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/docs-agent-widget.ts) and
+[styles.css](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/engine/styles.css). docs-site forwards only
 `launcher, launcher-icon, panel-container`, so its host CSS cannot reach
 `stop-run`. The snippet above adds `stop-run`.
-`apps/cat-store/src/web/components/cat-agent-widget.ts` sets no
+[cat-agent-widget.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/components/cat-agent-widget.ts) sets no
 `exportparts`, because cat-store styles no part from outside. A host that
 uses no `::part()` rule needs no `exportparts`.
 
 ### Styling UI primitives: the registry seam
 
 Buttons, inputs, checkboxes, menus and progress bars come from the UI
-registry (`packages/web-agent-lit/src/ui/registry.ts`), swapped at build
+registry (`src/ui/registry.ts`), swapped at build
 time. See the [Lit 3 support & UI registry seam](./lit3-registry.md) page.
 
 A registry returns vendor custom elements. Each of those carries its own
 shadow styles, so they style themselves wherever the panel is mounted. No
-global sheet is needed. For a working reference in this repository,
-`apps/cat-store/src/acme-registry.ts` swaps in Material Web
+global sheet is needed. In the cat-store sample app,
+[acme-registry.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/acme-registry.ts) swaps in Material Web
 (`@material/web/*`).
 
 The default registry needs no host action either. Its `.wa-*` rules ship
-inside the panel, from `packages/web-agent-lit/src/ui/registry-styles.ts`,
-built in `packages/web-agent-lit/src/chat-ui/chat-panel-elements.ts:21-22` and
-rendered by `packages/web-agent-lit/src/chat-ui/chat-panel.ts:299`.
+inside the panel, from `src/ui/registry-styles.ts`,
+built in `src/chat-ui/chat-panel-elements.ts` and
+rendered by `src/chat-ui/chat-panel.ts`.
 
 **The one thing you own.** If your registry's components need a mapping
 sheet (rules that set the vendor's own custom properties from `--wa-*`
@@ -373,10 +372,10 @@ sheet.textContent = ACME_PANEL_MD_STYLES;   // your own vendor-to-token rules
 bubble.shadowRoot.appendChild(sheet);       // the bubble's root is open
 ```
 
-Source: `apps/cat-store/src/web/index.ts:69-71`, with the exported
-constant at `apps/cat-store/src/acme-registry.ts:16`. The append works
+Source: [index.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/index.ts), with the exported
+constant at [acme-registry.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/acme-registry.ts). The append works
 because the bubble's shadow root is open
-(`packages/web-agent-lit/src/embed/web-agent-embed.ts:313`).
+(`src/embed/web-agent-embed.ts`).
 
 ### If your build pins lit-html 1
 
@@ -386,8 +385,7 @@ A global `lit-html` alias pointing at v1 therefore breaks the wrapper with
 own legacy modules, the moment the wrapper imports the `lit` package.
 
 Scope the alias by issuer instead of aliasing globally. Only the modules
-written against the v1 API get v1. docs-site does exactly this
-(`apps/docs-site/webpack.config.cjs:57-66`):
+written against the v1 API get v1:
 
 ```js
 // webpack.config.js — v1 only for the modules that need it.
@@ -413,7 +411,7 @@ The bubble is a thin wrapper — it forwards `store`, `path`, `model`,
 `onCuesChange`, `tools`, `skills`, `skillRegistry`, `agentName`,
 `agentShortName`, `userAvatar`, `agentAvatar`, `debug`, `sources`,
 `toolProviders`, `screens`, `fetch`, `notify`, `hooks` and `config` to the
-panel it creates (`src/embed/web-agent-embed.ts:360-410`). It also forwards
+panel it creates (`src/embed/web-agent-embed.ts`). It also forwards
 `confirmInteraction` and `send`, and reads `messages` and `running` from the
 panel.
 What differs is the defaults, not the capability.

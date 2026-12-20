@@ -9,16 +9,16 @@ agent is doing — moving to a target element, clicking, or filling text. The
 cursor itself lives in `web-agent-lit`, but the panel does not connect it to
 the tools. Your host connects it: build an `ActionCueFn` with
 `createActionCue()` and pass it to `domTools({ actionCue })`. All three hosts do
-this (`apps/cat-store/src/web/agent-panel-config.ts:271`,
-`apps/docs-site/src/docs-embed.ts:61`,
-`packages/web-agent-browser/src/content.ts:109`). You never call cursor methods
+this ([agent-panel-config.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/agent-panel-config.ts),
+[docs-embed.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/docs-site/src/docs-embed.ts),
+[content.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-browser/src/content.ts)). You never call cursor methods
 yourself.
 
 ---
 
 ## How it works
 
-`createCursor()` in `packages/web-agent-lit/src/chat-ui/agent-cursor.ts`
+`createCursor()` in [agent-cursor.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/agent-cursor.ts)
 injects a `.wa-agent-cursor-layer` `<div>` into `document.body` on first use.
 The cursor is a singleton — `agentCursor` is a `Proxy` that lazily calls
 `getOrCreateCursor()` on every access, so all tool-executor code shares the
@@ -27,7 +27,7 @@ same cursor without explicit setup.
 When a run ends, `agent-chat-panel` calls `destroy()`, so a finished or stopped
 run leaves no `.wa-agent-cursor-layer` on the page. It does this only when the
 panel's own `cues` property has `enabled: true`
-(`packages/web-agent-lit/src/chat-ui/chat-panel-session.ts:82-92`).
+([chat-panel-session.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/chat-panel-session.ts)).
 
 ---
 
@@ -51,7 +51,7 @@ All public methods on the `AgentCursor` interface:
 ## Speed presets
 
 `CuesConfig.speed: "slow" | "fast"` maps to `SPEED_PRESETS` in
-`packages/web-agent-core/src/config.ts`:
+`src/config.ts`:
 
 | Preset | `travelPxPerSec` | `msPerWord` |
 |--------|-----------------|-------------|
@@ -98,7 +98,7 @@ rules reach the cursor wherever the layer is placed:
 When `window.matchMedia("(prefers-reduced-motion: reduce)")` matches:
 
 - `clickPulse()` and `flash()` return without adding an element
-  (`packages/web-agent-lit/src/chat-ui/agent-cursor.ts:173`, `:186`). The
+  ([agent-cursor.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/agent-cursor.ts)). The
   stylesheet also sets `animation: none !important` on `.wa-cursor-pulse` and
   `.wa-cursor-flash`.
 - The CSS `transition` on `.wa-agent-cursor` is set to `none !important`.
@@ -116,9 +116,9 @@ off, do not pass `actionCue` to `domTools()`.
 `CuesConfig` (`{ enabled, speed }`) does **not** control the cursor.
 `createActionCue()` has no `enabled` check, and it takes its speed from the
 `speed()` function you pass, not from `CuesConfig`
-(`packages/web-agent-lit/src/chat-ui/cue-actions.ts:6-15`). Core passes
-`cues` through its config (`src/controller-config.ts:71`, default
-`{ enabled: true, speed: "slow" }` at `src/config.ts:63`), but no code in core
+([cue-actions.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/cue-actions.ts)). Core passes
+`cues` through its config (`src/controller-config.ts`, default
+`{ enabled: true, speed: "slow" }` at `src/config.ts`), but no code in core
 or in `@cuatoi/web-agent-dom` reads it.
 
 The Lit panel reads its own `cues` property, not `panel.config.cues`:
@@ -133,10 +133,10 @@ panel.onCuesChange = ({ enabled, speed }) => {
 - The **Settings** screen shows a "Show the agent cursor while it works"
   checkbox and **Slow** / **Fast** buttons. They read `panel.cues`, and show
   `enabled: false` when `panel.cues` is not set
-  (`packages/web-agent-lit/src/chat-ui/chat-panel-screens.ts:18-23`, `:73-88`).
+  ([chat-panel-screens.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/chat-panel-screens.ts)).
 - A change in Settings updates `panel.cues`, calls `onCuesChange`, and calls
   `clear()` on the cursor when you turn it off
-  (`packages/web-agent-lit/src/chat-ui/chat-panel-screens.ts:43-51`).
+  ([chat-panel-screens.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-lit/src/chat-ui/chat-panel-screens.ts)).
 - The panel removes the cursor layer at the end of a run only when
   `panel.cues.enabled` is `true` (see [How it works](#how-it-works)).
 

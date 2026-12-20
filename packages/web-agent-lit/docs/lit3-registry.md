@@ -5,7 +5,7 @@ title: Lit 3 support & the UI element seam
 # Lit 3 support & the UI element seam
 
 This page shows how to swap the agent UI from the default implementation to
-**Lit 3 / Material Web 3** components. The cat-store app is the worked
+**Lit 3 / Material Web 3** components. The cat-store sample app is the worked
 reference.
 
 ---
@@ -66,7 +66,7 @@ should not set a fixed width.
 
 ## 1b. Default element set
 
-`packages/web-agent-lit/src/ui/wa-elements.ts` is the default
+`src/ui/wa-elements.ts` is the default
 implementation — it renders plain `<button>`/`<input>`/`<textarea>` elements
 styled by the rules in `src/ui/registry-styles.ts`, with inline SVG icons from
 `src/ui/icon-svgs.ts`. `DEFAULT_ELEMENTS` (`wa-elements.ts`) lists the tag →
@@ -82,9 +82,9 @@ inside a host's shadow root. The package writes nothing to `document.head`.
 
 ## 2. Implementing a Lit 3 element set
 
-File: `apps/cat-store/src/acme-elements.ts` and `apps/cat-store/src/acme-fields.ts`
+File: [acme-elements.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/acme-elements.ts) and [acme-fields.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/acme-fields.ts)
 
-Each class extends `AcmeElement` (`apps/cat-store/src/acme-element-base.ts`),
+Each class extends `AcmeElement` ([acme-element-base.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/acme-element-base.ts)),
 which mirrors the default set's `WaElement` base: `build()` runs once, on
 first connect, and returns the real Material node; `sync()` runs on every
 property write and pushes the current property values onto it.
@@ -148,7 +148,7 @@ export class AcmeIconButton extends AcmeElement {
 }
 ```
 
-The icon comes from `iconNode()` (`apps/cat-store/src/acme-icon-svgs.ts`),
+The icon comes from `iconNode()` ([acme-icon-svgs.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/acme-icon-svgs.ts)),
 which returns inline SVG for the names the chat UI uses (see section 5c) and falls
 back to a `<span>` holding the raw name for anything else — the button shows
 the name as text but stays clickable.
@@ -276,7 +276,7 @@ tag:
 
 ## 3. Wiring the Webpack alias
 
-File: `apps/cat-store/webpack.config.js:100-103`
+File: [webpack.config.js](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/webpack.config.js)
 
 ```js
 const webpack = require("webpack");
@@ -295,7 +295,7 @@ module.exports = {
 ```
 
 The regex matches the resolved path `…/ui/registry.js` inside
-`packages/web-agent-lit`. Webpack substitutes your `acme-registry.ts` instead.
+the `@cuatoi/web-agent-lit` package. Webpack substitutes your `acme-registry.ts` instead.
 The rest of the binding imports `defineUiElements` by several relative
 specifiers (`"./registry.js"`, `"../ui/registry.js"`, `"../../ui/registry.js"`),
 so the match has to be a regex on the resolved path — a bare `'./registry'`
@@ -314,7 +314,7 @@ export function defineUiElements(): void {
 }
 ```
 
-`ACME_ELEMENTS` (`apps/cat-store/src/acme-elements.ts`) is the cat-store
+`ACME_ELEMENTS` ([acme-elements.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/acme-elements.ts)) is the cat-store
 equivalent of `DEFAULT_ELEMENTS` — the same nine tags, mapped to the
 Material-backed classes above.
 
@@ -322,10 +322,10 @@ Material-backed classes above.
 
 ## 4. Mounting the agent panel
 
-File: `apps/cat-store/src/web/index.ts` (the mount block is lines 34-93;
-lines 1-22 are the import list). The snippet below is simplified. The real mount
-hosts the bubble in a wrapper element and sets its properties through
-`configureAgentPanel()` (`apps/cat-store/src/web/agent-panel-config.ts:369`).
+File: [index.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/index.ts) in the cat-store sample app. The snippet
+below is simplified. The real mount hosts the bubble in a wrapper element and
+sets its properties through `configureAgentPanel()`
+([agent-panel-config.ts](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/agent-panel-config.ts)).
 
 The programmatic mount is identical whether you use the default element set
 or a swapped Lit 3 one — the swap is invisible at this level.
@@ -367,7 +367,7 @@ if (agentUi) {
 ```
 
 The host element `<div data-agent-ui></div>` lives in the HTML template
-at `apps/cat-store/src/web/index.html`.
+at [index.html](https://github.com/cuatoi-dev/web-agent/blob/main/apps/cat-store/src/web/index.html).
 
 ---
 
@@ -417,7 +417,7 @@ has been fully attached to the DOM.
 The default set (`src/ui/icon-svgs.ts`) ships the full icon list the chat UI
 uses. It passes these names to `<wa-icon-button>`/`<wa-icon>`
 (`chat-panel.ts`, `chat-panel-composer.ts`, `chat-panel-history.ts`,
-`chat-panel-screens.ts`, `web-agent-vfs/src/lit/files-screen.ts`):
+`chat-panel-screens.ts`, [files-screen.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-vfs/src/lit/files-screen.ts)):
 
 `add_comment`, `arrow_back`, `arrow_downward`, `arrow_upward`, `check`,
 `close`, `delete`, `download`, `edit`, `expand_more`, `chevron_right`,
@@ -425,9 +425,9 @@ uses. It passes these names to `<wa-icon-button>`/`<wa-icon>`
 
 It also passes each attachment provider's own `icon`
 (`src/chat-ui/chat-panel-elements.ts`). The built-in image provider uses
-`attach_file` (`web-agent-core/src/attachments/image-provider.ts:125`), and
+`attach_file` ([image-provider.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/attachments/image-provider.ts)), and
 the page picker from `@cuatoi/web-agent-dom` uses `ads_click`
-(`web-agent-dom/src/picker-provider.ts:251`) — the same glyph
+([picker-provider.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-dom/src/picker-provider.ts)) — the same glyph
 `@cuatoi/web-agent-browser`'s page-agent icon draws via `iconNode()`
 directly. Cover those two as well.
 
