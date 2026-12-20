@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "lit-html chat UI, embeddable widget and UI-block renderers for the web-agent in-app browser agent.",
   "license": "Apache-2.0",
+  "keywords": ["web-agent", "ai-agent", "llm", "browser", "lit", "chat-ui", "web-components"],
+  "engines": {
+    "node": ">=20"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cuatoi-dev/web-agent.git",

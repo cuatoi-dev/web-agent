@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "Framework-agnostic core for the web-agent in-app browser agent: agent loop, tools, skills, datasources and provider transports.",
   "license": "Apache-2.0",
+  "keywords": ["web-agent", "ai-agent", "llm", "browser", "agent-loop", "tool-calling"],
+  "engines": {
+    "node": ">=20"
+  },
   "sideEffects": false,
   "repository": {
     "type": "git",

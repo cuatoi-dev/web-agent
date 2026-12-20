@@ -1,8 +1,12 @@
 {
   "name": "@cuatoi/web-agent-vfs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Virtual file system tools for the web-agent in-app browser agent: a mounted file tree with read_file, write_file, edit_file, glob_files, search_files, delete_file, move_file, json_get, json_edit and bundle_html.",
   "license": "Apache-2.0",
+  "keywords": ["web-agent", "ai-agent", "llm", "browser", "virtual-file-system"],
+  "engines": {
+    "node": ">=20"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cuatoi-dev/web-agent.git",

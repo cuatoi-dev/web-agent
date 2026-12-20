@@ -1,9 +1,13 @@
 {
   "name": "@cuatoi/web-agent-browser",
   "displayName": "Web Agent",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "Chrome Manifest V3 extension that puts the web-agent bubble on any website.",
   "license": "Apache-2.0",
+  "keywords": ["web-agent", "ai-agent", "llm", "browser", "chrome-extension", "manifest-v3"],
+  "engines": {
+    "node": ">=20"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cuatoi-dev/web-agent.git",
