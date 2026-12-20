@@ -39,7 +39,6 @@ const TEST_CFG: AgentConfig = {
   baseURL: "http://localhost:8080/api/openai/v1",
   model: "test-model",
   maxIterations: 3,
-  turnTimeoutMs: 5000,
   queryResultMaxChars: 500,
   wideSourceFieldThreshold: 40,
   persist: false,

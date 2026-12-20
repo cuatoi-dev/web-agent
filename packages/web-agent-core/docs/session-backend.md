@@ -122,14 +122,38 @@ the seven-method `SessionStore` interface, pass it as `AgentConfig.sessionStore`
 and set `persist: true`. With `persist` off, core ignores `sessionStore`:
 
 ```ts
+import type {
+  SessionStore,
+  SessionMeta,
+  SessionRecordRange,
+  SessionRecordPage,
+} from "@cuatoi/web-agent-core";
+
 class MyServerStore implements SessionStore {
-  async createSession(meta) { await api.post("/sessions", meta); }
-  async appendRecords(id, records) { await api.post(`/sessions/${id}/records`, records); }
-  async readRange(id, range) { return api.get(`/sessions/${id}/records`, range); }
-  async truncateAfter(id, seq) { await api.delete(`/sessions/${id}/records`, { after: seq }); }
-  async saveMeta(id, meta) { await api.patch(`/sessions/${id}`, meta); }
-  async loadAllMetadata() { return api.get("/sessions"); }
-  async deleteByIds(ids) { await api.delete("/sessions", { ids }); }
+  async createSession(meta: SessionMeta): Promise<void> {
+    await api.post("/sessions", meta);
+  }
+  async appendRecords(id: string, records: unknown[]): Promise<void> {
+    await api.post(`/sessions/${id}/records`, records);
+  }
+  async readRange(
+    id: string,
+    range: SessionRecordRange,
+  ): Promise<SessionRecordPage> {
+    return api.get(`/sessions/${id}/records`, range);
+  }
+  async truncateAfter(id: string, seq: number): Promise<void> {
+    await api.delete(`/sessions/${id}/records`, { after: seq });
+  }
+  async saveMeta(id: string, meta: Partial<SessionMeta>): Promise<void> {
+    await api.patch(`/sessions/${id}`, meta);
+  }
+  async loadAllMetadata(): Promise<SessionMeta[]> {
+    return api.get("/sessions");
+  }
+  async deleteByIds(ids: string[]): Promise<void> {
+    await api.delete("/sessions", { ids });
+  }
 }
 
 panel.config = { ...panel.config, persist: true, sessionStore: new MyServerStore() };

@@ -9,7 +9,6 @@ const dummyCfg: AgentConfig = {
   baseURL: "/api/anthropic/v1",
   model: "claude-3-5",
   maxIterations: 12,
-  turnTimeoutMs: 120_000,
   queryResultMaxChars: 6_000,
   wideSourceFieldThreshold: 40,
   persist: false,

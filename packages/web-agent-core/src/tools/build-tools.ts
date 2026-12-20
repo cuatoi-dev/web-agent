@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
+import { toJSONSchema, type $ZodType } from "zod/v4/core";
 import { validateZodInput } from "./validate-zod-schema.js";
 import { downscaleToolImage, mediaTypeOf } from "../utils/image.js";
 import type { Tool, ToolExecutor, ToolExecutorResult, ToolImage, JsonSchemaObject } from "../types.js";
@@ -30,6 +31,16 @@ import { runSampleFieldValues } from "./sample-field-values.js";
 import { runQueryData } from "./query-data.js";
 import { runShowGenerativeUi } from "./show-generative-ui.js";
 import { runHooks } from "../hooks/run-hooks.js";
+
+/** Thrown when a custom tool definition cannot be turned into a model-facing
+ *  input schema. Exported from this module for tests, not from the package
+ *  entry point. */
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ConfigError";
+  }
+}
 
 function wrapExecutor(
   def: CustomToolDef,
@@ -232,13 +243,64 @@ function hasDraft07TupleItems(node: unknown): boolean {
   return false;
 }
 
-function zodToInputSchema(schema: z.ZodType): Tool["input_schema"] {
+/** True when `properties` is missing, not an object, or has no keys. */
+function isEmptyProperties(properties: unknown): boolean {
+  if (properties === null || typeof properties !== "object") return true;
+  return Object.keys(properties).length === 0;
+}
+
+/** True when the Zod schema declares a non-empty object shape. Zod 4 keeps
+ *  the shape on `_zod.def.shape`; Zod 3 keeps it on `_def.shape()`. */
+function declaresProperties(schema: z.ZodType): boolean {
+  const s = schema as unknown as {
+    _zod?: { def?: { type?: string; shape?: Record<string, unknown> } };
+    _def?: { typeName?: string; shape?: () => Record<string, unknown> };
+  };
+  if (s._zod?.def) {
+    return (
+      s._zod.def.type === "object" &&
+      Object.keys(s._zod.def.shape ?? {}).length > 0
+    );
+  }
+  if (s._def) {
+    return (
+      s._def.typeName === "ZodObject" &&
+      typeof s._def.shape === "function" &&
+      Object.keys(s._def.shape()).length > 0
+    );
+  }
+  return false;
+}
+
+function zodToInputSchema(
+  schema: z.ZodType,
+  toolName: string,
+): Tool["input_schema"] {
   const cached = zodInputSchemaCache.get(schema);
   if (cached) return cached;
-  const raw = zodToJsonSchema(schema) as Record<string, unknown>;
-  const input_schema = { ...raw };
-  delete input_schema.$schema;
-  const processed = draft07ToDraft2020(input_schema) as Tool["input_schema"];
+  const s = schema as unknown as { _zod?: unknown; _def?: unknown };
+  let raw: Record<string, unknown>;
+  if ("_zod" in s) {
+    // Zod 4: a standalone zod@4 schema or the `zod/v4` entry of zod 3.25.x.
+    // Checked BEFORE `_def` because a Zod 4 schema carries both markers.
+    raw = toJSONSchema(schema as unknown as $ZodType, {
+      target: "draft-2020-12",
+      io: "input",
+      unrepresentable: "any",
+    });
+  } else if ("_def" in s) {
+    // Zod 3: convert draft-07 output to draft 2020-12.
+    raw = draft07ToDraft2020(zodToJsonSchema(schema)) as Record<string, unknown>;
+  } else {
+    throw new ConfigError(`tool "${toolName}": inputSchema is not a Zod schema`);
+  }
+  delete raw.$schema;
+  if (declaresProperties(schema) && isEmptyProperties(raw.properties)) {
+    throw new ConfigError(
+      `tool "${toolName}": its Zod schema could not be converted; the model would see no parameters`,
+    );
+  }
+  const processed = raw as unknown as Tool["input_schema"];
   zodInputSchemaCache.set(schema, processed);
   return processed;
 }
@@ -246,10 +308,15 @@ function zodToInputSchema(schema: z.ZodType): Tool["input_schema"] {
 /**
  * Duck-typed, not `instanceof` — a host bundling its own copy of zod would fail an
  * `instanceof z.ZodType` check. `safeParse` is the same surface
- * `validateZodInput` (tools/validate-zod-schema.ts) relies on.
+ * `validateZodInput` (tools/validate-zod-schema.ts) relies on, and a `_zod`
+ * or `_def` marker is what a Zod 4 or Zod 3 schema carries.
  */
 function isZodSchema(schema: ToolInputSchema): schema is z.ZodType {
-  return typeof (schema as z.ZodType).safeParse === "function";
+  if (schema === null || typeof schema !== "object") return false;
+  const s = schema as unknown as Record<string, unknown>;
+  return (
+    typeof s.safeParse === "function" && ("_zod" in s || "_def" in s)
+  );
 }
 
 /** Throws when `node` contains itself. Every later walk of the schema recurses
@@ -313,10 +380,20 @@ export function buildTools(
     }
     let input_schema: Tool["input_schema"];
     let jsonSchemaForValidation: Tool["input_schema"] | undefined;
-    if (isZodSchema(def.inputSchema)) {
-      input_schema = zodToInputSchema(def.inputSchema);
+    // Any value with `safeParse` is Zod-like. Send it to zodToInputSchema
+    // even when it carries neither `_zod` nor `_def`, so the marker check
+    // throws "is not a Zod schema" instead of treating it as JSON Schema.
+    if (
+      def.inputSchema !== null &&
+      typeof def.inputSchema === "object" &&
+      typeof (def.inputSchema as unknown as { safeParse?: unknown }).safeParse === "function"
+    ) {
+      input_schema = zodToInputSchema(def.inputSchema as z.ZodType, def.name);
     } else {
-      input_schema = jsonSchemaToInputSchema(def.inputSchema, def.name);
+      input_schema = jsonSchemaToInputSchema(
+        def.inputSchema as JsonSchemaObject,
+        def.name,
+      );
       jsonSchemaForValidation = input_schema;
     }
     toolsArr.push({

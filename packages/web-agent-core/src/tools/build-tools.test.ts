@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Mock } from "vitest";
-import { buildTools, executeToolByName } from "./build-tools.js";
+import { buildTools, executeToolByName, ConfigError } from "./build-tools.js";
 import type { ToolContext, CustomToolDef, JsonSchemaObject, ToolOutcome } from "./build-tools.js";
 import type { RenderableBlock } from "../ui-blocks/schema.js";
 import type { PostToolPayload, PostToolResult } from "../hooks/types.js";
@@ -8,6 +8,8 @@ import { defaultTools } from "./builders.js";
 import { coreSkills } from "../skills/default-skills.js";
 import { TOOL_DEFS } from "./definitions.js";
 import { z } from "zod";
+import { z as z4 } from "zod/v4";
+import { Ajv2020 } from "ajv/dist/2020.js";
 
 /** The shape of a tool's `execute` mock in these tests. */
 type ExecuteMock = Mock<[Record<string, unknown>, ToolContext], Promise<ToolOutcome>>;
@@ -1712,5 +1714,129 @@ describe("executeToolByName", () => {
     await expect(
       executeToolByName("nonexistent", {}, ctx),
     ).rejects.toThrow(/Unknown tool/);
+  });
+});
+
+describe("Zod 3 and Zod 4 input schema conversion", () => {
+  it("Zod 4 object schema converts to draft 2020-12 properties and required", () => {
+    const def: CustomToolDef = {
+      name: "price_tool",
+      description: "price",
+      inputSchema: z4.object({ category: z4.string() }).strict() as never,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    const inputSchema = tools[0].input_schema as Record<string, unknown>;
+    const properties = inputSchema.properties as Record<string, { type?: string }>;
+    expect(properties.category.type).toBe("string");
+    expect(inputSchema.required).toEqual(["category"]);
+    expect("$schema" in inputSchema).toBe(false);
+  });
+
+  it("Zod 4 input_schema compiles under Ajv 2020-12", () => {
+    const def: CustomToolDef = {
+      name: "price_tool",
+      description: "price",
+      inputSchema: z4.object({ category: z4.string() }).strict() as never,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    expect(() =>
+      new Ajv2020({ strict: false }).compile(tools[0].input_schema),
+    ).not.toThrow();
+  });
+
+  it("Zod 3 object schema keeps the same properties and required", () => {
+    const def: CustomToolDef = {
+      name: "price_tool",
+      description: "price",
+      inputSchema: z.object({ category: z.string() }).strict(),
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    const inputSchema = tools[0].input_schema as Record<string, unknown>;
+    const properties = inputSchema.properties as Record<string, { type?: string }>;
+    expect(properties.category.type).toBe("string");
+    expect(inputSchema.required).toEqual(["category"]);
+    expect("$schema" in inputSchema).toBe(false);
+  });
+
+  it("Zod 4 valid arguments reach execute", async () => {
+    const execute = vi.fn<
+      [Record<string, unknown>, ToolContext],
+      Promise<ToolOutcome>
+    >(() => Promise.resolve({ content: "ran" }));
+    const def: CustomToolDef = {
+      name: "zod_tool",
+      description: "zod4",
+      inputSchema: z4.object({ a: z4.string() }).strict() as never,
+      execute,
+    };
+    const { executors } = buildTools(mockCtx(), [def]);
+    const result = await executors.zod_tool({ a: "x" }, { toolCallId: "t1" });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute.mock.calls[0][0]).toEqual({ a: "x" });
+    expect(result).toEqual({ content: "ran" });
+  });
+
+  it("Zod 4 invalid arguments return the schema-violation shape", async () => {
+    const def: CustomToolDef = {
+      name: "zod_tool",
+      description: "zod4",
+      inputSchema: z4.object({ a: z4.string() }).strict() as never,
+      execute: () => Promise.resolve({ content: "ran" }),
+    };
+    const { executors } = buildTools(mockCtx(), [def]);
+    const result = await executors.zod_tool({}, { toolCallId: "t1" });
+    expect(result.isError).toBe(true);
+    expect(result.content).toMatch(/^Invalid input for zod_tool: a: /);
+  });
+
+  it("Zod 4 invalid union arguments expand both branches without throwing", async () => {
+    const def: CustomToolDef = {
+      name: "union_tool",
+      description: "union",
+      inputSchema: z4.object({
+        x: z4.union([z4.string(), z4.number()]),
+      }) as never,
+      execute: () => Promise.resolve({ content: "ran" }),
+    };
+    const { executors } = buildTools(mockCtx(), [def]);
+    const result = await executors.union_tool({ x: true }, { toolCallId: "t1" });
+    expect(result.isError).toBe(true);
+    expect(result.content).toMatch(/^Invalid input for union_tool: x: /);
+    expect(result.content.match(/x:/g)?.length).toBe(2);
+    expect(result.content).toMatch(/expected string/i);
+    expect(result.content).toMatch(/expected number/i);
+  });
+
+  it("a value with safeParse but no _zod or _def throws is not a Zod schema", () => {
+    const def: CustomToolDef = {
+      name: "fake_tool",
+      description: "fake",
+      inputSchema: { safeParse: () => ({ success: true, data: {} }) } as never,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    expect(() => buildTools(mockCtx(), [def])).toThrow(ConfigError);
+    expect(() => buildTools(mockCtx(), [def])).toThrow(
+      'tool "fake_tool": inputSchema is not a Zod schema',
+    );
+  });
+
+  it("a Zod object with no declared properties still builds", () => {
+    const def4: CustomToolDef = {
+      name: "empty4",
+      description: "empty4",
+      inputSchema: z4.object({}) as never,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const def3: CustomToolDef = {
+      name: "empty3",
+      description: "empty3",
+      inputSchema: z.object({}),
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    expect(buildTools(mockCtx(), [def4]).tools).toHaveLength(1);
+    expect(buildTools(mockCtx(), [def3]).tools).toHaveLength(1);
   });
 });

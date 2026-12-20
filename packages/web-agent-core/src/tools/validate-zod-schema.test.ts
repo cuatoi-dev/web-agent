@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
+import { z as z4 } from "zod/v4";
 import { validateZodInput } from "./validate-zod-schema.js";
 import { schemaViolation } from "./error-messages.js";
 
@@ -222,5 +223,37 @@ describe("validateZodInput", () => {
     const schema = z.object({ a: z.string(), b: z.number() }).strict();
     const res = validateZodInput("t", schema, {});
     expect(res).toBe(schemaViolation("t", "a: Required; b: Required"));
+  });
+});
+
+describe("validateZodInput (Zod 4)", () => {
+  it("valid input returns null", () => {
+    const schema = z4.object({ category: z4.string() });
+    expect(validateZodInput("t", schema as never, { category: "books" })).toBeNull();
+  });
+
+  it("missing required field returns the schema-violation prefix", () => {
+    const schema = z4.object({ category: z4.string() });
+    const res = validateZodInput("t", schema as never, {});
+    expect(res).not.toBeNull();
+    expect(res?.startsWith("Invalid input for t: ")).toBe(true);
+    expect(res).toContain("category:");
+  });
+
+  it("Zod 4 union is expanded, not crashed", () => {
+    const schema = z4.object({ x: z4.union([z4.string(), z4.number()]) });
+    const res = validateZodInput("t", schema as never, { x: true });
+    expect(res).not.toBeNull();
+    expect(res?.startsWith("Invalid input for t: ")).toBe(true);
+    expect(res).toContain("x:");
+    expect(res).toMatch(/expected string/i);
+    expect(res).toMatch(/expected number/i);
+  });
+
+  it("Zod 4 multiple issues are joined with semicolon and space", () => {
+    const schema = z4.object({ a: z4.string(), b: z4.number() });
+    const res = validateZodInput("t", schema as never, {});
+    expect(res).not.toBeNull();
+    expect(res).toMatch(/a:.*; b:/);
   });
 });

@@ -7,7 +7,6 @@ const dummyCfg: AgentConfig = {
   baseURL: "/api/openai/v1",
   model: "test-model",
   maxIterations: 12,
-  turnTimeoutMs: 120_000,
   queryResultMaxChars: 6_000,
   wideSourceFieldThreshold: 40,
   persist: false,

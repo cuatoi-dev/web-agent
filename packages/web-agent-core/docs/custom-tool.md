@@ -149,6 +149,14 @@ console if a custom tool appears absent.
 
 ## Worked example
 
+Install both packages:
+
+```bash
+npm install @cuatoi/web-agent-core zod
+```
+
+Zod 3.25 or later, and Zod 4, both work.
+
 ```ts
 import { z } from "zod";
 import type { CustomToolDef } from "@cuatoi/web-agent-core";

@@ -71,7 +71,6 @@ export interface AgentConfig {
    */
   fetch?: typeof fetch;
   maxIterations: number;
-  turnTimeoutMs: number;
   queryResultMaxChars: number;
   /**
    * A source with MORE fields than this is "wide": a row query against it

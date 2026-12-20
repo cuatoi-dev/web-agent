@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { IssueLike } from "./validate-zod-schema.types.js";
 import { schemaViolation } from "./error-messages.js";
 
 /**
@@ -19,15 +20,35 @@ import { schemaViolation } from "./error-messages.js";
  * needs `config.data.datasets.0.data.0: Expected number, received string`.
  *
  * A failed `z.union` arrives as a single `invalid_union` issue whose own
- * message is the useless string "Invalid input"; the real reasons sit in
- * `unionErrors`, and their paths are already absolute — so recurse into them
- * and do not re-prefix. Measured against zod 3.25.76 on 2026-09-03.
+ * message is the useless string "Invalid input". Zod 3 puts the real reasons
+ * in `unionErrors` (each a ZodError with absolute paths). Zod 4 puts them in
+ * `errors` (an array of issue arrays whose paths are relative to the union).
+ * Both shapes are expanded; a Zod 4 inner path is prefixed with the union's
+ * own path. Measured against zod 3.25.76 and zod 4.6.7 on 2026-12-20.
  */
+function issueLinesForIssue(
+  issue: IssueLike,
+  basePath: Array<string | number> = [],
+): string[] {
+  const path = [...basePath, ...(issue.path ?? [])];
+  if (issue.code === "invalid_union") {
+    if (Array.isArray(issue.unionErrors)) {
+      return issue.unionErrors.flatMap((inner) =>
+        inner.issues.flatMap((i) => issueLinesForIssue(i)),
+      );
+    }
+    if (Array.isArray(issue.errors)) {
+      return issue.errors.flatMap((group) =>
+        group.flatMap((i) => issueLinesForIssue(i, path)),
+      );
+    }
+  }
+  return [`${path.join(".") || "root"}: ${issue.message}`];
+}
+
 function issueLines(error: z.ZodError): string[] {
-  return error.issues.flatMap((issue) =>
-    issue.code === "invalid_union"
-      ? issue.unionErrors.flatMap((inner) => issueLines(inner))
-      : [`${issue.path.join(".") || "root"}: ${issue.message}`],
+  return (error.issues as unknown as IssueLike[]).flatMap((issue) =>
+    issueLinesForIssue(issue),
   );
 }
 

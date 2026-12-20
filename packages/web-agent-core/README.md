@@ -14,10 +14,12 @@ browser. Nothing is fetched at install or at runtime.
 ## Install
 
 ```bash
-pnpm add @cuatoi/web-agent-core
+npm install @cuatoi/web-agent-core zod
 # or
-npm install @cuatoi/web-agent-core
+pnpm add @cuatoi/web-agent-core zod
 ```
+
+Zod 3.25 or later, and Zod 4, both work.
 
 ## Usage
 

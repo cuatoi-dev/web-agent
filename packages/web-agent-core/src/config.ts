@@ -52,7 +52,6 @@ export const DEFAULT_WIDE_SOURCE_FIELD_THRESHOLD = 40;
 export const DEFAULT_CONFIG: Omit<AgentConfig, "model"> = {
   baseURL: "/api/anthropic",
   maxIterations: 200,
-  turnTimeoutMs: 120_000,
   queryResultMaxChars: 6_000,
   wideSourceFieldThreshold: DEFAULT_WIDE_SOURCE_FIELD_THRESHOLD,
   persist: false,

@@ -18,6 +18,7 @@ export type { JournalEntry, AuditEntry } from "./loop/context-manager.js";
 export type { SessionStore, SessionMeta } from "./loop/session-store.js";
 export { IdbSessionStore } from "./loop/session-store.js";
 export type { TurnFlushRecord } from "./loop/session-lifecycle.js";
+export type { SessionRecordRange, SessionRecordPage, TurnResult } from "./loop/types.js";
 export { buildFlushRecord, reconstructState } from "./loop/session-lifecycle.js";
 
 export { buildTools } from "./tools/build-tools.js";
@@ -32,6 +33,8 @@ export type {
   JsonSchemaObject,
   ToolStepPhraseInput,
 } from "./tools/build-tools.js";
+export type { AppContext } from "./tool-hooks.types.js";
+export type { ToolDef } from "./tools/types.js";
 export type { CompactionRequestOutcome } from "./tools/compaction-messages.js";
 export type { ConfirmInteractionDetail, ToolImage } from "./types.js";
 export { runHooks } from "./hooks/run-hooks.js";

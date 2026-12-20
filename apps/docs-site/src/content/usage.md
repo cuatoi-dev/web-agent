@@ -28,7 +28,6 @@ bubble.config = {
   baseURL: "/api/openai/v1",
   model: "your-model-id",
   maxIterations: 200,
-  turnTimeoutMs: 120000,
   endpointType: "openai",
   thinking: { enabled: false },
   generation: { maxOutputTokens: 4096, maxRetries: 3 },
@@ -48,7 +47,6 @@ Fields from `packages/web-agent-core/src/config.ts` and `config.types.ts`:
 | `baseURL` | `string` | `"/api/anthropic"` | Proxy endpoint for LLM calls |
 | `model` | `string` | _(none — required)_ | Model identifier. Core ships no default; a session with no `model` throws at start. |
 | `maxIterations` | `number` | `200` | Max tool-call steps per turn |
-| `turnTimeoutMs` | `number` | `120000` | Per-turn timeout in ms |
 | `wideSourceFieldThreshold` | `number` | `40` | A source with more fields than this needs an explicit `select` on a row query; without one, `query_data` returns an error naming the column count. Aggregates are unaffected. |
 | `endpointType` | `"openai" \| "anthropic" \| "gemini" \| "mock" \| (string & {})` | `"anthropic"` | API format to use |
 | `thinking` | `{ enabled: boolean, budgetTokens?: number }` | `{ enabled: false }` | Thinking mode |
