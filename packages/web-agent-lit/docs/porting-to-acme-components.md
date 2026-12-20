@@ -85,6 +85,13 @@ A registry — the class each tag resolves to — is a `WaElementEntry[]`: a
 ```ts
 export abstract class WaElement extends HTMLElement {
   protected _inner: HTMLElement | null = null;
+
+  static get observedAttributes(): string[] { return []; }
+
+  attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
+    Reflect.set(this, name, value ?? "");
+  }
+
   connectedCallback(): void {
     if (!this._inner) { this._inner = this.build(); this.append(this._inner); }
     this.sync();
@@ -97,7 +104,7 @@ export abstract class WaElement extends HTMLElement {
 }
 ```
 
-(`src/ui/wa-element-base.ts`, verbatim.) `build()` returns the real node —
+(`src/ui/wa-element-base.ts`.) `build()` returns the real node —
 your `acme-*` element, or several nodes wrapped in a container — appended
 once as the tag's only light-DOM child. `sync()` pushes every current property
 value onto that node; it runs after `build()` and again on every setter call.
@@ -451,8 +458,10 @@ Two files define the template layer, and a port either reuses them or
 reimplements them:
 
 - **`src/ui/template.ts`** — the seam every UI module imports through. It
-  re-exports `html`, `svg`, `render`, `nothing` from `lit-html`, and
-  `unsafeHTML` from `lit-html/directives/unsafe-html.js`.
+  re-exports `html`, `svg`, `render` and `nothing` from `lit-html`,
+  `unsafeHTML` from `lit-html/directives/unsafe-html.js`, `live` from
+  `lit-html/directives/live.js` and `repeat` from
+  `lit-html/directives/repeat.js`.
 - **`src/ui/component.ts`** — a minimal `Component` base class:
   - `Component` is `abstract`, extends `HTMLElement`; subclasses implement
     `template()`; updates are batched through `requestUpdate()` →

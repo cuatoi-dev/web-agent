@@ -332,6 +332,7 @@ or a swapped Lit 3 one — the swap is invisible at this level.
 
 ```ts
 import { genuiRenderers } from "@cuatoi/web-agent-lit";
+import { chartingRenderers } from "@cuatoi/web-agent-charting/lit";
 import "@cuatoi/web-agent-lit";  // registers <web-agent-bubble> / <agent-chat-panel>
 
 const agentUi = document.querySelector("[data-agent-ui]");

@@ -23,6 +23,7 @@ This is one binding, not the only one — `web-agent-react` and
 | [Built-in chat panel features](./chat-panel-features.md) | The header controls, message window, scroll-to-bottom button, status notices, panel events, composer indicators, and tool step rows |
 | [Porting to acme-* components](./porting-to-acme-components.md) | Rebuilding an equivalent binding on an internal `acme-*` component set |
 | [Extending with acme-* components](./extending-with-acme-components.md) | The cheaper route — keep this package, alias only `ui/registry.js` |
+| [API reference](./api-reference.md) | Every export of the package entry and of each subpath, grouped by entry point |
 
 ## Related packages
 

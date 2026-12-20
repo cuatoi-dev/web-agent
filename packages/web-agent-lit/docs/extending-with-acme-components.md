@@ -89,11 +89,17 @@ Two rules carry over verbatim:
 
 - every tag class follows the shape `WaElement` defines — `build()` runs once
   and returns the real node, `sync()` runs on every property write — but the
-  package exports only `WaElementEntry` (the `[tag, class]` pair type) and
-  `iconNode()` (the default icon set) from its entry today, not the `WaElement`
-  base or the default tag classes themselves. Your classes extend
-  `HTMLElement` directly; the shape is a convention to follow, not a base
-  class you can currently import.
+  package entry exports only `WaElementEntry` (the `[tag, class]` pair type),
+  `WaButtonVariant`, the `Wa*Detail` event-detail types and `iconNode()` (the
+  default icon set). The `WaElement` base and the default tag classes are on
+  the `ui/*` subpaths instead: `WaElement` from
+  `@cuatoi/web-agent-lit/ui/wa-element-base`; `WaButton`, `WaIconButton`,
+  `WaIcon`, `WaCheckbox`, `WaProgress` and `WaWorkingDots` (with
+  `DEFAULT_ELEMENTS`) from `@cuatoi/web-agent-lit/ui/wa-elements`;
+  `WaTextInput` and `WaTextArea` from
+  `@cuatoi/web-agent-lit/ui/wa-text-fields`; and `WaMenu` from
+  `@cuatoi/web-agent-lit/ui/wa-menu`. Your classes can extend `WaElement`, or
+  extend `HTMLElement` directly and follow the same shape.
 - `<wa-text-area>` needs one thing beyond the others: its class must also
   expose `resetHeight()`, because the chat panel calls it after every send
   (`src/chat-ui/chat-panel-composer.ts`).
@@ -101,8 +107,9 @@ Two rules carry over verbatim:
 ## 6. A minimal worked example
 
 Replace `<wa-button>` and `<wa-icon-button>` with `acme-*` elements. Because
-the default tag classes are not exported, the other seven tags need their own
-plain-DOM implementation too — copy the small `build()`/`sync()` bodies from
+the default tag classes live on the `ui/*` subpaths (section 5), not on the
+package entry, the example below defines its own `WaElement` base and leaves
+the other seven tags to you. Copy the small `build()`/`sync()` bodies from
 `src/ui/wa-elements.ts`, `src/ui/wa-text-fields.ts` and `src/ui/wa-menu.ts`
 into your module (each is 10-30 lines) and leave their look and behaviour
 unchanged, or restyle them at the same time if you prefer:

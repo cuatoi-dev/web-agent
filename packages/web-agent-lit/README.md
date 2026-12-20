@@ -77,7 +77,8 @@ way — each element renders its own `<style>` — so the package writes nothing
 Full guides live in [`docs/`](./docs/README.md) — the registry seam, the
 lit-html binding, embedding, the custom header and panel API, the
 [built-in chat panel features](./docs/chat-panel-features.md), and two routes
-for adopting an internal component set.
+for adopting an internal component set. Every export is in the
+[API reference](./docs/api-reference.md).
 
 ## License
 

@@ -151,6 +151,7 @@ element with full configuration.
 // Mount the panel in your own element;
 // then set its properties as shown above.
 import { genuiRenderers } from "@cuatoi/web-agent-lit";
+import { chartingRenderers } from "@cuatoi/web-agent-charting/lit";
 import "@cuatoi/web-agent-lit";  // registers <web-agent-bubble> etc.
 
 const agentUi = document.querySelector("[data-agent-ui]");

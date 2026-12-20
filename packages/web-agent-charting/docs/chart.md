@@ -272,6 +272,7 @@ them. A failed check shows an error card with one of these messages:
 - `data.datasets[i].yAxisID: "<id>" is not defined in options.scales.yAxes`
   (or the `xAxisID` form)
 - `Deprecated chart spec: use block.config (Chart.js config) instead.`
+- `Invalid chart block: missing block`
 - `Invalid chart block: missing config or query+encoding`
 - the message of an error that Chart.js throws while it builds the chart
 

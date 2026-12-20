@@ -106,9 +106,6 @@ export function checkRepoRefs(label, mdPath, text) {
   return failures;
 }
 
-/** Packages whose export coverage is not checked yet (task 009). */
-export const COVERAGE_PENDING = ["packages/web-agent-lit", "packages/web-agent-charting"];
-
 /** The export entries to check, as [entry, typesPath]. Skips "./package.json" and
  *  every entry whose target is a string (CSS and source files) or has no "types". */
 export function coverageEntries(pkgJson) {
@@ -116,6 +113,36 @@ export function coverageEntries(pkgJson) {
     .filter(([entry, target]) => entry !== "./package.json"
       && target !== null && typeof target === "object" && typeof target.types === "string")
     .map(([entry, target]) => [entry, target.types]);
+}
+
+/** Escapes the RegExp metacharacters of one literal string. */
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The built .d.ts files one export entry covers, as "./"-prefixed
+ *  package-relative paths. A "*" matches at any depth, because a Node exports
+ *  pattern lets "*" match "/" ("./ui-blocks/*" reaches
+ *  dist/ui-blocks/renderer/*.d.ts). Returns [] when a glob matches nothing. */
+export function entryDtsFiles(pkgDir, types) {
+  if (!types.includes("*")) return [types];
+  const star = types.indexOf("*");
+  const dirPart = types.slice(0, star).replace(/[^/]*$/, "");
+  const pattern = types.slice(star);
+  const re = new RegExp("^" + pattern.split("*").map(escapeRe).join(".*") + "$");
+  const dir = path.join(pkgDir, dirPart);
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) { walk(full); continue; }
+      const relToDir = path.relative(dir, full).split(path.sep).join("/");
+      if (re.test(relToDir)) out.push("./" + path.relative(pkgDir, full).split(path.sep).join("/"));
+    }
+  };
+  walk(dir);
+  return out.sort();
 }
 
 /** The names that `docsText` does not contain as a whole word. */
@@ -142,12 +169,21 @@ export function checkCoverage(label, pkgDir, shipped, ts) {
   const failures = [];
   let names = 0;
   for (const [entry, types] of coverageEntries(pkgJson)) {
-    const dtsPath = path.join(pkgDir, types);
-    if (!fs.existsSync(dtsPath)) {
-      failures.push(`${label} ${entry}: ${types} is missing, run pnpm -r build first`);
+    const files = entryDtsFiles(pkgDir, types);
+    if (files.length === 0) {
+      failures.push(`${label} ${entry}: no built .d.ts matches ${types}, run pnpm -r build first`);
       continue;
     }
-    const exported = exportedNames(ts, dtsPath);
+    const seen = new Set();
+    for (const file of files) {
+      const dtsPath = path.join(pkgDir, file);
+      if (!fs.existsSync(dtsPath)) {
+        failures.push(`${label} ${entry}: ${file} is missing, run pnpm -r build first`);
+        continue;
+      }
+      for (const name of exportedNames(ts, dtsPath)) seen.add(name);
+    }
+    const exported = [...seen].sort();
     names += exported.length;
     for (const name of undocumentedNames(exported, docsText)) {
       failures.push(`${label} ${entry}: ${name} is not documented`);
@@ -173,11 +209,9 @@ export function main(root = REPO_ROOT, packagesDir = path.join(root, "packages")
       failures.push(...checkLinks(label, md, text, shipped));
       if (!pending) failures.push(...checkRepoRefs(label, md, text));
     }
-    if (!COVERAGE_PENDING.includes(label)) {
-      const coverage = checkCoverage(label, pkgDir, shipped, ts);
-      failures.push(...coverage.failures);
-      exportNames += coverage.names;
-    }
+    const coverage = checkCoverage(label, pkgDir, shipped, ts);
+    failures.push(...coverage.failures);
+    exportNames += coverage.names;
   }
   for (const f of failures) console.error(f);
   if (failures.length > 0) {

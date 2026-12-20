@@ -6,7 +6,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import {
   markdownLinks, checkLinks, checkRepoRefs,
-  coverageEntries, undocumentedNames, exportedNames, checkCoverage,
+  coverageEntries, undocumentedNames, exportedNames, checkCoverage, entryDtsFiles,
 } from "./check-package-docs.mjs";
 
 const ts = createRequire(new URL("../packages/web-agent-core/package.json", import.meta.url))("typescript");
@@ -251,6 +251,56 @@ describe("export coverage", () => {
     });
     assert.deepEqual(checkCoverage("packages/demo", dir, new Set(["README.md"]), ts), {
       failures: ["packages/demo .: ./dist/index.d.ts is missing, run pnpm -r build first"],
+      names: 0,
+    });
+  });
+
+  it("entryDtsFiles returns a plain types path unchanged", () => {
+    assert.deepEqual(entryDtsFiles("/tmp/x", "./dist/index.d.ts"), ["./dist/index.d.ts"]);
+  });
+
+  it("entryDtsFiles expands a glob at any depth, sorted, with ./ paths", () => {
+    const dir = fixturePackage({
+      "dist/ui-blocks/renderer/b.d.ts": "export declare const b: number;\n",
+      "dist/ui-blocks/renderer/a.d.ts": "export declare const a: number;\n",
+      "dist/ui-blocks/top.d.ts": "export declare const top: number;\n",
+      "dist/ui-blocks/renderer/a.js": "export const a = 1;\n",
+    });
+    assert.deepEqual(entryDtsFiles(dir, "./dist/ui-blocks/*.d.ts"), [
+      "./dist/ui-blocks/renderer/a.d.ts",
+      "./dist/ui-blocks/renderer/b.d.ts",
+      "./dist/ui-blocks/top.d.ts",
+    ]);
+  });
+
+  it("entryDtsFiles returns [] when a glob matches nothing", () => {
+    const dir = fixturePackage({ "README.md": "empty" });
+    assert.deepEqual(entryDtsFiles(dir, "./dist/embed/*.d.ts"), []);
+  });
+
+  it("checkCoverage checks every file a glob entry covers, once per name", () => {
+    const dir = fixturePackage({
+      "package.json": JSON.stringify({ exports: { "./ui-blocks/*": { types: "./dist/ui-blocks/*.d.ts" } } }),
+      "dist/ui-blocks/renderer/a.d.ts": "export declare function a(): void;\nexport type Shared = string;\n",
+      "dist/ui-blocks/top.d.ts": "export type Shared = string;\nexport declare const b: number;\n",
+      "README.md": "Use `a`.",
+    });
+    assert.deepEqual(checkCoverage("packages/demo", dir, new Set(["README.md"]), ts), {
+      failures: [
+        "packages/demo ./ui-blocks/*: Shared is not documented",
+        "packages/demo ./ui-blocks/*: b is not documented",
+      ],
+      names: 3,
+    });
+  });
+
+  it("checkCoverage reports a glob entry that matches no built file", () => {
+    const dir = fixturePackage({
+      "package.json": JSON.stringify({ exports: { "./x/*": { types: "./dist/x/*.d.ts" } } }),
+      "README.md": "Nothing built yet.",
+    });
+    assert.deepEqual(checkCoverage("packages/demo", dir, new Set(["README.md"]), ts), {
+      failures: ["packages/demo ./x/*: no built .d.ts matches ./dist/x/*.d.ts, run pnpm -r build first"],
       names: 0,
     });
   });

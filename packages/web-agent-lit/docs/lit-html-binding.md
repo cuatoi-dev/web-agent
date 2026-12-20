@@ -27,21 +27,29 @@ The binding only uses the following lit-html API surface:
 | `.prop=${val}` property binding | Yes | Yes | Yes |
 | `@event=${fn}` event binding | Yes | Yes | Yes |
 | `?attr=${bool}` boolean attr | Yes | Yes | Yes |
+| `repeat` directive | Yes | Yes | Yes |
+| `live` directive | Yes | Yes | re-exported, not used |
 | Other directives / sentinels | Yes | Yes | not used |
 | Cross-boundary `TemplateResult` | varies | varies | not used |
 
-The seam in `src/ui/template.ts` (4 lines) re-exports
-five symbols — `html`, `svg`, `render`, `nothing` from `lit-html`, and
-`unsafeHTML` from `lit-html/directives/unsafe-html.js`:
+The seam in `src/ui/template.ts` re-exports seven symbols: `html`, `svg`,
+`render` and `nothing` from `lit-html`; `unsafeHTML` from
+`lit-html/directives/unsafe-html.js`; `live` from
+`lit-html/directives/live.js`; and `repeat` from
+`lit-html/directives/repeat.js`:
 
 ```ts
 // src/ui/template.ts
 export { html, svg, render, nothing } from "lit-html";
 export { unsafeHTML } from "lit-html/directives/unsafe-html.js";
+export { live } from "lit-html/directives/live.js";
+export { repeat } from "lit-html/directives/repeat.js";
 ```
 
-Five exported symbols — `html`, `svg`, `render`, `nothing`, `unsafeHTML` —
-and no others. The rest of the binding imports these five from the seam.
+Seven exported symbols — `html`, `svg`, `render`, `nothing`, `unsafeHTML`,
+`live` and `repeat` — and no others. The rest of the binding imports from this
+seam. The package entry re-exports four of them (`html`, `svg`, `render` and
+`nothing`, `src/index.ts`); the other three are on the `ui/template` subpath.
 **No runtime adapter code is needed** — the binding is a build-time alias
 that points every `import … from "lit-html"` in the bundle at the version
 your host provides.

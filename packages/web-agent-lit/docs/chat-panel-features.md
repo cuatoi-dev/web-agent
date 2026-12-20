@@ -137,13 +137,14 @@ the next turn starts. Dismiss hides a failed turn until the page reloads
 
 ## Events and notifications
 
-The panel dispatches two events. Both bubble and cross shadow boundaries
+The panel dispatches three events. Each bubbles and crosses shadow boundaries
 (`composed: true`).
 
 | Event | `detail` | When |
 |---|---|---|
 | `agent-running-change` | `{ running: boolean }` | The panel becomes busy or idle. Busy means a turn is running or a compaction is in progress (`src/chat-ui/chat-panel-session.ts`). `<web-agent-bubble>` uses it to show its Stop button. |
 | `agent-toast` | `{ message: string; type: "error" \| "info" }` | The panel has a message for you, such as an attachment hint, and you did not set `notify` (`src/chat-ui/chat-panel-session.ts`). |
+| `agent-model-select` | `{ id: string }` | The user picks a model from the kebab menu. The event is cancelable: call `preventDefault()` to stop the panel switching the session model. See [Choose a model from the host](./embedding.md#choose-a-model-from-the-host). |
 
 If you set `notify`, the panel calls it instead. It then dispatches no
 `agent-toast` event and shows no warning notice.
