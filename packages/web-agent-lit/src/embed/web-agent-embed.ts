@@ -1,5 +1,6 @@
 import { defaultRenderers } from "../renderers.js";
 import { BUBBLE_SHADOW_HTML } from "./bubble-shadow-template.js";
+import { ICON_SVGS } from "../ui/icon-svgs.js";
 // Element registrations this widget needs. Previously reached through the
 // package barrel; imported directly so the barrel has no edge back here.
 import "../chat-ui/chat-panel.js";
@@ -16,6 +17,23 @@ import type {
 import type { AgentChatPanel, HostStore, PanelAppContext } from "../chat-ui/chat-panel.js";
 import type { BlockRenderer } from "../ui-blocks/renderer/types.js";
 import type { ChatSuggestion, SendOutcome } from "../chat-ui/types.js";
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function launcherContent(value: string): string {
+  // Host-supplied markup (for example an inline <svg>) passes through unchanged,
+  // matching closeIcon.
+  if (value.startsWith("<")) return value;
+  if (Object.prototype.hasOwnProperty.call(ICON_SVGS, value)) return ICON_SVGS[value];
+  return `<i>${escapeHtml(value)}</i>`;
+}
 
 export class WebAgentBubble extends HTMLElement {
   private isOpen = false;
@@ -204,10 +222,8 @@ export class WebAgentBubble extends HTMLElement {
   get launcherIcon() { return this._launcherIcon; }
   set launcherIcon(val: string | undefined) { this._launcherIcon = val; this._renderLauncher(); }
 
-  // Overrides the open-state "close" glyph, which toggle() otherwise hard-codes
-  // as <i>close</i> — a Material Symbols ligature. A host with no icon font
-  // (cat-store) must supply a plain-text glyph (e.g. "✕") instead; a host that
-  // vendors the font (docs-site) leaves this unset and keeps the ligature.
+  // Overrides the open-state icon, which otherwise uses ICON_SVGS.close.
+  // Host-supplied markup or text (for example "✕" or an inline <svg>) renders verbatim.
   get closeIcon() { return this._closeIcon; }
   set closeIcon(val: string | undefined) { this._closeIcon = val; }
 
@@ -335,11 +351,11 @@ export class WebAgentBubble extends HTMLElement {
     if (this.isOpen) return; // toggle() owns the open-state icon
     if (iconEl) {
       if (this._launcherIcon) {
-        iconEl.innerHTML = `<i>${this._launcherIcon}</i>`;
+        iconEl.innerHTML = launcherContent(this._launcherIcon);
       } else if (this._agentAvatar) {
         iconEl.innerHTML = `<img class="wa-launcher-avatar" src="${this._agentAvatar}" alt="${this._agentShortName || "Open chat"}">`;
       } else {
-        iconEl.innerHTML = "<i>chat</i>";
+        iconEl.innerHTML = launcherContent("chat");
       }
     }
   }
@@ -355,7 +371,7 @@ export class WebAgentBubble extends HTMLElement {
     this.isOpen = !this.isOpen;
     if (this.isOpen) {
       this.containerEl.style.display = "flex";
-      this.launcherBtn.querySelector("#launcher-icon")!.innerHTML = this._closeIcon ?? "<i>close</i>";
+      this.launcherBtn.querySelector("#launcher-icon")!.innerHTML = this._closeIcon ?? launcherContent("close");
       if (!this.panelEl) {
         this.panelEl = document.createElement("agent-chat-panel");
 

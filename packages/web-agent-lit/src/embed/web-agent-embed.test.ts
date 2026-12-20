@@ -13,8 +13,10 @@ describe("WebAgentBubble launcher", () => {
 
   const iconHtml = () => el.shadowRoot!.querySelector("#launcher-icon")!.innerHTML;
 
-  it("defaults to the chat glyph when no icon/avatar set", () => {
-    expect(iconHtml()).toContain("<i>chat</i>");
+  it("defaults to the built-in chat SVG when no icon/avatar set", () => {
+    const iconEl = el.shadowRoot!.querySelector("#launcher-icon")!;
+    expect(iconEl.querySelector("svg")).not.toBeNull();
+    expect(iconEl.textContent?.trim()).toBe("");
   });
 
   it("renders launcherIcon as a Material Symbols glyph", () => {
@@ -41,9 +43,11 @@ describe("WebAgentBubble launcher", () => {
     expect(el.shadowRoot!.querySelector("#launcher-label")).toBeNull();
   });
 
-  it("open state defaults to the close ligature when closeIcon is unset", () => {
+  it("open state defaults to the built-in close SVG when closeIcon is unset", () => {
     el.toggle();
-    expect(iconHtml()).toBe("<i>close</i>");
+    const iconEl = el.shadowRoot!.querySelector("#launcher-icon")!;
+    expect(iconEl.querySelector("svg")).not.toBeNull();
+    expect(iconEl.textContent?.trim()).toBe("");
   });
 
   it("the launcher's accessible name follows the open state", () => {

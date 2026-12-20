@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { WebAgentBubble } from "../../src/embed/web-agent-embed.js";
+import { ICON_SVGS } from "../../src/ui/icon-svgs.js";
 
 if (!customElements.get("web-agent-bubble")) {
   customElements.define("web-agent-bubble", WebAgentBubble);
@@ -150,5 +151,100 @@ describe("WebAgentBubble — the model switcher host hook", () => {
     expect(seen).toEqual([{ id: "s", bubbles: true, composed: true, cancelable: true }]);
     expect(panel.session!.getState().model).toBe("m");
     expect(await openPanelMenu(panel)).toEqual(["✓ Mochi"]);
+  });
+});
+const CAT_STORE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12c0 1.85.5 3.58 1.38 5.07L2 22l5.07-1.38C8.52 21.5 10.25 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>';
+
+describe("WebAgentBubble launcher icons", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  function mount(): WebAgentBubble {
+    const el = document.createElement("web-agent-bubble") as WebAgentBubble;
+    el.config = { persist: false };
+    el.model = "test-model";
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function iconEl(el: WebAgentBubble): HTMLElement {
+    return el.shadowRoot!.querySelector("#launcher-icon") as HTMLElement;
+  }
+
+  async function toggleAndSettle(el: WebAgentBubble): Promise<void> {
+    el.toggle();
+    const panel = el.shadowRoot!.querySelector("agent-chat-panel") as import("../../src/chat-ui/chat-panel.js").AgentChatPanel;
+    if (panel) await panel.updateComplete;
+  }
+
+  it("renders built-in chat SVG when closed and close SVG when open, with no icon text", async () => {
+    const el = mount();
+    const closedPath = iconEl(el).querySelector("svg path")?.getAttribute("d");
+    expect(closedPath).toBeTruthy();
+    expect(ICON_SVGS.chat).toContain(closedPath!);
+    expect(iconEl(el).querySelector("i")).toBeNull();
+    expect(iconEl(el).textContent?.trim()).toBe("");
+
+    await toggleAndSettle(el);
+    const openPath = iconEl(el).querySelector("svg path")?.getAttribute("d");
+    expect(openPath).toBeTruthy();
+    expect(ICON_SVGS.close).toContain(openPath!);
+    expect(openPath).not.toBe(closedPath);
+    expect(iconEl(el).querySelector("i")).toBeNull();
+    expect(iconEl(el).textContent?.trim()).toBe("");
+
+    await toggleAndSettle(el);
+    expect(iconEl(el).querySelector("svg path")?.getAttribute("d")).toBe(closedPath);
+  });
+
+  it("renders built-in SVG for a registry name and <i> fallback for an unknown name", () => {
+    const el = mount();
+    el.launcherIcon = "settings";
+    const settingsPath = iconEl(el).querySelector("svg path")?.getAttribute("d");
+    expect(settingsPath).toBeTruthy();
+    expect(ICON_SVGS.settings).toContain(settingsPath!);
+    expect(iconEl(el).querySelector("i")).toBeNull();
+
+    el.launcherIcon = "smart_toy";
+    expect(iconEl(el).innerHTML).toBe("<i>smart_toy</i>");
+  });
+
+  it("renders host-supplied SVG markup as an <svg> element, not source text", () => {
+    const el = mount();
+    el.launcherIcon = CAT_STORE_SVG;
+    expect(iconEl(el).querySelector("svg")).not.toBeNull();
+    expect(iconEl(el).textContent?.trim()).toBe("");
+    expect(iconEl(el).querySelector("i")).toBeNull();
+  });
+
+  it("escapes HTML characters in ligature names and ignores Object.prototype keys", () => {
+    const el = mount();
+    el.launcherIcon = "a&b";
+    expect(iconEl(el).innerHTML).toBe("<i>a&amp;b</i>");
+    expect(iconEl(el).querySelector("i")?.textContent).toBe("a&b");
+
+    el.launcherIcon = "toString";
+    expect(iconEl(el).innerHTML).toBe("<i>toString</i>");
+  });
+
+  it("preserves closeIcon verbatim when open and agentAvatar <img> when closed", async () => {
+    const el = mount();
+    el.agentAvatar = "data:image/svg+xml,cat";
+    expect(iconEl(el).querySelector("img.wa-launcher-avatar")).not.toBeNull();
+    expect(iconEl(el).querySelector("svg")).toBeNull();
+
+    el.closeIcon = "✕";
+    await toggleAndSettle(el);
+    expect(iconEl(el).innerHTML).toBe("✕");
+  });
+
+  it("styles #launcher-icon svg using --wa-icon-size-l and display: block", () => {
+    const el = mount();
+    const css = el.shadowRoot!.querySelector('style[data-wa-styles="bubble"]')?.textContent ?? "";
+    expect(css).toMatch(/#launcher-icon\s+svg\s*\{[^}]*display:\s*block/);
+    expect(css).toMatch(/#launcher-icon\s+svg\s*\{[^}]*width:\s*var\(--wa-icon-size-l,\s*28px\)/);
+    expect(css).toMatch(/#launcher-icon\s+svg\s*\{[^}]*height:\s*var\(--wa-icon-size-l,\s*28px\)/);
   });
 });

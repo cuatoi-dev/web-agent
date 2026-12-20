@@ -107,11 +107,21 @@ a wrapper that forwards only the first three cannot reach it.
 <web-agent-bubble></web-agent-bubble>
 ```
 
-The bubble needs no host stylesheet. It has a shadow root and paints its
-launcher and panel box from `--wa-*` tokens, which are custom properties
-and cross the shadow boundary. If you set `launcherIcon` to an **icon-font
-ligature** rather than a plain glyph, supply the font through the part, because
-a global `i { font-family: … }` rule is tree-scoped and stops at the boundary:
+The bubble needs no host stylesheet and no icon font for the default launcher.
+It has a shadow root and paints its launcher and panel box from `--wa-*`
+tokens, which are custom properties and cross the shadow boundary. By default,
+the closed and open launcher buttons render built-in inline SVG icons from
+`ICON_SVGS` (`src/ui/icon-svgs.ts`).
+
+`launcherIcon` accepts three kinds of value:
+
+- A built-in icon name from `ICON_SVGS` (`src/ui/icon-svgs.ts`), rendered as an inline SVG.
+- An icon-font ligature name that is not in `ICON_SVGS`, rendered as `<i>name</i>`.
+- Your own markup that starts with `<` (for example, an inline `<svg>`), rendered as given.
+
+You only need to supply an icon font through `::part(launcher-icon)` when you
+set `launcherIcon` to a ligature name that is not in `ICON_SVGS`, because a
+global `i { font-family: … }` rule is tree-scoped and stops at the boundary:
 
 ```css
 web-agent-bubble::part(launcher-icon) { font-family: "Material Symbols Outlined"; }
@@ -332,7 +342,8 @@ this._bubble.setAttribute("exportparts", "launcher, launcher-icon, stop-run, pan
 ```
 
 ```css
-/* Host stylesheet — now targets the wrapper, not the bubble. */
+/* Host stylesheet — now targets the wrapper, not the bubble.
+   Only needed if launcherIcon is a ligature name not in ICON_SVGS. */
 my-agent-widget::part(launcher-icon) { font-family: "Material Symbols Outlined"; }
 ```
 

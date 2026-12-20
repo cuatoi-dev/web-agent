@@ -1,3 +1,5 @@
+import { ICON_SVGS } from "../ui/icon-svgs.js";
+
 // CSS rules are tree-scoped, so the bubble ships its own. Beer CSS
 // class names cannot cross this boundary, and neither can a host rule that
 // targets `web-agent-bubble #launcher`. Everything paints from --wa-*
@@ -59,6 +61,11 @@ export const BUBBLE_SHADOW_HTML = `
           font-style: normal;
           line-height: 1;
         }
+        #launcher-icon svg {
+          display: block;
+          width: var(--wa-icon-size-l, 28px);
+          height: var(--wa-icon-size-l, 28px);
+        }
         .wa-launcher-avatar {
           width: 100%;
           height: 100%;
@@ -103,7 +110,7 @@ export const BUBBLE_SHADOW_HTML = `
         #stop-run svg { width: 20px; height: 20px; }
       </style>
       <button id="launcher" part="launcher" aria-label="Open chat">
-        <span id="launcher-icon" part="launcher-icon" class="wa-launcher-icon"><i>chat</i></span>
+        <span id="launcher-icon" part="launcher-icon" class="wa-launcher-icon">${ICON_SVGS.chat}</span>
       </button>
       <button id="stop-run" part="stop-run" type="button" aria-label="Stop" title="Stop">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>
