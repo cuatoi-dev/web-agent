@@ -9,6 +9,7 @@ import type {
   ToolContext,
   ToolInputSchema,
   ToolOutcome,
+  Zod4SchemaLike,
 } from "./types.js";
 export type {
   AppContext,
@@ -22,6 +23,7 @@ export type {
   ToolOutcome,
   ToolRenderer,
   ToolStepPhraseInput,
+  Zod4SchemaLike,
 } from "./types.js";
 
 import { runWait } from "./wait.js";
@@ -251,7 +253,7 @@ function isEmptyProperties(properties: unknown): boolean {
 
 /** True when the Zod schema declares a non-empty object shape. Zod 4 keeps
  *  the shape on `_zod.def.shape`; Zod 3 keeps it on `_def.shape()`. */
-function declaresProperties(schema: z.ZodType): boolean {
+function declaresProperties(schema: z.ZodType | Zod4SchemaLike): boolean {
   const s = schema as unknown as {
     _zod?: { def?: { type?: string; shape?: Record<string, unknown> } };
     _def?: { typeName?: string; shape?: () => Record<string, unknown> };
@@ -273,24 +275,38 @@ function declaresProperties(schema: z.ZodType): boolean {
 }
 
 function zodToInputSchema(
-  schema: z.ZodType,
+  schema: z.ZodType | Zod4SchemaLike,
   toolName: string,
 ): Tool["input_schema"] {
   const cached = zodInputSchemaCache.get(schema);
   if (cached) return cached;
-  const s = schema as unknown as { _zod?: unknown; _def?: unknown };
+  const s = schema as unknown as {
+    _zod?: unknown;
+    _def?: unknown;
+    "~standard"?: { jsonSchema?: { input?: (opts: { target: string }) => Record<string, unknown> } };
+    toJSONSchema?: () => Record<string, unknown>;
+  };
   let raw: Record<string, unknown>;
   if ("_zod" in s) {
     // Zod 4: a standalone zod@4 schema or the `zod/v4` entry of zod 3.25.x.
     // Checked BEFORE `_def` because a Zod 4 schema carries both markers.
-    raw = toJSONSchema(schema as unknown as $ZodType, {
-      target: "draft-2020-12",
-      io: "input",
-      unrepresentable: "any",
-    });
+    // Prefer the schema's own converter so host metadata (.describe(), .meta(),
+    // .int(), .min(), .max()) is preserved across separate zod copies.
+    const std = s["~standard"];
+    if (typeof std?.jsonSchema?.input === "function") {
+      raw = std.jsonSchema.input({ target: "draft-2020-12" });
+    } else if (typeof s.toJSONSchema === "function") {
+      raw = s.toJSONSchema();
+    } else {
+      raw = toJSONSchema(schema as unknown as $ZodType, {
+        target: "draft-2020-12",
+        io: "input",
+        unrepresentable: "any",
+      });
+    }
   } else if ("_def" in s) {
     // Zod 3: convert draft-07 output to draft 2020-12.
-    raw = draft07ToDraft2020(zodToJsonSchema(schema)) as Record<string, unknown>;
+    raw = draft07ToDraft2020(zodToJsonSchema(schema as z.ZodType)) as Record<string, unknown>;
   } else {
     throw new ConfigError(`tool "${toolName}": inputSchema is not a Zod schema`);
   }

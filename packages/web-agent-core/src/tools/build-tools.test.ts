@@ -1827,7 +1827,7 @@ describe("Zod 3 and Zod 4 input schema conversion", () => {
     const def4: CustomToolDef = {
       name: "empty4",
       description: "empty4",
-      inputSchema: z4.object({}) as never,
+      inputSchema: z4.object({}),
       execute: () => Promise.resolve({ content: "ok" }),
     };
     const def3: CustomToolDef = {
@@ -1838,5 +1838,111 @@ describe("Zod 3 and Zod 4 input schema conversion", () => {
     };
     expect(buildTools(mockCtx(), [def4]).tools).toHaveLength(1);
     expect(buildTools(mockCtx(), [def3]).tools).toHaveLength(1);
+  });
+
+  it("Zod 4 .describe() text survives conversion", () => {
+    const def: CustomToolDef = {
+      name: "city_tool",
+      description: "city",
+      inputSchema: z4
+        .object({
+          city: z4.string().describe("City name, not a code"),
+        })
+        .strict(),
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    const properties = tools[0].input_schema.properties as Record<
+      string,
+      { type?: string; description?: string }
+    >;
+    expect(properties.city.type).toBe("string");
+    expect(properties.city.description).toBe("City name, not a code");
+  });
+
+  it("Zod 4 converter prefers ~standard.jsonSchema.input over toJSONSchema and fallback", () => {
+    const stdInput = vi.fn(() => ({
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: { city: { type: "string", description: "from-standard" } },
+      required: ["city"],
+    }));
+    const ownToJson = vi.fn(() => ({
+      type: "object",
+      properties: { city: { type: "string", description: "from-method" } },
+      required: ["city"],
+    }));
+    const schema = {
+      _zod: { def: { type: "object", shape: { city: {} } } },
+      safeParse: () => ({ success: true }),
+      "~standard": { jsonSchema: { input: stdInput } },
+      toJSONSchema: ownToJson,
+    };
+    const def: CustomToolDef = {
+      name: "std_tool",
+      description: "std",
+      inputSchema: schema,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    expect(stdInput).toHaveBeenCalledWith({ target: "draft-2020-12" });
+    expect(ownToJson).not.toHaveBeenCalled();
+    const properties = tools[0].input_schema.properties as Record<
+      string,
+      { description?: string }
+    >;
+    expect(properties.city.description).toBe("from-standard");
+    expect("$schema" in tools[0].input_schema).toBe(false);
+  });
+
+  it("Zod 4 converter uses schema.toJSONSchema() when ~standard.jsonSchema.input is absent", () => {
+    const ownToJson = vi.fn(() => ({
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: { city: { type: "string", description: "from-method" } },
+      required: ["city"],
+    }));
+    const schema = {
+      _zod: { def: { type: "object", shape: { city: {} } } },
+      safeParse: () => ({ success: true }),
+      toJSONSchema: ownToJson,
+    };
+    const def: CustomToolDef = {
+      name: "method_tool",
+      description: "method",
+      inputSchema: schema,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    expect(ownToJson).toHaveBeenCalledTimes(1);
+    const properties = tools[0].input_schema.properties as Record<
+      string,
+      { description?: string }
+    >;
+    expect(properties.city.description).toBe("from-method");
+    expect("$schema" in tools[0].input_schema).toBe(false);
+  });
+
+  it("Zod 4 converter falls back to bundled zod/v4/core toJSONSchema when neither method exists", () => {
+    const base = z4.object({ city: z4.string().describe("from-fallback") });
+    const schema = new Proxy(base, {
+      get(target, prop, receiver) {
+        if (prop === "~standard" || prop === "toJSONSchema") return undefined;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const def: CustomToolDef = {
+      name: "fallback_tool",
+      description: "fallback",
+      inputSchema: schema,
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const { tools } = buildTools(mockCtx(), [def]);
+    const properties = tools[0].input_schema.properties as Record<
+      string,
+      { type?: string; description?: string }
+    >;
+    expect(properties.city.type).toBe("string");
+    expect(properties.city.description).toBe("from-fallback");
   });
 });

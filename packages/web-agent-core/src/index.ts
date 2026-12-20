@@ -30,6 +30,7 @@ export type {
   SkillDef,
   ToolOutcome,
   ToolInputSchema,
+  Zod4SchemaLike,
   JsonSchemaObject,
   ToolStepPhraseInput,
 } from "./tools/build-tools.js";

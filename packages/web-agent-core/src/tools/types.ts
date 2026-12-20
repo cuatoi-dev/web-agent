@@ -32,8 +32,15 @@ export type {
  */
 export type ToolRenderer = (input: Record<string, unknown>, result: string) => string;
 
-/** A tool's argument schema: either a zod type or a raw JSON Schema object. */
-export type ToolInputSchema = z.ZodType | JsonSchemaObject;
+/** Any Zod 4 schema, from any copy of zod 4 or `zod/v4`. Matched by shape so a
+ *  host's own zod copy is accepted without a cast. */
+export interface Zod4SchemaLike {
+  readonly _zod: object;
+  safeParse(data: unknown): { success: boolean };
+}
+
+/** A tool's argument schema: either a zod type (Zod 3 or Zod 4) or a raw JSON Schema object. */
+export type ToolInputSchema = z.ZodType | Zod4SchemaLike | JsonSchemaObject;
 
 /** What a tool's own `phrase` is given for one finished step. */
 export interface ToolStepPhraseInput {
