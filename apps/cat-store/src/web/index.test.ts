@@ -39,7 +39,8 @@ describe("web/index hooks wiring", () => {
     // The bubble now lives inside <cat-agent-widget>'s shadow root.
     const widget = document.querySelector("[data-agent-ui] cat-agent-widget");
     bubble = widget!.shadowRoot!.querySelector("web-agent-bubble") as WebAgentBubble;
-  });
+  // Longer timeout: this hook imports the whole app.
+  }, 30_000);
 
   afterAll(() => {
     spy.mockRestore();
