@@ -100,7 +100,7 @@ interface ToolOutcome {
 ## ToolContext fields
 
 ```ts
-// packages/web-agent-core/src/tool-hooks.types.ts:49-110
+// src/tool-hooks.types.ts
 interface ToolContext {
   dataSource?: DataSourceProvider;  // query registered data sources
   app: AppContext;                  // appName, appDescription, appInstructions, route, userName, userInfo

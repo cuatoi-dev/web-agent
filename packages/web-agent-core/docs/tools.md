@@ -45,7 +45,7 @@ own modules. Each `ToolDef` has:
 Example — the `wait` tool, a core-owned `ToolDef`:
 
 ```ts
-// packages/web-agent-core/src/tools/definitions.ts:122-134
+// src/tools/definitions.ts
 export const waitSchema: JsonSchemaObject = {
   type: "object",
   properties: {
@@ -60,7 +60,7 @@ export const waitSchema: JsonSchemaObject = {
   additionalProperties: false,
 };
 
-// packages/web-agent-core/src/tools/definitions.ts:207-216
+// src/tools/definitions.ts
 export const WAIT_DEF: ToolDef = {
   name: "wait",
   description:
@@ -181,7 +181,7 @@ Each executor is wrapped with:
 Every tool executor receives the parsed input and a `ToolContext`:
 
 ```ts
-// packages/web-agent-core/src/tool-hooks.types.ts:49-110
+// src/tool-hooks.types.ts
 export interface ToolContext {
   dataSource?: DataSourceProvider;
   app: AppContext;
@@ -228,9 +228,9 @@ export interface ToolContext {
 `ctx.hooks` holds the host's lifecycle hooks. Core runs `onPreTool` before and
 `onPostTool` after every tool call. See [Lifecycle hooks](./hooks.md).
 
-`buildTools()` does not dispatch by name — it wraps each def's own `execute`
-function directly (`src/tools/build-tools.ts` calls `wrapExecutor`, defined at
-`src/tools/build-tools.ts`). (A separate, name-based
+`buildTools()` does not dispatch by name — it calls `wrapExecutor` in
+`src/tools/build-tools.ts` to wrap each def's own `execute` function
+directly. (A separate, name-based
 `getHandler()`/`executeToolByName()` pair exists in the same file for six core
 tools — `wait`, the four data tools and `show_generative_ui` — but it isn't in `buildTools()`'s call path.) A core executor is a plain function
 taking `(input, ctx)`, e.g. `src/tools/query-data.ts`:
@@ -285,7 +285,7 @@ Data sources are the extension point most hosts use. You provide an array of
 `SourceEntry` objects:
 
 ```ts
-// packages/web-agent-core/src/datasource/types.ts:423-437
+// src/datasource/types.ts
 export interface SourceEntry {
   describe(): SourceInfo | Promise<SourceInfo>;
   query(q: DataQuery): Promise<QueryResult>;

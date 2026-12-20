@@ -126,8 +126,18 @@ For each route, the proxy must:
    `x-goog-api-key: <key>` (gemini). When you turn this check on, reject every
    request when the key is not set, so the proxy fails closed.
 
-A host adds that header in its own `fetch` wrapper. For example, a host that
-reads its key from an environment variable can set `path` to
+A host reads its gateway key in its own `fetch` wrapper and adds the header
+for the route:
+
+```ts
+const proxyFetch: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers);
+  headers.set("x-api-key", gatewayKey);
+  return fetch(input, { ...init, headers });
+};
+```
+
+For an Anthropic route through that proxy, set `path` to
 `https://your-proxy.example/api/anthropic` and `model` to `claude-sonnet-5-5`.
 
 ## Custom providers

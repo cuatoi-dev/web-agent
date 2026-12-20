@@ -204,8 +204,7 @@ replacement would self-reference.
 
 ## 8. How to verify
 
-Write a conformance suite against your tag classes — with the same
-split as the porting guide describes:
+Test your tag classes with the same split that the porting guide describes:
 
 - **behavioural** assertions any tag set must satisfy (`press`/`value-input`/
   `checked-change`/`select`/`request-close` events fire, `disabled` suppresses

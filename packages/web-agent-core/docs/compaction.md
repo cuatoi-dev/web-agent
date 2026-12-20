@@ -181,7 +181,7 @@ appended message is never stored in the journal
 The summary request uses the transport's `requestTimeoutMs` deadline, 900000 ms
 (15 minutes) by default. Pass `timeoutMs` in the options to change it. When the
 timeout expires, the run fails with `Compaction timeout`
-(`src/loop/compaction.ts`, `src/loop/compaction.ts`).
+(`src/loop/compaction.ts`).
 
 ---
 

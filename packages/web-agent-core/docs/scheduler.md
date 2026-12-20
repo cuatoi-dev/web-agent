@@ -201,8 +201,7 @@ cancelled, so a UI can show a badge from this value.
 
 ## Exports
 
-The package entry point exports these scheduler items (`src/index.ts`,
-`src/index.ts`, `src/index.ts`):
+The package entry point exports these scheduler items (`src/index.ts`):
 
 | Export | What it is |
 |---|---|

@@ -498,10 +498,11 @@ because `--wa-text-color-disabled` measures 2.26:1 against the surface in
 
 ## 8. How to prove the port is correct
 
-The default set's conformance suite asserts its behaviour **and** its exact
-DOM shape: tag names (`BUTTON`, `LABEL`, `DIV`), Beer CSS classes (`primary`,
-`border`, `error`, `circle`, `transparent`), `wa-*` classes, and the exact
-token list. A port cannot reuse those assertions unchanged. Split them in two:
+When you verify a port, test the element behaviour separately from the exact
+DOM shape. The default set uses tag names (`BUTTON`, `LABEL`, `DIV`), Beer CSS
+classes (`primary`, `border`, `error`, `circle`, `transparent`), `wa-*` classes,
+and a fixed token list. Your port must keep the behaviour below and rewrite the
+DOM-shape checks for its own elements:
 
 **Behavioural — any port must satisfy these:**
 

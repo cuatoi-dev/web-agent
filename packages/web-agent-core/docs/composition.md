@@ -63,9 +63,7 @@ Each recipe is self-contained — copy the imports as shown.
 ### Full agent (defaults)
 
 Leave `tools`/`skills` unset — core falls back to `defaultTools(ctx)` and
-`coreSkills()` (`src/loop/agent.ts`,
-`src/loop/agent.ts`,
-`src/loop/agent.ts`):
+`coreSkills()` (`src/loop/agent.ts`):
 
 ```ts
 const panel = document.createElement("agent-chat-panel") as any;
@@ -238,7 +236,7 @@ string `type` and allows every other field through
 (`src/ui-blocks/schema.ts`):
 
 ```ts
-// packages/web-agent-core/src/ui-blocks/schema.ts:153-160
+// src/ui-blocks/schema.ts
 export const PluginBlockSchema: JsonSchemaObject = {
   type: "object",
   properties: {

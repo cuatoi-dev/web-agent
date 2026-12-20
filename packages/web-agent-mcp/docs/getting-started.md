@@ -65,11 +65,9 @@ const session = createAgentSession({
 await session.initPromise; // rejects if a required server fails
 ```
 
-`createAgentSession` — [controller.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/controller.ts).
-`initPromise` — [controller.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/controller.ts).
-
-Core marks a rejected `initPromise` as handled
-([controller.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/controller.ts)). A host that never awaits
+`createAgentSession` and `initPromise` are defined in
+[controller.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/controller.ts).
+Core marks a rejected `initPromise` as handled, so a host that never awaits
 it gets no unhandled-rejection warning, but it also does not learn that a
 required server failed. Await it, or read `state.error` (see
 [Lifecycle and failures](./lifecycle-and-failures.md)).

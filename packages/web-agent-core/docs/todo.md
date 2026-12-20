@@ -161,7 +161,7 @@ session.subscribe(() => {
 
 The package entry point exports `todoTools`, `createTodoStore`, and the types
 `TodoItem`, `TodoStatus`, `TodoControllerSeam` and `TodoStore`
-(`src/index.ts`, `src/index.ts`). Core creates one store for each session. You need
+(`src/index.ts`). Core creates one store for each session. You need
 `createTodoStore` only to build your own controller.
 
 ---
