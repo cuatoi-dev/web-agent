@@ -19,8 +19,8 @@ export const ANY_MODEL_ENDPOINT_TYPE = "fallback-chain";
  *  Paths match the reverse proxy routes in web-agent-core docs/providers.md and
  *  the suffix each provider appends — see agent-panel-config.ts for the detail. */
 export const ANY_MODEL_CHAIN: FallbackChainEntry[] = [
-  { endpointType: "anthropic", model: "sonnet",                   baseURL: "/api/anthropic" },
-  { endpointType: "openai",    model: "sonnet",                   baseURL: "/api/openai/v1" },
+  { endpointType: "anthropic", model: "claude-sonnet-5-5",        baseURL: "/api/anthropic" },
+  { endpointType: "openai",    model: "claude-sonnet-5-5",        baseURL: "/api/openai/v1" },
   { endpointType: "gemini",    model: "gemini-flash-lite-latest", baseURL: "/api/gemini"    },
 ];
 

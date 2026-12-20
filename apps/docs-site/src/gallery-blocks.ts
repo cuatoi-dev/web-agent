@@ -31,7 +31,7 @@ export function makeState(partial: Partial<SessionState>): SessionState {
     contextWindow: { used: 0, total: 180000, percent: 0 },
     queuedMessages: [],
     toolSourceFailures: [],
-    model: "sonnet",
+    model: "claude-sonnet-5-5",
     ...partial,
   };
 }

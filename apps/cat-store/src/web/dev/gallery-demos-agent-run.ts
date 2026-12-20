@@ -191,7 +191,7 @@ export async function mountAgentRunDemo(host: HTMLElement): Promise<void> {
     ...DEFAULT_CONFIG,
     fetch: authFetch,
     maxIterations: 6,
-    model: "sonnet",
+    model: "claude-sonnet-5-5",
     cues: { enabled: true, speed: "slow" as const },
     tools: (c: ToolContext) => [...defaultTools(c), ...loadedDomTools],
     skills: [...coreSkills(), ...domSkills()],

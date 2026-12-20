@@ -521,7 +521,7 @@ describe("PROVIDER_ENTRIES", () => {
     const { providerRegistry, DEFAULT_CONFIG } = await import("@cuatoi/web-agent-core");
     const model = providerRegistry.get({
       ...DEFAULT_CONFIG,
-      model: "sonnet",
+      model: "claude-sonnet-5-5",
       endpointType: ANY_MODEL_ENDPOINT_TYPE,
     });
     expect(typeof model.generate).toBe("function");

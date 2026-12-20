@@ -71,14 +71,14 @@ import type { AgentPanelOptions, PanelProps, ProviderEntry } from "./types";
 
 export type { ProviderEntry, AgentPanelOptions, PanelProps } from "./types";
 
-/** Four entries: three provider routes plus the fallback chain. `sonnet` over
+/** Four entries: three provider routes plus the fallback chain. `claude-sonnet-5-5` over
  *  each of the two OpenAI-and-Anthropic-shaped paths, then Gemini, then
  *  "Any model". One pass over the switcher therefore exercises both wire
  *  formats, and the chain falls back through all three routes (see
  *  any-model-chain.ts).
- *  OPENAI_URL and ANTHROPIC_URL point at an OpenAI- and Anthropic-compatible
- *  model gateway; GEMINI_URL goes direct to Google. "sonnet" is a model alias
- *  the gateway resolves.
+ *  OPENAI_URL and ANTHROPIC_URL both point at the Claude API, which serves the
+ *  Anthropic format and an OpenAI-compatible one; GEMINI_URL goes direct to
+ *  Google. The Claude API accepts only real model IDs, never an alias.
  *
  *  Note: on the Anthropic path a gateway may return a `thinking` block ahead of
  *  the text block, so nothing may assume `content[0]` is the reply.
@@ -99,14 +99,14 @@ export const PROVIDER_ENTRIES: ProviderEntry[] = [
     label: "Sonnet Anthropic",
     endpointType: "anthropic",
     path: "/api/anthropic",
-    model: "sonnet",
+    model: "claude-sonnet-5-5",
   },
   {
     id: "openai-sonnet-nonstream",
     label: "Sonnet OpenAI",
     endpointType: "openai",
     path: "/api/openai/v1",
-    model: "sonnet",
+    model: "claude-sonnet-5-5",
   },
   {
     id: "gemini-flash-nonstream",
@@ -123,7 +123,7 @@ export const PROVIDER_ENTRIES: ProviderEntry[] = [
     label: "Any model",
     endpointType: ANY_MODEL_ENDPOINT_TYPE,
     path: "/api/anthropic",
-    model: "sonnet",
+    model: "claude-sonnet-5-5",
   },
 ];
 
@@ -189,12 +189,11 @@ function buildPanelProps(
   panel.agentShortName = "Whiskers";
   panel.agentAvatar = DEMO_AGENT_AVATAR;
   // path, model and endpoint type all come from one entry, so
-  // the switcher and the default can never disagree. "sonnet" is a model alias
-  // the gateway resolves. The internal proxy uses the same alias, so hosts and
-  // proxy name the model identically.
+  // the switcher and the default can never disagree. The model is a real
+  // Claude model ID: the Claude API behind the proxy accepts no alias.
   applyProviderEntry(panel, PROVIDER_ENTRIES[DEFAULT_PROVIDER_ENTRY_INDEX]);
   // Runtime model switcher — friendly labels for the kebab "Choose model" group.
-  panel.models = [{ id: "sonnet", label: "Leo" }, { id: "haiku", label: "Mochi" }];
+  panel.models = [{ id: "claude-sonnet-5-5", label: "Leo" }, { id: "claude-haiku-5-5", label: "Mochi" }];
 
   // Test/e2e seam: deterministic mock LLM (no network). Inert unless a script is set.
   // The full mock tier uses it: test:e2e:mock on both hosts, mock-llm.mock.spec.ts and the docs-site seam.

@@ -41,13 +41,13 @@ function wireAgent() {
     // `process.env.WEB_AGENT_TOKEN` is a build-time constant, injected by
     // webpack.config.cjs's DefinePlugin — not a source literal.
     bubble.fetch = withGatewayAuth(window.fetch.bind(window), process.env.WEB_AGENT_TOKEN as string);
-    // OpenAI transport: /api/openai/v1 → the model gateway → model alias `sonnet`.
+    // OpenAI transport: /api/openai/v1 → the Claude API (OpenAI-compatible) → `claude-sonnet-5-5`.
     // NOTE: baseURL must include /v1 — the OpenAI provider appends /chat/completions directly;
     // Anthropic is different (/api/anthropic → the provider appends /v1/messages).
     bubble.path = "/api/openai/v1";
-    bubble.model = "sonnet";
+    bubble.model = "claude-sonnet-5-5";
     // Runtime model switcher — friendly labels for the kebab "Choose model" group.
-    bubble.models = [{ id: "sonnet", label: "Leo" }, { id: "haiku", label: "Mochi" }];
+    bubble.models = [{ id: "claude-sonnet-5-5", label: "Leo" }, { id: "claude-haiku-5-5", label: "Mochi" }];
     bubble.imageInput = false;
     bubble.cues = { enabled: true, speed: "slow" };
     bubble.tools = [searchDocsTool];

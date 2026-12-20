@@ -294,7 +294,7 @@ export async function ask(
   const entry: DemoPromptRecord = {
     test: test.info().title,
     prompt,
-    model: opts.model ?? process.env.DEMO_MODEL ?? 'sonnet',
+    model: opts.model ?? process.env.DEMO_MODEL ?? 'claude-sonnet-5-5',
     trace,
     reply,
     error: panelError,
