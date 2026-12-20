@@ -78,11 +78,14 @@ export function createAgentSession(config: SessionConfig): AgentSession {
 
     activeSessionId: "",
     sessionTransition: undefined,
+    pendingLoad: undefined,
     sessionEpoch: 0,
     running: false,
     queuedMessages: [],
     error: undefined,
     providerError: undefined,
+    startupFailure: undefined,
+    disposed: false,
     pendingInput: undefined,
     turnSeq: 0,
     openTurn: undefined,
@@ -175,6 +178,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
       st.error = undefined;
     }
     st.providerError = undefined;
+    st.startupFailure = undefined;
     st.providerTools = result.tools;
     st.loadedProviders = result.loaded;
     // Providers can also register attachmentProviders — rebuild agentConfig
@@ -227,6 +231,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
       console.error("[tools] tool provider startup failed:", err);
       st.error = message;
       st.providerError = message;
+      st.startupFailure = { error: err };
       notifyListeners(st);
       throw err;
     }
@@ -236,6 +241,31 @@ export function createAgentSession(config: SessionConfig): AgentSession {
   // Mark the rejection handled so a host that never awaits initPromise does not
   // trip an unhandled-rejection warning. Awaiters still receive the rejection.
   initPromise.catch(() => {});
+
+  // The load a turn must not start before: the start-up load, and any reload
+  // updateConfig() starts. `send()` awaits it. A load is cleared only when it
+  // is still the newest one, so a newer load's promise stays in place.
+  st.pendingLoad = initPromise;
+  const settleInit = (): void => {
+    if (st.pendingLoad === initPromise) st.pendingLoad = undefined;
+  };
+  void initPromise.then(settleInit, settleInit);
+
+  /** Chains `reload` behind whatever is loading now, so a send() waits for
+   *  every load in flight. `reload` is the promise from the `.catch()` in
+   *  doUpdateConfig(), which never rejects. */
+  function trackLoad(reload: Promise<void>): void {
+    const previous = st.pendingLoad;
+    const combined = (previous ?? Promise.resolve()).then(
+      () => reload,
+      () => reload,
+    );
+    st.pendingLoad = combined;
+    const settle = (): void => {
+      if (st.pendingLoad === combined) st.pendingLoad = undefined;
+    };
+    void combined.then(settle, settle);
+  }
 
   /** Disposes the loaded tool providers and the attachment providers they
    *  registered, and forgets their tools. `dispose()` below does the same for
@@ -297,14 +327,16 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     initAgent(st, { preserveJournal: true });
     notifyListeners(st);
     if (providersChanged) {
-      reloadToolProviders().catch((err: unknown) => {
+      const reload = reloadToolProviders().catch((err: unknown) => {
         console.error("[tools] tool provider reload failed:", err);
       });
+      trackLoad(reload);
     }
     if (registryChanged) {
-      reloadSkillRegistry().catch((err: unknown) => {
+      const reload = reloadSkillRegistry().catch((err: unknown) => {
         console.error("[skills] skill registry reload failed:", err);
       });
+      trackLoad(reload);
     }
   }
 
@@ -354,6 +386,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     updateConfig: doUpdateConfig,
     setModel: doSetModel,
     dispose() {
+      st.disposed = true;
       abort(st);
       st.scheduler.clearAll();
       st.listeners.clear();

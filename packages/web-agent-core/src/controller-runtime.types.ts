@@ -69,6 +69,9 @@ export interface SessionRuntime {
   activeSessionId: string;
   /** A session change that sends must await before they choose a journal. */
   sessionTransition: Promise<void> | undefined;
+  /** The load a turn must not start before: the start-up load, or a reload
+   *  that updateConfig() started. Undefined when nothing is loading. */
+  pendingLoad: Promise<void> | undefined;
   /** Changes when an old turn must stop mutating this session's state. */
   sessionEpoch: number;
   running: boolean;
@@ -78,6 +81,12 @@ export interface SessionRuntime {
    *  `createSession()` keeps it visible in `error`; cleared when a later
    *  provider load succeeds. */
   providerError: string | undefined;
+  /** The error object `initPromise` rejected with while a required tool
+   *  provider is still failing. `send()` rethrows it until a later load
+   *  succeeds. */
+  startupFailure: { error: unknown } | undefined;
+  /** True after dispose(). A send() that was waiting for a load stops here. */
+  disposed: boolean;
   // The input of a turn that is not in the journal yet (automatic compaction
   // runs first), so a session change can still keep it.
   pendingInput: string | UserMessageInput | undefined;

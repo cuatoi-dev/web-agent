@@ -275,6 +275,17 @@ export async function send(
   parts: MessagePart[],
   opts?: { userDisplayText?: string },
 ): Promise<void> {
+  // A turn must not start before the start-up load or a reload has settled.
+  // Only the start-up load can reject (a required tool provider failed); the
+  // same error object reaches the caller.
+  if (st.pendingLoad) {
+    await st.pendingLoad;
+    // dispose() ran during the wait: make no model request.
+    if (st.disposed) return;
+  }
+  // A failed start-up load stays remembered past its own rejection, so every
+  // send() rejects with the same object until a later load succeeds.
+  if (st.startupFailure) throw st.startupFailure.error;
   if (st.sessionTransition) await st.sessionTransition;
   let effectiveParts = parts;
   // The caller's own display text (e.g. a generative-UI button's clean prompt

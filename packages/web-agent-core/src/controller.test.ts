@@ -381,6 +381,8 @@ describe("AgentSession Controller", () => {
       baseURL: "http://localhost:8080/api/anthropic/v1",
       fetch: mkAnthropicFetch([mkTextResp("Hello response")]),
     });
+    // send() waits for this load, so `running` is set synchronously only after it.
+    await session.initPromise;
 
     const states: SessionState[] = [];
     const unsubscribe = session.subscribe((s) => {

@@ -167,6 +167,10 @@ Core reads it once at session start, merges the result **over** `config.skills`
 has the skills in `ctx.skills` and the `# Skills` prompt section. A `list()`
 that rejects is logged and contributes no skills; it never fails the session.
 
+`send()` waits for this read, and for a re-read that `updateConfig()` starts,
+so a message sent in the same tick as `createAgentSession()` runs its first
+turn with the registry's skills in the `# Skills` prompt section.
+
 Core ships `LocalStorageSkillRegistry(namespace?)`, a `localStorage`-backed
 registry:
 

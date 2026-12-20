@@ -46,6 +46,13 @@ The same array loads nothing again. A load that a newer `updateConfig()`
 replaced while it ran is dropped, and its providers are disposed. The
 conversation is kept in every case.
 
+`send()` waits for this load and for any reload that `updateConfig()` starts,
+so a message sent in the same tick as `createAgentSession()` runs its first
+turn with the provider tools, and a `send()` right after `updateConfig()` runs
+with the reloaded tools. A `required: true` provider that fails at start-up
+makes every `send()` reject with the `initPromise` error object and add no
+message, until a later `updateConfig()` reload succeeds.
+
 ## The `required` degrade rule
 
 From `src/tools/tool-provider.ts`: a `required: false` provider that fails is

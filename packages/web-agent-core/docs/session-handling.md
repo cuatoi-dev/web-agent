@@ -192,7 +192,7 @@ From `src/controller.types.ts`:
 | `updateConfig(patch)` | Merges `patch` into the config and rebuilds the agent. The conversation is kept. A different `toolProviders` array or `skillRegistry` object is loaded again. |
 | `setModel(id)` | Changes the model for the next turn and keeps the conversation. |
 | `dispose()` | Stops the turn, clears every schedule, removes listeners and disposes tool and attachment providers. |
-| `initPromise` | Resolves when tool providers, the skill registry and the first session are loaded. Rejects when a `required` tool provider fails. |
+| `initPromise` | Resolves when tool providers, the skill registry and the first session are loaded. Rejects when a `required` tool provider fails. `send()` waits for this load and for any reload that `updateConfig()` starts. When a `required` tool provider fails, `send()` rejects with the same error object, and keeps rejecting, until a later `updateConfig()` reload succeeds. |
 | `cancelQueued(id)`, `popLastQueued()`, `clearQueue()` | Manage `queuedMessages`. |
 | `commands()`, `resolveCommand(name)`, `enqueueCommand(...)`, `runCommand(entry, argument)` | Read and run slash commands. See [Slash commands](./skill.md#slash-commands). |
 | `pendingCounts()` | Counts active schedules and reminders. See [Scheduler](./scheduler.md#read-the-schedule-count). |
