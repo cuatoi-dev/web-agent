@@ -366,10 +366,10 @@
 
   /* Font family */
   --wa-dropdown-item-font-family: var(--wa-font-family);
-  --wa-font-family: "Public Sans";
-  --wa-font-family-bold: "Public Sans Bold";
-  --wa-font-family-light: "Public Sans Light";
-  --wa-font-family-semibold: "Public Sans Semibold";
+  --wa-font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-bold: "Public Sans Bold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-light: "Public Sans Light", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-semibold: "Public Sans Semibold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --wa-label-font-family: var(--wa-font-family);
   --wa-toast-font-family: var(--wa-font-family);
   --wa-toast-header-font-family: var(--wa-font-family-bold);
@@ -804,10 +804,10 @@
 
   /* Font family */
   --wa-dropdown-item-font-family: var(--wa-font-family);
-  --wa-font-family: "Public Sans";
-  --wa-font-family-bold: "Public Sans Bold";
-  --wa-font-family-light: "Public Sans Light";
-  --wa-font-family-semibold: "Public Sans SemiBold";
+  --wa-font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-bold: "Public Sans Bold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-light: "Public Sans Light", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-semibold: "Public Sans SemiBold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --wa-label-font-family: var(--wa-font-family);
   --wa-toast-font-family: var(--wa-font-family);
   --wa-toast-header-font-family: var(--wa-font-family-bold);
@@ -1239,10 +1239,10 @@
 
   /* Font family */
   --wa-dropdown-item-font-family: var(--wa-font-family);
-  --wa-font-family: "Public Sans";
-  --wa-font-family-bold: "Public Sans Bold";
-  --wa-font-family-light: "Public Sans Light";
-  --wa-font-family-semibold: "Public Sans SemiBold";
+  --wa-font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-bold: "Public Sans Bold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-light: "Public Sans Light", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wa-font-family-semibold: "Public Sans SemiBold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --wa-label-font-family: var(--wa-font-family);
   --wa-toast-font-family: var(--wa-font-family);
   --wa-toast-header-font-family: var(--wa-font-family-bold);

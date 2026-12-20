@@ -445,10 +445,10 @@ Use `--wa-font-size-m` for body text.
 | Token | wa1-dark | wa2-dark | wa2-light |
 |-------|-----------|-----------|------------|
 | `--wa-dropdown-item-font-family` | var(--wa-font-family) | var(--wa-font-family) | var(--wa-font-family) |
-| `--wa-font-family` | "Public Sans" | "Public Sans" | "Public Sans" |
-| `--wa-font-family-bold` | "Public Sans Bold" | "Public Sans Bold" | "Public Sans Bold" |
-| `--wa-font-family-light` | "Public Sans Light" | "Public Sans Light" | "Public Sans Light" |
-| `--wa-font-family-semibold` | "Public Sans Semibold" | "Public Sans SemiBold" | "Public Sans SemiBold" |
+| `--wa-font-family` | "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif | "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif | "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif |
+| `--wa-font-family-bold` | "Public Sans Bold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif | "Public Sans Bold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif | "Public Sans Bold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif |
+| `--wa-font-family-light` | "Public Sans Light", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif | "Public Sans Light", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif | "Public Sans Light", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif |
+| `--wa-font-family-semibold` | "Public Sans Semibold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif | "Public Sans SemiBold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif | "Public Sans SemiBold", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif |
 | `--wa-label-font-family` | var(--wa-font-family) | var(--wa-font-family) | var(--wa-font-family) |
 | `--wa-toast-font-family` | var(--wa-font-family) | var(--wa-font-family) | var(--wa-font-family) |
 | `--wa-toast-header-font-family` | var(--wa-font-family-bold) | var(--wa-font-family-bold) | var(--wa-font-family-bold) |

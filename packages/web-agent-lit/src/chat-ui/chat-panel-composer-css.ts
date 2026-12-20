@@ -160,10 +160,10 @@ export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
         agent-chat-panel .wa-slash-keys {
           margin-left: auto;
           /* Public Sans has no U+2191/U+2193 (verified 2026-09-05 with fontTools
-             against apps/cat-store/vendor/public-sans/PublicSans-Regular.woff2),
-             and --wa-font-family resolves to "Public Sans" alone, so name a
-             fallback that does have them rather than leaving it to the browser
-             default. DejaVu Sans, Liberation Sans and FreeSans all cover them. */
+             against apps/cat-store/vendor/public-sans/PublicSans-Regular.woff2).
+             The token ends in a system-ui stack, so the browser draws the arrows
+             from the system font. The fallback below applies only when the token
+             is not declared. DejaVu Sans, Liberation Sans and FreeSans all cover them. */
           font-family: var(--wa-font-family, "Public Sans", "DejaVu Sans", "Liberation Sans", sans-serif);
         }
         agent-chat-panel .input-area .field {
