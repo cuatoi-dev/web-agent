@@ -326,12 +326,9 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `defineUiElements` | function | defineUiElements(): void | Registers the default UI elements. |
 | `styles` | constant |  | The package's base `wa-*` stylesheet text: panel-root and composer layout rules. |
 | `html` | constant |  | Interprets a template literal as an HTML template that can efficiently render to and update a container. |
-| `live` | constant |  | Checks binding values against live DOM values, instead of previously bound values, when determining whether to update the value. |
 | `nothing` | constant |  | A sentinel value that signals a ChildPart to fully clear its content. |
 | `render` | constant |  | Renders a value, usually a lit-html TemplateResult, to the container. |
-| `repeat` | constant |  | A directive that repeats a series of values (usually `TemplateResults`) generated from an iterable, and updates those items efficiently when the iterable changes based on user-provided `keys` associated with each item. |
 | `svg` | constant |  | Interprets a template literal as an SVG fragment that can efficiently render to and update a container. |
-| `unsafeHTML` | constant |  | Renders the result as HTML, rather than text. |
 | `WaButtonVariant` | type |  | `<wa-button>` visual variant. |
 | `WaCheckedChangeDetail` | type |  | `detail` of `<wa-checkbox>`'s `checked-change` event. |
 | `WaElementEntry` | type |  | A tag name and the class a registry registers under it. |
@@ -393,6 +390,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `formatTimestamp` | function | formatTimestamp(ms: number): string | Compact locale timestamp for the session row subtitle (updatedAt). |
 | `HostStore` | type |  | The host's state container. |
 | `PanelAppContext` | type |  | Host-supplied application context, forwarded to core's system prompt. |
+| `roleRow` | function | roleRow(role: string, row: unknown): unknown | Wraps one message row in a template for its role, so a row whose role changes is built again instead of reused. |
 | `ConfirmScrimDetail` | type |  | Detail shown by the confirm scrim. |
 | `createConfirmScrim` | function | createConfirmScrim(panelEl: HTMLElement): (detail: ConfirmScrimDetail) => Promise<boolean> | Builds the confirm overlay for an "ask"-tier tool call, mounted inside the panel element, and resolves to the user's answer. |
 | `AgentContextGauge` | class | class AgentContextGauge | The `<agent-context-gauge>` element: a ring that fills as the conversation uses the context window. See [Built-in chat panel features](./chat-panel-features.md). |

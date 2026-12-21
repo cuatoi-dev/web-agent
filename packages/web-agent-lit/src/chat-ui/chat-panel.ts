@@ -1,8 +1,9 @@
-import { html, repeat } from "../ui/template.js";
+import { html } from "../ui/template.js";
 import { defineUiElements } from "../ui/registry.js";
 import type { WaSelectDetail, WaValueInputDetail } from "../ui/types.js";
 import { resolveModelLabel } from "@cuatoi/web-agent-core";
 import "./message-view.js";
+import { roleRow } from "./message-role-row.js";
 import "./context-gauge.js";
 import "./schedule-clock.js";
 import "./todo-indicator.js";
@@ -385,8 +386,8 @@ ${PANEL_SHELL_CSS}${PANEL_COMPOSER_CSS}${PANEL_SCREENS_CSS}
                     there, so the row gets `.text` empty and the view does not
                     write a text->html cache the following `.parts` write would
                     throw away in the same property batch. */ ""}
-              ${/* A view that changed role would keep the old reply's tool rows. */ ""}
-              ${repeat(this._visibleMessages(), (msg, i) => `${msg.role}:${i}`, (msg) => html`
+              ${/* roleRow: a row whose role changes is built again (message-role-row.ts). */ ""}
+              ${this._visibleMessages().map((msg) => roleRow(msg.role, html`
                   <agent-message-view
                     .role=${msg.role}
                     .text=${msg.parts?.length ? "" : (msg.text || "")}
@@ -405,7 +406,7 @@ ${PANEL_SHELL_CSS}${PANEL_COMPOSER_CSS}${PANEL_SCREENS_CSS}
                     .toolRenderers=${this._toolRenderers}
                     .toolPhrases=${toolPhrases}
                   ></agent-message-view>
-                `)}
+                `))}
               ${(() => {
                 const showWorkingDots =
                   (this.running && !!this._state?.inProgressTurnId && !this._retryAttempt) || this.compacting;

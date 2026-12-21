@@ -1,4 +1,4 @@
-import { html, nothing, repeat } from "../ui/template.js";
+import { html, nothing } from "../ui/template.js";
 import { defineUiElements } from "../ui/registry.js";
 import { ChatPanelSession } from "./chat-panel-session.js";
 import { formatSessionLabel, formatTimestamp } from "./session-label.js";
@@ -120,7 +120,7 @@ export abstract class ChatPanelHistory extends ChatPanelSession {
     return html`
       <div class="wa-history-popup" role="dialog" tabindex="-1">
         <div class="wa-history-list">
-          ${repeat(sessions, (s) => s.id, (s) => html`
+          ${sessions.map((s) => html`
             <div
               class="wa-history-row"
               data-session-id=${s.id}

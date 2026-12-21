@@ -1,5 +1,5 @@
 import { Component } from "../ui/component.js";
-import { html, nothing, unsafeHTML } from "../ui/template.js";
+import { html, nothing } from "../ui/template.js";
 import { AuditEntry, RenderableBlock, DataSourceProvider, ToolRenderer, AttachmentChip, readAttachmentChips, parseSavedOutput } from "@cuatoi/web-agent-core";
 import { renderBlocks } from "../ui-blocks/renderer/block-renderer.js";
 import { BlockRendererRegistry } from "../ui-blocks/renderer/types.js";
@@ -274,7 +274,7 @@ export class AgentMessageView extends Component {
         ${this._parts.length > 0
           ? this._parts.map((part, i) => {
               if (part.kind === "text")
-                return html`<div class="content" data-part-idx=${i}>${unsafeHTML(part.html ?? sanitize(part.text))}</div>`;
+                return html`<div class="content" data-part-idx=${i} .innerHTML=${part.html ?? sanitize(part.text)}></div>`;
               if (part.kind === "block")
                 return html`<div class="blocks-container" data-part-idx=${i}>${this._blockNode(part.block)}</div>`;
               if (part.kind === "compaction") {
@@ -364,9 +364,14 @@ export class AgentMessageView extends Component {
               return html`
                 <div class="tool-step" title="${a?.name ?? ""}">
                   <span class="tool-step-icon" aria-hidden="true">⚙</span>
-                  <span class=${wrapPhrase ? "tool-step-phrase wrap-phrase" : "tool-step-phrase"}
-                    >${customHtml ? unsafeHTML(customHtml) : phrase}</span
-                  >
+                  ${customHtml
+                    ? html`<span
+                        class=${wrapPhrase ? "tool-step-phrase wrap-phrase" : "tool-step-phrase"}
+                        .innerHTML=${customHtml}
+                      ></span>`
+                    : html`<span class=${wrapPhrase ? "tool-step-phrase wrap-phrase" : "tool-step-phrase"}
+                        >${phrase}</span
+                      >`}
                 </div>
                 ${imgs.length > 0
                   ? html`<div class="tool-image-strip">

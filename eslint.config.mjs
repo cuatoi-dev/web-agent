@@ -137,6 +137,28 @@ export default tseslint.config(
     },
   },
   {
+    // The packages that render use no lit-html directive. A host built with
+    // Module Federation can share `lit-html` and `lit-html/directives/*` as
+    // separate modules, so a directive may come from another copy of lit-html
+    // than the `html` and `render` that use it. lit-html 1 then prints the
+    // directive's source as text. Bind a property instead (`.innerHTML=${…}`
+    // for trusted HTML, `list.map(…)` for a list).
+    files: [
+      "packages/web-agent-lit/src/**/*.ts",
+      "packages/web-agent-vfs/src/**/*.ts",
+      "packages/web-agent-charting/src/**/*.ts",
+    ],
+    ignores: ["**/*.d.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["lit-html/directives/*", "lit/directives/*", "lit-html/directive.js", "lit/directive.js"],
+          message: "Do not use a lit-html directive in a package: a host may share directives apart from lit-html. Bind a property instead, for example .innerHTML=${html} or list.map().",
+        }],
+      }],
+    },
+  },
+  {
     // web-agent-core is the agent loop and must stay free of UI and rendering
     // libraries — that is the whole point of the one-core-plus-enhancements
     // layout in AGENTS.md. This replaces bundle-guard.test.ts, which walked

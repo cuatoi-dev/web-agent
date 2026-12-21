@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { html, svg, render, repeat } from "./template.js";
+import { html, svg, render } from "./template.js";
 
 describe("lit-html seam (template.ts)", () => {
   it("exports html, svg, and render as functions", () => {
@@ -28,18 +28,4 @@ describe("lit-html seam (template.ts)", () => {
     expect(fired).toBe(true);
   });
 
-  it("repeat keeps each keyed DOM node's identity across a reorder", () => {
-    const div = document.createElement("div");
-    const list = (items: string[]) =>
-      html`<ul>${repeat(items, (item) => item, (item) => html`<li>${item}</li>`)}</ul>`;
-
-    render(list(["a", "b", "c"]), div);
-    const [liA, liB] = Array.from(div.querySelectorAll("li"));
-
-    render(list(["c", "a", "b"]), div);
-    const reordered = Array.from(div.querySelectorAll("li"));
-    expect(reordered.map((li) => li.textContent)).toEqual(["c", "a", "b"]);
-    expect(reordered[1]).toBe(liA);
-    expect(reordered[2]).toBe(liB);
-  });
 });

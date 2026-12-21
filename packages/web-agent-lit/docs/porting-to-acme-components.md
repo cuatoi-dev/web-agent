@@ -458,10 +458,8 @@ Two files define the template layer, and a port either reuses them or
 reimplements them:
 
 - **`src/ui/template.ts`** — the seam every UI module imports through. It
-  re-exports `html`, `svg`, `render` and `nothing` from `lit-html`,
-  `unsafeHTML` from `lit-html/directives/unsafe-html.js`, `live` from
-  `lit-html/directives/live.js` and `repeat` from
-  `lit-html/directives/repeat.js`.
+  re-exports `html`, `svg`, `render` and `nothing` from `lit-html`, and no
+  directive.
 - **`src/ui/component.ts`** — a minimal `Component` base class:
   - `Component` is `abstract`, extends `HTMLElement`; subclasses implement
     `template()`; updates are batched through `requestUpdate()` →

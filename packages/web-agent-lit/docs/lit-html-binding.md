@@ -23,33 +23,37 @@ The binding only uses the following lit-html API surface:
 | `html` tag function | Yes | Yes | Yes |
 | `svg` tag function | Yes | Yes | Yes |
 | `render(result, container)` | Yes | Yes | Yes |
-| `unsafeHTML` directive | Yes | Yes | Yes |
 | `.prop=${val}` property binding | Yes | Yes | Yes |
 | `@event=${fn}` event binding | Yes | Yes | Yes |
 | `?attr=${bool}` boolean attr | Yes | Yes | Yes |
-| `repeat` directive | Yes | Yes | Yes |
-| `live` directive | Yes | Yes | re-exported, not used |
-| Other directives / sentinels | Yes | Yes | not used |
+| `nothing` sentinel | Yes | Yes | Yes |
+| Any directive (`unsafeHTML`, `repeat`, `live`, …) | Yes | Yes | **not used** |
 | Cross-boundary `TemplateResult` | varies | varies | not used |
 
-The seam in `src/ui/template.ts` re-exports seven symbols: `html`, `svg`,
-`render` and `nothing` from `lit-html`; `unsafeHTML` from
-`lit-html/directives/unsafe-html.js`; `live` from
-`lit-html/directives/live.js`; and `repeat` from
-`lit-html/directives/repeat.js`:
+The seam in `src/ui/template.ts` re-exports four symbols from `lit-html`:
+`html`, `svg`, `render` and `nothing`:
 
 ```ts
 // src/ui/template.ts
 export { html, svg, render, nothing } from "lit-html";
-export { unsafeHTML } from "lit-html/directives/unsafe-html.js";
-export { live } from "lit-html/directives/live.js";
-export { repeat } from "lit-html/directives/repeat.js";
 ```
 
-Seven exported symbols — `html`, `svg`, `render`, `nothing`, `unsafeHTML`,
-`live` and `repeat` — and no others. The rest of the binding imports from this
-seam. The package entry re-exports four of them (`html`, `svg`, `render` and
-`nothing`, `src/index.ts`); the other three are on the `ui/template` subpath.
+The rest of the binding imports from this seam, and the package entry
+re-exports the same four symbols. The binding uses **no lit-html directive**.
+A host built with Module Federation can share `lit-html` and
+`lit-html/directives/*` as separate modules. A directive can then come from a
+different copy of lit-html than the `html` and `render` that use it, and
+lit-html 1 renders the directive's source as text. So the binding uses plain
+bindings instead:
+
+- Trusted, sanitized HTML is set with a `.innerHTML=${…}` property binding on
+  an element that has no other children.
+- A list is rendered with `list.map(…)`. The message list gives each role its
+  own wrapper template, so a row whose role changes is built again instead of
+  reused.
+
+A lint rule (`no-restricted-imports`) rejects any `lit-html/directives/*`
+import in the packages that render.
 **No runtime adapter code is needed** — the binding is a build-time alias
 that points every `import … from "lit-html"` in the bundle at the version
 your host provides.

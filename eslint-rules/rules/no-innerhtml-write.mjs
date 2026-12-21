@@ -7,7 +7,8 @@
 // DOM under Lit's control. Lit keeps a record of the nodes it created, so after
 // the write the next re-render patches against a tree that is no longer there
 // and the widget breaks. The fix is to render the markup through the template,
-// with `unsafeHTML(sanitized)` when the string is trusted HTML.
+// with a `.innerHTML=${sanitized}` property binding on an element that has
+// no other children, when the string is trusted HTML.
 //
 // The rule applies only to a file that imports `html` from `lit`, `lit-html` or
 // a `ui/template` module. A plain `innerHTML` write elsewhere — for example a
@@ -45,7 +46,7 @@ export default {
     },
     messages: {
       write:
-        "Render HTML through the template (unsafeHTML(sanitized)), not innerHTML.",
+        "Render HTML through the template (a .innerHTML=${sanitized} binding), not an innerHTML write.",
     },
   },
   create(context) {
