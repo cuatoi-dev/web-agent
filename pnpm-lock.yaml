@@ -481,8 +481,8 @@ importers:
         specifier: 3.3.2
         version: 3.3.2
       lit-html-v1:
-        specifier: npm:lit-html@1.4.1
-        version: lit-html@1.4.1
+        specifier: npm:lit-html@1.0.0
+        version: lit-html@1.0.0
       typescript:
         specifier: ^5.5
         version: 5.9.3
@@ -2574,6 +2574,9 @@ packages:
 
   lit-element@4.2.2:
     resolution: {integrity: sha512-aFKhNToWxoyhkNDmWZwEva2SlQia+jfG0fjIWV//YeTaWrVnOxD89dPKfigCUspXFmjzOEUQpOkejH5Ly6sG0w==}
+
+  lit-html@1.0.0:
+    resolution: {integrity: sha512-oeWlpLmBW3gFl7979Wol2LKITpmKTUFNn7PnFbh6YNynF61W74l6x5WhwItAwPRSATpexaX1egNnRzlN4GOtfQ==}
 
   lit-html@1.4.1:
     resolution: {integrity: sha512-B9btcSgPYb1q4oSOb/PrOT6Z/H+r6xuNzfH4lFli/AWhYwdtrgQkQWBbIc6mdnf6E2IL3gDXdkkqNktpU0OZQA==}
@@ -5884,6 +5887,8 @@ snapshots:
       '@lit-labs/ssr-dom-shim': 1.5.1
       '@lit/reactive-element': 2.1.2
       lit-html: 3.3.2
+
+  lit-html@1.0.0: {}
 
   lit-html@1.4.1: {}
 

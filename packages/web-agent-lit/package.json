@@ -90,7 +90,7 @@
   },
   "devDependencies": {
     "@types/node": "20.19.40",
-    "lit-html-v1": "npm:lit-html@1.4.1",
+    "lit-html-v1": "npm:lit-html@1.0.0",
     "lit-html": "3.3.2",
     "typescript": "^5.5",
     "vitest": "^1.6",

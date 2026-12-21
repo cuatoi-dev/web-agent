@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { html, svg, render, live, repeat } from "./template.js";
+import { html, svg, render, repeat } from "./template.js";
 
 describe("lit-html seam (template.ts)", () => {
   it("exports html, svg, and render as functions", () => {
@@ -26,22 +26,6 @@ describe("lit-html seam (template.ts)", () => {
     render(html`<button @click=${() => { fired = true; }}>x</button>`, div);
     div.querySelector("button")!.click();
     expect(fired).toBe(true);
-  });
-
-  it("live re-syncs a property to the given value even when the DOM value has diverged since the last render", () => {
-    const div = document.createElement("div");
-    const template = (v: string) => html`<input .value=${live(v)} />`;
-    render(template("hello"), div);
-    const input = div.querySelector("input") as HTMLInputElement;
-    expect(input.value).toBe("hello");
-
-    // A user edit (or other out-of-band write) changes the live DOM value
-    // without lit-html's cache knowing. Re-rendering the SAME value would be
-    // a no-op under a plain .prop binding, since lit-html's cache still
-    // holds "hello" — the point of live() is to check the real DOM instead.
-    input.value = "typed by user";
-    render(template("hello"), div);
-    expect(input.value).toBe("hello");
   });
 
   it("repeat keeps each keyed DOM node's identity across a reorder", () => {

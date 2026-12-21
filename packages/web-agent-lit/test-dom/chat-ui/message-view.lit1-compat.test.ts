@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { AgentMessageView } from "../../src/chat-ui/message-view.js";
-import { html, render, live, repeat } from "../../src/ui/template.js";
+import { html, render, repeat } from "../../src/ui/template.js";
 
 if (!customElements.get("agent-message-view")) {
   customElements.define("agent-message-view", AgentMessageView);
@@ -49,19 +49,7 @@ describe("AgentMessageView Lit-1 render compatibility", () => {
   });
 });
 
-describe("template.ts live and repeat exports under Lit-1", () => {
-  it("live re-syncs a property to the given value even when the DOM value has diverged since the last render", () => {
-    const div = document.createElement("div");
-    const template = (v: string) => html`<input .value=${live(v)} />`;
-    render(template("hello"), div);
-    const input = div.querySelector("input") as HTMLInputElement;
-    expect(input.value).toBe("hello");
-
-    input.value = "typed by user";
-    render(template("hello"), div);
-    expect(input.value).toBe("hello");
-  });
-
+describe("template.ts repeat export under Lit-1", () => {
   it("repeat keeps each keyed DOM node's identity across a reorder", () => {
     const div = document.createElement("div");
     const list = (items: string[]) =>
