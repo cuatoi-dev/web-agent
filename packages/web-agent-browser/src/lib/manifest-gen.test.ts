@@ -107,14 +107,11 @@ describe("deriveHosts", () => {
   });
 
   it("the fallback endpoint's host matches PRESET_ENTRIES (drift guard)", () => {
-    const fallbackHost = new URL(FALLBACK_ENDPOINTS[0]).host;
-    const presetHost = new URL(PRESET_ENTRIES[0].endpoint).host;
-    expect(fallbackHost).toBe(presetHost);
+    expect(FALLBACK_ENDPOINTS).toEqual(PRESET_ENTRIES.map((p) => p.endpoint));
   });
 
-  it("no models uses the preset fallback endpoint origin", () => {
-    const result = deriveHosts([], []);
-    expect(result).toEqual(["http://localhost/*"]);
+  it("no models uses the preset fallback endpoint origins", () => {
+    expect(deriveHosts([], [])).toEqual(deriveHosts(PRESET_ENTRIES, []));
   });
 
   it("derived host_permissions entry and originPattern produce the same pattern for the same endpoint", () => {

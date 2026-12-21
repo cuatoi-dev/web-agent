@@ -153,9 +153,9 @@ The default entries are:
 
 | ID | Label |
 |---|---|
-| `anthropic-sonnet` | Sonnet |
-| `openai-sonnet` | GPT-6.2 Sol |
-| `gemini-flash` | Gemini Flash |
+| `anthropic-sonnet` | Claude Sonnet 5.5 |
+| `openai-terra` | GPT-6.1 Terra |
+| `gemini-helium` | Gemini 4 Helium |
 
 The build gives the extension permission to reach the origin of every
 `endpoint`, on every port. For example, `https://llm.acme.com:8443/v1` becomes

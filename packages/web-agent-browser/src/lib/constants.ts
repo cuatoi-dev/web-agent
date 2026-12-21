@@ -92,8 +92,10 @@ export const IN_PAGE_SESSION_NAMESPACE = "web-agent-extension-page";
 export const IN_PAGE_SYSTEM_PROMPT =
   "You are an assistant inside the current web page. You operate the current page only and cannot change pages; if the user needs a different page, ask them to switch to it. Keep replies precise, concise, and helpful.";
 
-/** The base of the team gateway, used to build the ready-made entries. */
-export const GATEWAY_BASE = "http://localhost:30000";
+/** The vendors' own API bases, used to build the ready-made entries. */
+export const OPENAI_BASE = "https://api.openai.com";
+export const ANTHROPIC_BASE = "https://api.anthropic.com";
+export const GEMINI_BASE = "https://generativelanguage.googleapis.com";
 
 /** A fresh install follows the operating system. User decision, 2026-08-18. */
 export const DEFAULT_THEME: ThemePreference = "auto";

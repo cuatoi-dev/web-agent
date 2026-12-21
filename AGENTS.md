@@ -71,3 +71,16 @@ git config core.hooksPath .githooks
   specifier.
 - **Run `pnpm` commands only from this folder**, so there is exactly one
   `pnpm-lock.yaml`.
+
+## Publishing to npm
+
+Publish every package from this folder with `pnpm -r publish --access public`.
+pnpm replaces each `workspace:` dependency with the real version number.
+
+- **Bump a version only when the maintainer asks for it.** The first release
+  is `0.1.0`. A bump is a patch bump (`0.1.0` → `0.1.1`) unless the maintainer
+  asks for a minor or a major bump.
+- **Publish with the `latest` dist-tag**, which is the default. Add the `lts`
+  tag only when the maintainer asks for it.
+- **Run `pnpm -r publish --access public --dry-run` first**, and read its
+  output before you publish.

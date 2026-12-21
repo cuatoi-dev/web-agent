@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, it, expect, vi } from "vitest";
+import { PRESET_ENTRIES } from "./presets";
 import { createIdbKeyVault, KEY_VAULT_PREFIX } from "./key-vault";
 import {
   brandDefaultKey,
@@ -194,11 +195,11 @@ describe("model-store", () => {
     expect(entries[4].kind).toBe("custom");
   });
 
-  it("listModels with EMPTY_BRAND returns the 3 PRESET_ENTRIES refs with vision: true and provider Gateway", () => {
+  it("listModels with EMPTY_BRAND returns one brand entry per PRESET_ENTRIES item, carrying its vision and provider", () => {
     const entries = listModels(EMPTY_BRAND, EMPTY_MODEL_STORE);
-    expect(entries.map((e) => e.ref)).toEqual(["brand:anthropic-sonnet", "brand:openai-sonnet", "brand:gemini-flash"]);
-    expect(entries.every((e) => e.vision)).toBe(true);
-    expect(entries.every((e) => e.provider.name === "Gateway")).toBe(true);
+    expect(entries.map((e) => e.ref)).toEqual(PRESET_ENTRIES.map((p) => `brand:${p.id}`));
+    expect(entries.map((e) => e.vision)).toEqual(PRESET_ENTRIES.map((p) => p.vision));
+    expect(entries.map((e) => e.provider.name)).toEqual(PRESET_ENTRIES.map((p) => p.provider));
   });
 
   it("resolveDefault handles stored default, disabled, null default, and all-disabled", () => {

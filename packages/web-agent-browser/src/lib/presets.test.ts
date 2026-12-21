@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-import { GATEWAY_BASE } from "./constants";
 import { PRESET_ENTRIES } from "./presets";
 
 describe("PRESET_ENTRIES", () => {
@@ -8,10 +7,9 @@ describe("PRESET_ENTRIES", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("every preset endpoint is an absolute URL on the gateway", () => {
-    const gatewayOrigin = new URL(GATEWAY_BASE).origin;
+  it("every preset endpoint is an absolute https URL", () => {
     for (const entry of PRESET_ENTRIES) {
-      expect(new URL(entry.endpoint).origin).toBe(gatewayOrigin);
+      expect(new URL(entry.endpoint).protocol).toBe("https:");
     }
   });
 

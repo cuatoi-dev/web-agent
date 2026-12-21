@@ -1,4 +1,5 @@
 import { describe, expect, it, afterEach, vi } from "vitest";
+import { PRESET_ENTRIES } from "./presets";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -793,20 +794,14 @@ describe("compileBrand", () => {
   it("compiles the default model entries with public endpoints and no apiKey", () => {
     const brand = compileBrand(BRAND_DIR);
     const models = brand.models as { id: string; label: string; endpoint: string; model: string; provider?: string; vision?: boolean; apiKey?: string }[];
-    expect(models.map((entry) => entry.id)).toEqual(["anthropic-sonnet", "openai-sonnet", "gemini-flash"]);
-    expect(models.map((entry) => entry.label)).toEqual(["Sonnet", "GPT-6.2 Sol", "Gemini Flash"]);
     for (const entry of models) {
       expect(Object.keys(entry).sort()).toEqual(["endpoint", "id", "label", "model", "provider", "vision", "wireFormat"]);
       expect(entry.apiKey).toBeUndefined();
       expect(entry.endpoint).not.toMatch(/localhost|30000/);
     }
-    expect(models.map((e) => [e.provider, e.vision])).toEqual([["Anthropic", true], ["OpenAI", true], ["Google", true]]);
-    expect(models[0].endpoint).toBe("https://api.anthropic.com");
-    expect(models[0].model).toBe("claude-sonnet-5-5");
-    expect(models[1].endpoint).toBe("https://api.openai.com/v1");
-    expect(models[1].model).toBe("gpt-6.2-sol");
-    expect(models[2].endpoint).toBe("https://generativelanguage.googleapis.com");
-    expect(models[2].model).toBe("gemini-3.8-flash");
+    // The shipped brand lists the same models as the built-in fallback, so an
+    // extension built with or without model.yml offers the same choices.
+    expect(models).toEqual(PRESET_ENTRIES);
   });
 
   it("compiles the dev fixture brand with claude-sonnet-5-5 and gateway keys", () => {

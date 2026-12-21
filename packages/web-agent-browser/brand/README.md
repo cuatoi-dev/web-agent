@@ -310,9 +310,9 @@ The default entries are:
 
 | ID | Label | Provider | Vision |
 |---|---|---|---|
-| `anthropic-sonnet` | Sonnet | Anthropic | true |
-| `openai-sonnet` | GPT-6.2 Sol | OpenAI | true |
-| `gemini-flash` | Gemini Flash | Google | true |
+| `anthropic-sonnet` | Claude Sonnet 5.5 | Anthropic | true |
+| `openai-terra` | GPT-6.1 Terra | OpenAI | true |
+| `gemini-helium` | Gemini 4 Helium | Google | true |
 
 The first entry in `models` is the default for a fresh profile with no saved settings.
 If `model.yml` is absent, the extension falls back to its built-in model list.

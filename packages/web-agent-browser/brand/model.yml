@@ -20,23 +20,23 @@
 #     "/v1beta/models/{model}:generateContent", so NO "/v1" suffix.
 models:
   - id: anthropic-sonnet
-    label: "Sonnet"
+    label: "Claude Sonnet 5.5"
     endpoint: "https://api.anthropic.com"
     wireFormat: anthropic
     model: claude-sonnet-5-5
     provider: Anthropic
     vision: true
-  - id: openai-sonnet
-    label: "GPT-6.2 Sol"
+  - id: openai-terra
+    label: "GPT-6.1 Terra"
     endpoint: "https://api.openai.com/v1"
     wireFormat: openai
-    model: gpt-6.2-sol
+    model: gpt-6.1-terra
     provider: OpenAI
     vision: true
-  - id: gemini-flash
-    label: "Gemini Flash"
+  - id: gemini-helium
+    label: "Gemini 4 Helium"
     endpoint: "https://generativelanguage.googleapis.com"
     wireFormat: gemini
-    model: gemini-3.8-flash
+    model: gemini-4-helium
     provider: Google
     vision: true
