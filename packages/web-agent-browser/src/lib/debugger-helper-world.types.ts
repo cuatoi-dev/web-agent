@@ -67,6 +67,10 @@ export interface HelperWorlds {
   ): Promise<{ ok: true; value: T } | { ok: false; error: string }>;
   /** DOM.scrollIntoViewIfNeeded + DOM.getBoxModel, in viewport CSS pixels. */
   centre(tabId: number, ref: string): Promise<{ ok: true; x: number; y: number } | { ok: false; error: string }>;
+  /** DOM.getBoxModel + DOM.scrollIntoViewIfNeeded on the corner rect, in
+   *  viewport CSS pixels. The point is 5 CSS px inside the border box's
+   *  bottom-right corner — the browser's resize grip for `resize: both`. */
+  corner(tabId: number, ref: string): Promise<{ ok: true; x: number; y: number } | { ok: false; error: string }>;
   /** DOM.getBoxModel's content quad plus the layout-viewport scroll. */
   box(
     tabId: number,

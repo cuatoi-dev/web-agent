@@ -199,6 +199,41 @@ describe("hitTest", () => {
     expect(seen).toEqual({ x: 206, y: 102 });
   });
 
+  function cornerSetup(r: DOMRect) {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    el.getBoundingClientRect = () => r;
+    const seen: { x: number; y: number }[] = [];
+    doc.elementsFromPoint = (x: number, y: number) => {
+      seen.push({ x, y });
+      return [el];
+    };
+    doc.elementFromPoint = () => el;
+    return { el, seen };
+  }
+
+  it('tests the bottom-right corner point for at: "bottom-right"', () => {
+    const { el, seen } = cornerSetup({ left: 100, top: 50, right: 300, bottom: 150, width: 200, height: 100, x: 100, y: 50, toJSON() {} });
+    expect(hitTest(el, "bottom-right")).toEqual({ covered: false });
+    expect(seen[0]).toEqual({ x: 295, y: 145 });
+  });
+
+  it("clamps the corner inset to 3 px on a 6 × 6 box", () => {
+    const { el, seen } = cornerSetup({ left: 0, top: 0, right: 6, bottom: 6, width: 6, height: 6, x: 0, y: 0, toJSON() {} });
+    expect(hitTest(el, "bottom-right")).toEqual({ covered: false });
+    expect(seen[0]).toEqual({ x: 3, y: 3 });
+  });
+
+  it("reports a covering element at the corner point", () => {
+    const { el } = cornerSetup({ left: 100, top: 50, right: 300, bottom: 150, width: 200, height: 100, x: 100, y: 50, toJSON() {} });
+    const overlay = document.createElement("button");
+    overlay.setAttribute("role", "menuitem");
+    overlay.textContent = "Delete";
+    document.body.append(overlay);
+    hitIs(overlay);
+    expect(hitTest(el, "bottom-right")).toEqual({ covered: true, desc: 'menuitem "Delete"' });
+  });
+
   it("walks from the document hit into an open shadow root to find a target inside it", () => {
     const host = document.createElement("div");
     const root = host.attachShadow({ mode: "open" });

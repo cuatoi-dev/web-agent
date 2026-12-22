@@ -404,6 +404,46 @@ export function createHelperWorlds(session: DebuggerSession, loadSource?: () => 
     };
   }
 
+  async function corner(tabId: number, ref: string): Promise<{ ok: true; x: number; y: number } | { ok: false; error: string }> {
+    const r = resolve(tabId, ref);
+    if (!r.ok) return r;
+    const { at } = r;
+    const read = async (): Promise<{ width: number; height: number; border: number[] } | undefined> => {
+      let model: unknown;
+      try {
+        model = await session.send(tabId, "DOM.getBoxModel", { backendNodeId: at.backendNodeId }, at.sessionId);
+      } catch {
+        return undefined;
+      }
+      const m = isRecord(model) && isRecord(model.model) ? model.model : undefined;
+      const border = m && Array.isArray(m.border) ? (m.border as number[]) : undefined;
+      const width = m && typeof m.width === "number" ? m.width : undefined;
+      const height = m && typeof m.height === "number" ? m.height : undefined;
+      if (!m || !border || border.length < 8 || width === undefined || height === undefined) return undefined;
+      return { width, height, border };
+    };
+    const before = await read();
+    if (!before) return { ok: false, error: STALE_REF(ref) };
+    const inset = Math.min(5, Math.floor(before.width / 2), Math.floor(before.height / 2));
+    try {
+      await session.send(
+        tabId,
+        "DOM.scrollIntoViewIfNeeded",
+        {
+          backendNodeId: at.backendNodeId,
+          rect: { x: before.width - inset - 1, y: before.height - inset - 1, width: inset + 1, height: inset + 1 },
+        },
+        at.sessionId,
+      );
+    } catch {
+      return { ok: false, error: STALE_REF(ref) };
+    }
+    const after = await read();
+    if (!after) return { ok: false, error: STALE_REF(ref) };
+    const offset = await frameOffset(tabId, at.sessionId);
+    return { ok: true, x: after.border[4] - inset + offset.x, y: after.border[5] - inset + offset.y };
+  }
+
   async function box(
     tabId: number,
     ref: string,
@@ -455,5 +495,5 @@ export function createHelperWorlds(session: DebuggerSession, loadSource?: () => 
   session.onFrameNavigated((tabId, sessionId, frameId) => { forgetFrame(tabId, sessionId, frameId); });
 
   const screenshot = createScreenshotBridge(session, { context, resolve }, STALE_REF);
-  return { source, parseRef, resolve, frameChain, frameChainAt, call, callOnDocument, centre, box, forget, forgetFrame, ...screenshot };
+  return { source, parseRef, resolve, frameChain, frameChainAt, call, callOnDocument, centre, corner, box, forget, forgetFrame, ...screenshot };
 }

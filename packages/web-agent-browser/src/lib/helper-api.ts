@@ -81,14 +81,24 @@ function contentCenter(el: Element): { x: number; y: number } {
   };
 }
 
-/** What is painted at the click point (the content-box centre), used to warn
+/** The point 5 px inside the element's border box bottom-right corner, in
+ *  this frame's coordinates — the browser's resize grip for `resize: both`.
+ *  The inset is clamped so a box smaller than 10 px keeps the point inside. */
+function cornerPoint(el: Element): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  const inset = Math.min(5, Math.floor(r.width / 2), Math.floor(r.height / 2));
+  return { x: r.right - inset, y: r.bottom - inset };
+}
+
+/** What is painted at the click point (the content-box centre, or the
+ *  bottom-right corner point when `at` is "bottom-right"), used to warn
  *  when a click may have landed on a covering element instead. Follows
  *  Playwright 1.58.2's InjectedScript.expectHitTarget rule (Apache-2.0),
  *  reimplemented here: collect the target's roots outward to the document,
  *  hit-test from the document inward, then walk up through slots, parents and
  *  shadow hosts. A null hit (outside the viewport) is not covered. */
-export function hitTest(el: Element): HitTestResult {
-  const { x, y } = contentCenter(el);
+export function hitTest(el: Element, at?: "bottom-right"): HitTestResult {
+  const { x, y } = at === "bottom-right" ? cornerPoint(el) : contentCenter(el);
   const view = el.ownerDocument.defaultView ?? window;
 
   // 1. Collect the target's roots, from the target outward to the document.

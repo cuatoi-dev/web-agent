@@ -19,7 +19,7 @@ export function createPageDragTool(
   return {
     name: "page_drag",
     description:
-      "Drag an element in a browser tab by its ref from page_snapshot, either onto another element (endRef) or by an offset in CSS pixels (dx/dy). Works for HTML drag-and-drop and for mouse drags such as sliders and sortable lists. Call read_tabs first and pass the tab ID it reports. An element with an \"ask\" interaction policy shows the user a confirm dialog first; an element with a \"block\" policy refuses. Needs start_debugging on the tab first.",
+      "Drag an element in a browser tab by its ref from page_snapshot, either onto another element (endRef) or by an offset in CSS pixels (dx/dy). Works for HTML drag-and-drop and for mouse drags such as sliders and sortable lists. startAt: \"bottom-right\" with dx/dy resizes an element marked (resizable) in page_snapshot. Call read_tabs first and pass the tab ID it reports. An element with an \"ask\" interaction policy shows the user a confirm dialog first; an element with a \"block\" policy refuses. Needs start_debugging on the tab first.",
     inputSchema: z.object({
       tabId: z.number().describe("The ID of the tab. Call read_tabs first and pass the ID it reports."),
       startRef: z.string().describe("A ref from page_snapshot: the element to drag."),
@@ -30,22 +30,27 @@ export function createPageDragTool(
       dx: z
         .number()
         .optional()
-        .describe("Move this many CSS pixels right (negative: left) from the centre of startRef. Give endRef, or dx/dy."),
+        .describe("Move this many CSS pixels right (negative: left) from the start point (see startAt). Give endRef, or dx/dy."),
       dy: z
         .number()
         .optional()
-        .describe("Move this many CSS pixels down (negative: up) from the centre of startRef."),
+        .describe("Move this many CSS pixels down (negative: up) from the start point (see startAt)."),
+      startAt: z
+        .enum(["center", "bottom-right"])
+        .optional()
+        .describe('Where the drag starts on startRef. "bottom-right" presses the bottom-right resize grip of an element with CSS resize, which page_snapshot marks (resizable). Absent means "center".'),
     }),
     summarize: (input) => {
       const tabIdText =
         typeof input.tabId === "number" || typeof input.tabId === "string" ? String(input.tabId) : "(none)";
       const startRef = typeof input.startRef === "string" ? input.startRef : "";
+      const suffix = input.startAt === "bottom-right" ? " from the bottom-right corner" : "";
       if (typeof input.endRef === "string" && input.endRef !== "") {
-        return `Drag [${startRef}] to [${input.endRef}] in tab #${tabIdText}`;
+        return `Drag [${startRef}] to [${input.endRef}]${suffix} in tab #${tabIdText}`;
       }
       const dx = typeof input.dx === "number" ? input.dx : 0;
       const dy = typeof input.dy === "number" ? input.dy : 0;
-      return `Drag [${startRef}] by ${dx}, ${dy} in tab #${tabIdText}`;
+      return `Drag [${startRef}] by ${dx}, ${dy}${suffix} in tab #${tabIdText}`;
     },
     execute: async (input) => {
       const tabId = Number(input.tabId);
@@ -54,6 +59,9 @@ export function createPageDragTool(
       const dx = typeof input.dx === "number" ? input.dx : undefined;
       const dy = typeof input.dy === "number" ? input.dy : undefined;
       const hasOffset = dx !== undefined || dy !== undefined;
+      const startAt = input.startAt === "bottom-right" ? "bottom-right" : "center";
+      const startPoint = (ref: string) =>
+        startAt === "bottom-right" ? helper.corner(tabId, ref) : helper.centre(tabId, ref);
 
       const gate = session.gate(tabId);
       if (!gate.ok) return { content: gate.error, isError: true };
@@ -107,12 +115,17 @@ export function createPageDragTool(
         }
       }
 
-      // centre() scrolls an element into view, so each hit test runs right
-      // after its own centre(), while that element is on screen.
-      const first = await helper.centre(tabId, startRef);
+      // centre()/corner() scrolls the start point into view, so each hit test
+      // runs right after its own startPoint(), while that point is on screen.
+      const first = await startPoint(startRef);
       if (!first.ok) return { content: first.error, isError: true };
       // A failed hit test never blocks the drag; it only omits the warning.
-      const hs = await helper.call<HitTestResult>(tabId, startRef, "hitTest");
+      const hs = await helper.call<HitTestResult>(
+        tabId,
+        startRef,
+        "hitTest",
+        startAt === "bottom-right" ? ["bottom-right"] : undefined,
+      );
 
       let target: { x: number; y: number } | undefined;
       let ht: Awaited<ReturnType<typeof helper.call<HitTestResult>>> | undefined;
@@ -124,7 +137,7 @@ export function createPageDragTool(
       }
 
       // Measuring endRef can scroll the source away, so measure it again.
-      const again = endRef ? await helper.centre(tabId, startRef) : first;
+      const again = endRef ? await startPoint(startRef) : first;
       if (!again.ok) return { content: again.error, isError: true };
       const from = { x: again.x, y: again.y };
       const to =
@@ -144,9 +157,10 @@ export function createPageDragTool(
         await options.recording?.resume(tabId);
       }
 
+      const suffix = startAt === "bottom-right" ? " from the bottom-right corner" : "";
       let text = endRef
-        ? `Dragged [${startRef}] ${ds.value.desc} to [${endRef}] ${dt?.desc ?? ""}.`
-        : `Dragged [${startRef}] ${ds.value.desc} by ${dx ?? 0}, ${dy ?? 0}.`;
+        ? `Dragged [${startRef}] ${ds.value.desc} to [${endRef}] ${dt?.desc ?? ""}${suffix}.`
+        : `Dragged [${startRef}] ${ds.value.desc} by ${dx ?? 0}, ${dy ?? 0}${suffix}.`;
       if (hs.ok && hs.value.covered) {
         text += ` Warning: [${startRef}] was covered by ${hs.value.desc}, so the drag may have started on that element instead.`;
       }

@@ -364,6 +364,91 @@ describe("createHelperWorlds — centre and box", () => {
   });
 });
 
+describe("createHelperWorlds — corner", () => {
+  const box200 = {
+    model: { content: [10, 20, 30, 20, 30, 40, 10, 40], border: [0, 0, 200, 0, 200, 100, 0, 100], width: 200, height: 100 },
+  };
+
+  it("corner scrolls the corner rect, reads the box twice, and returns the inset point", async () => {
+    const { api, session } = await startedSession({ "DOM.scrollIntoViewIfNeeded": {}, "DOM.getBoxModel": box200 });
+    const helper = createHelperWorlds(session, vi.fn().mockResolvedValue("SOURCE"));
+    const result = await helper.corner(1, "7");
+    expect(result).toEqual({ ok: true, x: 195, y: 95 });
+
+    const dom = api.sendCommand.mock.calls.filter((c) => String(c[1]).startsWith("DOM.") && c[1] !== "DOM.enable");
+    expect(dom.map((c) => c[1])).toEqual(["DOM.getBoxModel", "DOM.scrollIntoViewIfNeeded", "DOM.getBoxModel"]);
+    expect(dom[1][2]).toEqual({ backendNodeId: 7, rect: { x: 194, y: 94, width: 6, height: 6 } });
+  });
+
+  it("corner clamps the inset to 3 px for a 6 × 6 box", async () => {
+    const { api, session } = await startedSession({
+      "DOM.scrollIntoViewIfNeeded": {},
+      "DOM.getBoxModel": { model: { content: [0, 0, 6, 0, 6, 6, 0, 6], border: [0, 0, 6, 0, 6, 6, 0, 6], width: 6, height: 6 } },
+    });
+    const helper = createHelperWorlds(session, vi.fn().mockResolvedValue("SOURCE"));
+    expect(await helper.corner(1, "7")).toEqual({ ok: true, x: 3, y: 3 });
+    const scroll = api.sendCommand.mock.calls.find((c) => c[1] === "DOM.scrollIntoViewIfNeeded");
+    expect(scroll?.[2]).toMatchObject({ rect: { x: 2, y: 2, width: 4, height: 4 } });
+  });
+
+  it("corner reports the stale text when getBoxModel rejects, without scrolling", async () => {
+    const { api, session } = await startedSession({
+      "DOM.getBoxModel": () => {
+        throw new Error("Could not compute box model.");
+      },
+    });
+    const helper = createHelperWorlds(session, vi.fn().mockResolvedValue("SOURCE"));
+    expect(await helper.corner(1, "7")).toEqual({ ok: false, error: STALE_REF("7") });
+    expect(api.sendCommand.mock.calls.some((c) => c[1] === "DOM.scrollIntoViewIfNeeded")).toBe(false);
+  });
+
+  it("corner reports the stale text when scrollIntoViewIfNeeded rejects", async () => {
+    const { session } = await startedSession({
+      "DOM.getBoxModel": box200,
+      "DOM.scrollIntoViewIfNeeded": () => {
+        throw new Error("Node is detached from document");
+      },
+    });
+    const helper = createHelperWorlds(session, vi.fn().mockResolvedValue("SOURCE"));
+    expect(await helper.corner(1, "7")).toEqual({ ok: false, error: STALE_REF("7") });
+  });
+
+  it("corner reports the stale text when the second getBoxModel rejects", async () => {
+    let n = 0;
+    const { session } = await startedSession({
+      "DOM.scrollIntoViewIfNeeded": {},
+      "DOM.getBoxModel": () => {
+        n += 1;
+        if (n > 1) throw new Error("gone");
+        return box200;
+      },
+    });
+    const helper = createHelperWorlds(session, vi.fn().mockResolvedValue("SOURCE"));
+    expect(await helper.corner(1, "7")).toEqual({ ok: false, error: STALE_REF("7") });
+  });
+
+  it("corner adds the owner offset once for an out-of-process frame", async () => {
+    const { session } = await startedSession({
+      "DOM.scrollIntoViewIfNeeded": {},
+      "DOM.getFrameOwner": { backendNodeId: 100 },
+      "DOM.getBoxModel": (_p?: unknown, sId?: string) => {
+        if (sId === "S1") {
+          return { model: { content: [50, 60, 350, 60, 350, 360, 50, 360], border: [50, 60, 350, 60, 350, 360, 50, 360], width: 300, height: 300 } };
+        }
+        return { model: { content: [80, 150, 380, 150, 380, 450, 80, 450], border: [80, 150, 380, 150, 380, 450, 80, 450], width: 300, height: 300 } };
+      },
+    });
+    session.frames.applyEvent(1, undefined, "Target.attachedToTarget", {
+      sessionId: "S1",
+      targetInfo: { targetId: "T1", type: "iframe", url: "http://pay.test" },
+    });
+    session.frames.applyEvent(1, "S1", "Page.frameNavigated", { frame: { id: "F1", url: "http://pay.test" } });
+    session.frames.rememberRefs(1, [{ ref: "f1:7", sessionId: "S1", frameId: "F1" }]);
+    const helper = createHelperWorlds(session, vi.fn().mockResolvedValue("SOURCE"));
+    expect(await helper.corner(1, "f1:7")).toEqual({ ok: true, x: 425, y: 505 });
+  });
+});
+
 describe("createHelperWorlds — resolve and multi-frame", () => {
   it("resolves a frame ref to its child session", async () => {
     const { session } = await startedSession();

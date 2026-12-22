@@ -199,6 +199,15 @@ describe("pageToolPhrases — done lines", () => {
       .toBe('tesagent dragged the slider "Volume"');
   });
 
+  it("page_drag from the bottom-right corner keeps the same phrase", () => {
+    expect(
+      phraseFor("page_drag", {}, 'Dragged [4] slider "Volume" by 0, 300 from the bottom-right corner.'),
+    ).toBe('tesagent dragged the slider "Volume"');
+    expect(
+      phraseFor("page_drag", {}, 'Dragged [4] listitem "Task A" to [9] list "Done" from the bottom-right corner.'),
+    ).toBe('tesagent dragged the listitem "Task A" to the list "Done"');
+  });
+
   it("page_drag declined", () => {
     expect(
       phraseFor("page_drag", {}, 'Action "drag" on [5] "Task B" was not confirmed by the user; not performed.'),

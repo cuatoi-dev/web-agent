@@ -31,6 +31,7 @@ function fakeHelper(overrides: Partial<HelperWorlds> = {}): HelperWorlds {
     selectScreenshotTarget: vi.fn().mockRejectedValue(new Error("selectScreenshotTarget not stubbed")),
     highlightScreenshotRef: vi.fn().mockRejectedValue(new Error("highlightScreenshotRef not stubbed")),
     centre: vi.fn().mockRejectedValue(new Error("centre not stubbed")),
+    corner: vi.fn().mockRejectedValue(new Error("corner not stubbed")),
     box: vi.fn().mockRejectedValue(new Error("box not stubbed")),
     forget: vi.fn(),
     forgetFrame: vi.fn(),

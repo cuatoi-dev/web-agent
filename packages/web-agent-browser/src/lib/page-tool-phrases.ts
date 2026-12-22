@@ -121,7 +121,7 @@ export function pageToolPhrases(hostFor: (tabId: unknown) => string): Record<str
         const declined = declinedPhrase(outcomeSummary, agent);
         if (declined) return declined;
         if (failed) return `${agent} tried to drag an element`;
-        const to = /^Dragged \[[^\]]+\] (.+?) to \[[^\]]+\] (.+?)\.(?= Warning: |$)/.exec(outcomeSummary);
+        const to = /^Dragged \[[^\]]+\] (.+?) to \[[^\]]+\] (.+?)(?: from the bottom-right corner)?\.(?= Warning: |$)/.exec(outcomeSummary);
         const by = /^Dragged \[[^\]]+\] (.+?) by -?\d/.exec(outcomeSummary);
         const base = to
           ? `${agent} dragged ${describeThing(to[1].trim())} to ${describeThing(to[2].trim())}`

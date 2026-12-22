@@ -380,6 +380,29 @@ test.describe("pointer actions mock e2e — page_drag", () => {
     await context.close();
   });
 
+  test("resizes the tall resizable box from its bottom-right corner", async ({ context, extensionId }) => {
+    const { sitePage, panelPage } = await openFixture(context, extensionId, [...SETUP]);
+    const setup = await runPlan(panelPage, "Start debugging and take a snapshot.", 2);
+    const m = /- generic \(resizable\) \[ref=(\d+)\]\n *- StaticText "Tall box"/.exec(setup[1].text);
+    expect(m).not.toBeNull();
+    const ref = m![1];
+    const height = () =>
+      sitePage.evaluate(() => document.getElementById("tall-box")!.getBoundingClientRect().height);
+    const before = await height();
+
+    const results = await appendPlan(
+      panelPage,
+      [pageDrag({ startRef: ref, dy: 300, startAt: "bottom-right" })],
+      "Make the tall box 300 pixels taller.",
+      3,
+    );
+    expect(results[2].isError).toBe(false);
+    expect(results[2].text).toBe(`Dragged [${ref}] div "Tall box" by 0, 300 from the bottom-right corner.`);
+    expect(await height()).toBeGreaterThan(before);
+
+    await context.close();
+  });
+
   test("page_drag is in the agent editor's Tools picker", async ({ context, extensionId }) => {
     const page = await context.newPage();
     await openOptions(page, extensionId);

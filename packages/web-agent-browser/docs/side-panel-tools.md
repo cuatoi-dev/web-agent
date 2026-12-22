@@ -291,8 +291,15 @@ If the user pressed Cancel on Chrome's debugging bar, they return
     or `dx`/`dy`, not both.
   - `dx` (number, optional): Horizontal offset in CSS pixels (negative: left).
   - `dy` (number, optional): Vertical offset in CSS pixels (negative: up).
+  - `startAt` (`"center"` or `"bottom-right"`, optional): Where the drag
+    starts on `startRef`. The default is `"center"`. Use `"bottom-right"`
+    with `dx`/`dy` to resize an element that `page_snapshot` marks
+    `(resizable)`: the tool scrolls the corner into view and presses 5 CSS
+    pixels inside it.
 - **Returns**: `Dragged [<startRef>] <desc> to [<endRef>] <desc>.` or
-  `Dragged [<startRef>] <desc> by <dx>, <dy>.` Adds a `Warning:` sentence when
+  `Dragged [<startRef>] <desc> by <dx>, <dy>.` With `startAt: "bottom-right"`
+  the sentence ends `from the bottom-right corner.` before the final period
+  (for example `... by 0, 300 from the bottom-right corner.`). Adds a `Warning:` sentence when
   either element was covered at its drag or drop point. If the user declines
   confirmation, it returns (not an error)
   `Action "drag" on [<startRef>][ "<name>"] was not confirmed by the user; not performed.`

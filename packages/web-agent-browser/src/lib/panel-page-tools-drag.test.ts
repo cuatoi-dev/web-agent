@@ -48,6 +48,7 @@ function fakeHelper(overrides: Partial<HelperWorlds> = {}): HelperWorlds {
     selectScreenshotTarget: vi.fn().mockRejectedValue(new Error("selectScreenshotTarget not stubbed")),
     highlightScreenshotRef: vi.fn().mockRejectedValue(new Error("highlightScreenshotRef not stubbed")),
     centre: vi.fn().mockRejectedValue(new Error("centre not stubbed")),
+    corner: vi.fn().mockRejectedValue(new Error("corner not stubbed")),
     box: vi.fn().mockRejectedValue(new Error("box not stubbed")),
     forget: vi.fn(),
     forgetFrame: vi.fn(),
@@ -89,6 +90,13 @@ async function started(intercept = true) {
   return { api, session, sent, mouseEvents };
 }
 
+/** Like centres(), for the bottom-right corner start point. */
+function corners() {
+  return vi.fn<HelperWorlds["corner"]>((_tabId, ref) =>
+    Promise.resolve({ ok: true as const, x: ref === "4" ? 295 : 110, y: 1195 }),
+  );
+}
+
 /** Ref 4 is the source; every other ref is the drop target. */
 function centres() {
   return vi.fn<HelperWorlds["centre"]>((_tabId, ref) =>
@@ -109,13 +117,14 @@ async function setUp(replies: Record<string, unknown[]>, options: Partial<PanelP
   const s = await started(intercept);
   const call = callQueue(replies);
   const centre = centres();
+  const corner = corners();
   const tool = dragTool({
     debuggerSession: s.session,
-    helper: fakeHelper({ call: call as unknown as HelperWorlds["call"], centre }),
+    helper: fakeHelper({ call: call as unknown as HelperWorlds["call"], centre, corner }),
     ...options,
   });
   const run = (input: Record<string, unknown>) => tool.execute({ tabId: 1, ...input }, toolCtx());
-  return { ...s, call, centre, tool, run };
+  return { ...s, call, centre, corner, tool, run };
 }
 
 describe("page_drag", () => {
@@ -278,10 +287,77 @@ describe("page_drag", () => {
     expect(recording.resume).toHaveBeenCalledWith(1);
   });
 
+  it("drags by an offset from the bottom-right corner when startAt is bottom-right", async () => {
+    const t = await setUp({ describe: [SLIDER] });
+    expect(await t.run({ startRef: "4", dy: 300, startAt: "bottom-right" })).toEqual({
+      content: 'Dragged [4] slider "Volume" by 0, 300 from the bottom-right corner.',
+    });
+    expect(t.centre).not.toHaveBeenCalled();
+    expect(t.corner.mock.calls).toEqual([[1, "4"]]);
+    expect(helperCalls(t.call)).toEqual([
+      ["describe", "4", ["4"]],
+      ["hitTest", "4", ["bottom-right"]],
+    ]);
+    const press = t.mouseEvents().map(([, p]) => p).find((p) => p?.type === "mousePressed");
+    const release = t.mouseEvents().map(([, p]) => p).find((p) => p?.type === "mouseReleased");
+    expect(press).toMatchObject({ x: 295, y: 1195 });
+    expect(release).toMatchObject({ x: 295, y: 1495 });
+  });
+
+  it("drags onto endRef from the bottom-right corner and re-measures it", async () => {
+    const t = await setUp({ describe: [TASK_A, DONE] });
+    expect(await t.run({ startRef: "4", endRef: "9", startAt: "bottom-right" })).toEqual({
+      content: 'Dragged [4] listitem "Task A" to [9] list "Done" from the bottom-right corner.',
+    });
+    expect(helperCalls(t.call)).toEqual([
+      ["describe", "4", ["4"]],
+      ["describe", "9", ["9"]],
+      ["hitTest", "4", ["bottom-right"]],
+      ["hitTest", "9", undefined],
+    ]);
+    expect(t.corner.mock.calls).toEqual([[1, "4"], [1, "4"]]);
+    expect(t.centre.mock.calls).toEqual([[1, "9"], [1, "9"]]);
+  });
+
+  it("without startAt starts from centre() and never calls corner()", async () => {
+    const t = await setUp({ describe: [SLIDER] });
+    expect(await t.run({ startRef: "4", dx: 120 })).toEqual({ content: 'Dragged [4] slider "Volume" by 120, 0.' });
+    expect(t.centre.mock.calls).toEqual([[1, "4"]]);
+    expect(t.corner).not.toHaveBeenCalled();
+    expect(helperCalls(t.call)).toEqual([
+      ["describe", "4", ["4"]],
+      ["hitTest", "4", undefined],
+    ]);
+  });
+
+  it("treats an unknown startAt as center", async () => {
+    const t = await setUp({ describe: [SLIDER] });
+    expect(await t.run({ startRef: "4", dx: 120, startAt: "top-left" })).toEqual({
+      content: 'Dragged [4] slider "Volume" by 120, 0.',
+    });
+    expect(t.corner).not.toHaveBeenCalled();
+  });
+
+  it("returns a corner() failure as an error, with no mouse events", async () => {
+    const t = await setUp({ describe: [SLIDER] });
+    t.corner.mockResolvedValueOnce({ ok: false, error: "Ref 4 is no longer on the page. Take a new snapshot." });
+    expect(await t.run({ startRef: "4", dy: 300, startAt: "bottom-right" })).toEqual({
+      content: "Ref 4 is no longer on the page. Take a new snapshot.",
+      isError: true,
+    });
+    expect(t.mouseEvents()).toEqual([]);
+  });
+
   it("summarizes both forms", () => {
     const tool = dragTool({});
     expect(tool.summarize?.({ tabId: 3, startRef: "4", endRef: "9" })).toBe("Drag [4] to [9] in tab #3");
     expect(tool.summarize?.({ tabId: 3, startRef: "4", dx: 120 })).toBe("Drag [4] by 120, 0 in tab #3");
     expect(tool.summarize?.({ tabId: 3, startRef: "4", dy: -30 })).toBe("Drag [4] by 0, -30 in tab #3");
+    expect(tool.summarize?.({ tabId: 3, startRef: "4", dx: 120, startAt: "bottom-right" })).toBe(
+      "Drag [4] by 120, 0 from the bottom-right corner in tab #3",
+    );
+    expect(tool.summarize?.({ tabId: 3, startRef: "4", endRef: "9", startAt: "bottom-right" })).toBe(
+      "Drag [4] to [9] from the bottom-right corner in tab #3",
+    );
   });
 });
