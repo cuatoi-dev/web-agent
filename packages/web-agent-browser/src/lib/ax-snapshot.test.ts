@@ -216,6 +216,54 @@ describe("ax-snapshot", () => {
     expect(result).toMatchObject({ kind: "ok", text: "- RootWebArea" });
   });
 
+  describe("pointer targets", () => {
+    const render = (nodes: AxNode[], pointerTargets?: AxFrame["pointerTargets"], includeText?: string) =>
+      renderAxSnapshot({
+        frames: [{ refPrefix: "", frameId: "top", origin: "", nodes, ...(pointerTargets ? { pointerTargets } : {}) }],
+        ...(includeText === undefined ? {} : { includeText }),
+      });
+    const tabNodes: AxNode[] = [
+      { nodeId: "1", role: role("RootWebArea"), childIds: ["2"], backendDOMNodeId: 1 },
+      { nodeId: "2", role: role("generic"), name: { value: "" }, childIds: ["3"], backendDOMNodeId: 265 },
+      { nodeId: "3", role: { type: "internalRole", value: "StaticText" }, name: { value: "Name" }, backendDOMNodeId: 266 },
+    ];
+
+    it("prints a pointer target with its text one level deeper, and records its ref", () => {
+      expect(render(tabNodes, new Map([[265, { cursor: "pointer", resizable: false }]]))).toEqual({
+        kind: "ok",
+        text: '- RootWebArea [ref=1]\n  - generic (pointer) [ref=265]\n    - StaticText "Name"',
+        refs: [{ ref: "1", frameId: "top" }, { ref: "265", frameId: "top" }],
+      });
+    });
+
+    it.each([
+      [{ resizable: true }, "- generic (resizable) [ref=12]"],
+      [{ cursor: "move", resizable: true }, "- generic (move, resizable) [ref=12]"],
+    ])("labels %o", (target, text) => {
+      const nodes: AxNode[] = [{ nodeId: "1", role: role("generic"), backendDOMNodeId: 12 }];
+      expect(render(nodes, new Map([[12, target]]))).toMatchObject({ kind: "ok", text });
+    });
+
+    it("keeps a pointer line as the ancestor of an include_text match", () => {
+      const targets = new Map([[265, { cursor: "pointer", resizable: false }]]);
+      expect(render(tabNodes, targets, "name")).toEqual(render(tabNodes, targets));
+    });
+
+    it("prints every other node the same with and without the map", () => {
+      const nodes: AxNode[] = [
+        { nodeId: "1", role: role("RootWebArea"), childIds: ["2", "3", "4", "5", "6", "7"], backendDOMNodeId: 1 },
+        { nodeId: "2", role: role("link"), name: { value: "Home" }, backendDOMNodeId: 2 },
+        { nodeId: "3", role: role("button"), name: { value: "Apply" }, backendDOMNodeId: 3 },
+        { nodeId: "4", role: role("button"), name: { value: "" }, backendDOMNodeId: 4 },
+        { nodeId: "5", role: role("generic"), name: { value: "Card" }, backendDOMNodeId: 5 },
+        { nodeId: "6", role: { type: "internalRole", value: "StaticText" }, name: { value: "Text" }, backendDOMNodeId: 6 },
+        { nodeId: "7", ignored: true, role: role("none"), backendDOMNodeId: 7 },
+      ];
+      const targets = new Map([2, 3, 4, 5, 6, 7].map((id) => [id, { cursor: "pointer", resizable: true }] as const));
+      expect(render(nodes, targets)).toEqual(render(nodes));
+    });
+  });
+
   // Multi-frame tests
   it("prints an iframe line and its tree one level deeper", () => {
     const topNodes: AxNode[] = [

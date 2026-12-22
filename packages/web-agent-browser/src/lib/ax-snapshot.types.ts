@@ -29,6 +29,9 @@ export interface AxFrame {
   nodes: AxNode[];
   /** True when getFullAXTree failed or returned nothing for this frame. */
   unavailable?: boolean;
+  /** Unnamed elements a user can point at, by backendNodeId. Absent when
+   *  DOMSnapshot.captureSnapshot failed for this frame's target. */
+  pointerTargets?: Map<number, { cursor?: string; resizable: boolean }>;
   /** The `<iframe>` element that hosts this frame. Absent for the top frame. */
   owner?: {
     /** The refPrefix of the frame the `<iframe>` element itself lives in. */

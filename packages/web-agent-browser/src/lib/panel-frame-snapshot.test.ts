@@ -18,6 +18,32 @@ function fakeSession(
   } as unknown as DebuggerSession;
 }
 
+interface StyleRow { parent: number; backend: number; cursor?: string; resize?: string }
+
+/** A DOMSnapshot.captureSnapshot document: one row per DOM node, in node order.
+ *  Row 0 is #document, whose style list Chrome leaves empty. Any other row with
+ *  no cursor has no layout entry. */
+function styleReply(...docs: StyleRow[][]) {
+  const strings: string[] = [];
+  const indexOf = (s: string) => {
+    if (!strings.includes(s)) strings.push(s);
+    return strings.indexOf(s);
+  };
+  const documents = docs.map((rows) => {
+    const laidOut = rows.map((row, i) => ({ row, i })).filter(({ row, i }) => i === 0 || row.cursor !== undefined);
+    return {
+      nodes: { parentIndex: rows.map((r) => r.parent), backendNodeId: rows.map((r) => r.backend) },
+      layout: {
+        nodeIndex: laidOut.map(({ i }) => i),
+        styles: laidOut.map(({ row }) =>
+          row.cursor === undefined ? [] : [indexOf(row.cursor), indexOf(row.resize ?? "none")],
+        ),
+      },
+    };
+  });
+  return { documents, strings };
+}
+
 describe("collectAxFrames", () => {
   it("returns one frame for a page with no iframe", async () => {
     const session = fakeSession((method) => {
@@ -131,5 +157,93 @@ describe("collectAxFrames", () => {
     const bank = out.find((f) => f.frameId === "bank")!;
     expect(bank.refPrefix).toBe("f2:");
     expect(bank.owner?.refPrefix).toBe("f1:");
+  });
+});
+
+describe("collectAxFrames pointer targets", () => {
+  const DOCUMENT: StyleRow = { parent: -1, backend: 1 };
+
+  async function collect(snapshot: unknown) {
+    const session = fakeSession((method) => {
+      if (method === "Page.getFrameTree") {
+        return {
+          frameTree: {
+            frame: { id: "top", url: "http://a.test" },
+            childFrames: [{ frame: { id: "child", url: "http://a.test/inner" }, childFrames: [] }],
+          },
+        };
+      }
+      if (method === "DOM.getFrameOwner") return { backendNodeId: 42 };
+      if (method === "Accessibility.getFullAXTree") return { nodes: [{ nodeId: "1" }] };
+      if (method === "DOMSnapshot.captureSnapshot") return snapshot;
+      return {};
+    });
+    return { session, frames: await collectAxFrames(session, 1) };
+  }
+
+  it.each(["pointer", "move", "grab", "ew-resize"])("takes an element with cursor %s", async (cursor) => {
+    const { frames } = await collect(styleReply([DOCUMENT, { parent: 0, backend: 10, cursor }]));
+    expect(frames[0].pointerTargets).toEqual(new Map([[10, { cursor, resizable: false }]]));
+  });
+
+  it.each(["auto", "text", "grabbing"])("skips an element with cursor %s", async (cursor) => {
+    const { frames } = await collect(styleReply([DOCUMENT, { parent: 0, backend: 10, cursor }]));
+    expect(frames[0].pointerTargets).toEqual(new Map());
+  });
+
+  it("skips a child that only inherits the cursor, also through a node with no style", async () => {
+    const { frames } = await collect(
+      styleReply([
+        DOCUMENT,
+        { parent: 0, backend: 10, cursor: "pointer" },
+        { parent: 1, backend: 11, cursor: "pointer" },
+        { parent: 1, backend: 12 },
+        { parent: 3, backend: 13, cursor: "pointer" },
+        { parent: 1, backend: 14, cursor: "move" },
+      ]),
+    );
+    expect([...(frames[0].pointerTargets?.keys() ?? [])]).toEqual([10, 14]);
+  });
+
+  it("takes a resizable element, with a cursor only when the cursor rule matched", async () => {
+    const { frames } = await collect(
+      styleReply([
+        DOCUMENT,
+        { parent: 0, backend: 10, cursor: "auto", resize: "both" },
+        { parent: 0, backend: 11, cursor: "move", resize: "vertical" },
+      ]),
+    );
+    expect(frames[0].pointerTargets).toEqual(
+      new Map([
+        [10, { resizable: true }],
+        [11, { cursor: "move", resizable: true }],
+      ]),
+    );
+  });
+
+  it("captures once per target and gives same-process frames one map", async () => {
+    const { session, frames } = await collect(
+      styleReply(
+        [DOCUMENT, { parent: 0, backend: 10, cursor: "pointer" }],
+        [{ parent: -1, backend: 20 }, { parent: 0, backend: 21, cursor: "move" }],
+      ),
+    );
+    expect([...(frames[0].pointerTargets?.keys() ?? [])]).toEqual([10, 21]);
+    expect(frames[1].pointerTargets).toBe(frames[0].pointerTargets);
+    const captures = (session.send as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter(
+      (c) => c[1] === "DOMSnapshot.captureSnapshot",
+    );
+    expect(captures).toEqual([[1, "DOMSnapshot.captureSnapshot", { computedStyles: ["cursor", "resize"] }, undefined]]);
+  });
+
+  it.each([
+    ["rejects", new Error("boom")],
+    ["has no documents", {}],
+    ["has a malformed document", { documents: [{}], strings: [] }],
+  ])("returns the frames without targets when the capture %s", async (_label, snapshot) => {
+    const { frames } = await collect(snapshot);
+    expect(frames).toHaveLength(2);
+    expect(frames[0].nodes).toEqual([{ nodeId: "1" }]);
+    expect(frames.every((f) => !("pointerTargets" in f))).toBe(true);
   });
 });

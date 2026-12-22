@@ -243,6 +243,14 @@ If the user pressed Cancel on Chrome's debugging bar, they return
 - **Returns**: The accessibility tree text (up to 12,000 characters), or
   `The page has no accessible content.` Longer snapshots end with
   `(Snapshot cut at 12,000 characters. Pass scope with a ref, or include_text, to see more.)`.
+- **Pointer targets**: An unnamed element that a user can point at prints as
+  `- generic (<kind>) [ref=<id>]`, with its content one level deeper. `<kind>` is
+  the CSS cursor (`pointer`, `move`, `grab` or a `-resize` cursor), `resizable`
+  for an element with CSS `resize`, or both, for example `(move, resizable)`. An
+  element that only inherits its cursor has no line of its own. A target prints
+  even when it is off screen. An element that Chrome ignores in its
+  accessibility tree, such as some empty elements with no mouse listener, has
+  no line.
 - **Errors**:
   - Invalid `scope` shape: `Invalid ref "<ref>". Take a new snapshot and pass a ref it prints.`
   - Missing `scope` node: `Ref <ref> is not on the page. Take a new snapshot.`

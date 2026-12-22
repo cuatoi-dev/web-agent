@@ -621,4 +621,48 @@ test.describe("pointer actions mock e2e — page_click double-click and right-cl
 
     await context.close();
   });
+
+  test("unnamed pointer targets get refs that double-click and drag accept", async ({ context, extensionId }) => {
+    const worker = await getWorker(context);
+    const sitePage = await context.newPage();
+    await sitePage.goto(FIXTURE_URL);
+    const tabId = await getTabId(worker, FIXTURE_URL);
+
+    const panelPage = await openPanel(context, extensionId, tabId, [
+      { name: "start_debugging", input: {} },
+      { name: "page_snapshot", input: {} },
+    ]);
+    const snap = (await runPlan(panelPage, "Start debugging and snapshot.", 2))[1].text;
+
+    // A tab: its text is one level below its own line.
+    const tab = /^( *)- generic \(pointer\) \[ref=(\d+)\]\n\1 {2}- StaticText "Sheet One"$/m.exec(snap);
+    expect(tab).not.toBeNull();
+    // The span inside Sheet Two only inherits the cursor, so nothing is between
+    // the tab's line and its text.
+    expect(snap).toMatch(/^( *)- generic \(pointer\) \[ref=\d+\]\n\1 {2}- StaticText "Sheet Two"$/m);
+    const handle = /- group "Widget A" \[ref=\d+\]\n *- generic \(move\) \[ref=(\d+)\]/.exec(snap);
+    expect(handle).not.toBeNull();
+    // Below the fold of the inner scroll box.
+    expect(snap).toMatch(/- StaticText "Below the fold"\n *- generic \(move\) \[ref=\d+\]/);
+    // Parked at left: -9903px.
+    expect(snap).toMatch(/- generic \(pointer\) \[ref=\d+\]\n *- StaticText "Parked target"/);
+    expect(snap).toMatch(/- generic \(resizable\) \[ref=\d+\]\n *- StaticText "Tall box"/);
+
+    const results = await appendPlan(
+      panelPage,
+      [
+        { name: "page_click", input: { ref: tab![2], doubleClick: true } },
+        { name: "page_drag", input: { startRef: handle![1], dx: 152 } },
+      ],
+      "Double-click Sheet One, then drag the handle right.",
+      4,
+    );
+    expect(results[2]).toEqual({ tool: "page_click", text: `Double-clicked [${tab![2]}] div "Sheet One".`, isError: false });
+    await expect(sitePage.locator("#sheet-one input")).toBeVisible();
+    expect(results[3]).toEqual({ tool: "page_drag", text: `Dragged [${handle![1]}] div by 152, 0.`, isError: false });
+    await expect(sitePage.locator("#widget-status")).toHaveText("swaps: 1");
+    await expect(sitePage.locator("#widgets > .widget").first()).toHaveId("widget-b");
+
+    await context.close();
+  });
 });

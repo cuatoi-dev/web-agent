@@ -13,7 +13,8 @@ const SHOWN_PROPERTIES = ["level", "checked", "disabled", "expanded", "selected"
  *  role `listbox` (measured 2026-09-19), so it is in the list too. */
 const VALUE_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton", "slider", "listbox"]);
 
-/** Flattened away: their children are printed at the parent's depth. */
+/** Flattened away when unnamed, unless the node is a pointer target: their
+ *  children are printed at the parent's depth. */
 const FLATTENED_ROLES = new Set(["generic", "none", "presentation"]);
 
 function roleOf(node: AxNode): string {
@@ -35,6 +36,13 @@ function propertyBrackets(node: AxNode): string {
     out += v === true ? ` [${shown}]` : ` [${shown}=${String(v)}]`;
   }
   return out;
+}
+
+/** " (move, resizable)" for a pointer target. */
+function targetLabel(target: { cursor?: string; resizable: boolean }): string {
+  const parts = target.cursor === undefined ? [] : [target.cursor];
+  if (target.resizable) parts.push("resizable");
+  return ` (${parts.join(", ")})`;
 }
 
 export function renderAxSnapshot(input: AxSnapshotInput): AxSnapshotResult {
@@ -86,7 +94,11 @@ export function renderAxSnapshot(input: AxSnapshotInput): AxSnapshotResult {
 
     const byId = byFrame.get(frame.refPrefix + frame.frameId);
 
-    if (node.ignored === true || (FLATTENED_ROLES.has(role) && name === "") || role === "InlineTextBox") {
+    // Only an unnamed wrapper gets the pointer label; every other node that
+    // prints today prints the same text.
+    const isWrapper = FLATTENED_ROLES.has(role) && name === "";
+    const target = isWrapper && backend !== undefined ? frame.pointerTargets?.get(backend) : undefined;
+    if (node.ignored === true || (isWrapper && !target) || role === "InlineTextBox") {
       for (const cid of node.childIds ?? []) {
         const childNode = byId?.get(cid);
         if (childNode) print(frame, childNode, depth, parentLineIndex, ancestorName);
@@ -97,6 +109,7 @@ export function renderAxSnapshot(input: AxSnapshotInput): AxSnapshotResult {
     if (role === "StaticText" && name === ancestorName) return;
 
     let line = "  ".repeat(depth) + "- " + role + (name ? ` "${name}"` : "");
+    if (target) line += targetLabel(target);
     line += propertyBrackets(node);
     // A StaticText node's backendDOMNodeId can point at the raw DOM Text
     // node (e.g. the text inside a standalone <label>), not an Element — CDP

@@ -230,6 +230,28 @@ describe("createPanelPageTools — act-by-ref page tools", () => {
       expect(result.content).toBe('- RootWebArea [ref=1]\n  - textbox "Coupon" [ref=2]: SAVE10');
     });
 
+    it("returns the same text when the style capture rejects", async () => {
+      const { api, session } = started();
+      await session.start(1);
+      api.sendCommand.mockImplementation((_tabId: number, method: string) => {
+        if (method === "DOMSnapshot.captureSnapshot") return Promise.reject(new Error("boom"));
+        if (method === "Accessibility.getFullAXTree") {
+          return Promise.resolve({
+            nodes: [
+              { nodeId: "1", role: { type: "internalRole", value: "RootWebArea" }, childIds: ["2"], backendDOMNodeId: 1 },
+              { nodeId: "2", role: { type: "role", value: "generic" }, name: { value: "" }, childIds: ["3"], backendDOMNodeId: 2 },
+              { nodeId: "3", role: { type: "internalRole", value: "StaticText" }, name: { value: "Tab" }, backendDOMNodeId: 3 },
+            ],
+          });
+        }
+        return Promise.resolve({});
+      });
+      const { pageSnapshot } = tools({ debuggerSession: session });
+
+      const result = await pageSnapshot.execute({ tabId: 1 }, toolCtx());
+      expect(result).toEqual({ content: '- RootWebArea [ref=1]\n  - StaticText "Tab"' });
+    });
+
     it("scope with a ref not on the page returns the SCOPE_MISSING text", async () => {
       const { api, session } = started();
       await session.start(1);

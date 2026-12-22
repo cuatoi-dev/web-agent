@@ -46,6 +46,17 @@
     #board li { padding: 6px 8px; margin-bottom: 6px; border: 1px solid #cbd5e1; background: #f8fafc; }
     #volume-track { position: relative; width: 200px; height: 20px; background: #e2e8f0; border: 1px solid #94a3b8; }
     #volume-knob { position: absolute; top: 0; width: 20px; height: 20px; background: #2563eb; cursor: pointer; }
+    #sheet-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+    .sheet-tab { padding: 6px 12px; border: 1px solid #94a3b8; background: #f1f5f9; cursor: pointer; user-select: none; }
+    .sheet-tab input { width: 120px; }
+    #widgets { display: flex; gap: 12px; margin-bottom: 8px; }
+    .widget { width: 140px; height: 80px; border: 1px solid #94a3b8; background: #f8fafc; }
+    #widget-handle { height: 20px; background: #94a3b8; cursor: move; }
+    #scroll-box { width: 300px; height: 100px; margin-bottom: 8px; overflow: auto; border: 1px solid #94a3b8; }
+    #scroll-spacer { height: 300px; }
+    #fold-handle { width: 80px; height: 20px; background: #94a3b8; cursor: move; }
+    #parked { position: absolute; left: -9903px; cursor: pointer; }
+    #tall-box { width: 300px; height: 1200px; resize: both; overflow: hidden; border: 1px solid #94a3b8; }
   </style>
 </head>
 <body>
@@ -121,6 +132,31 @@
     <div id="volume-knob" role="slider" aria-label="Volume" aria-valuenow="20" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
   </div>
   <div id="volume-status" class="status">Volume: 20</div>
+
+  <h2>Pointer targets</h2>
+  <div id="sheet-tabs">
+    <div id="sheet-one" class="sheet-tab">Sheet One</div>
+    <div id="sheet-two" class="sheet-tab"><span>Sheet Two</span></div>
+  </div>
+  <div id="sheet-status" class="status">renames: 0</div>
+  <div id="widgets">
+    <div id="widget-a" class="widget" role="group" aria-label="Widget A">
+      <div id="widget-handle"></div>
+      <p>Widget A body</p>
+    </div>
+    <div id="widget-b" class="widget" role="group" aria-label="Widget B">
+      <p>Widget B body</p>
+    </div>
+  </div>
+  <div id="widget-status" class="status">swaps: 0</div>
+  <div id="scroll-box">
+    <p>Scroll box top</p>
+    <div id="scroll-spacer"></div>
+    <p>Below the fold</p>
+    <div id="fold-handle"></div>
+  </div>
+  <div id="parked">Parked target</div>
+  <div id="tall-box">Tall box</div>
 
   <div id="context-menu" role="menu" hidden>
     <button type="button" role="menuitem" id="menu-open">Open</button>
@@ -317,6 +353,43 @@
     });
     document.addEventListener("mouseup", () => {
       volumeDragging = false;
+    });
+
+    let renames = 0;
+    const sheetStatus = document.getElementById("sheet-status");
+    for (const tab of document.querySelectorAll(".sheet-tab")) {
+      tab.addEventListener("dblclick", () => {
+        if (tab.querySelector("input")) return;
+        const input = document.createElement("input");
+        input.setAttribute("aria-label", "Sheet name");
+        input.value = tab.textContent;
+        // Only "change" commits, so the input stays open when the window loses focus.
+        input.addEventListener("change", () => {
+          tab.textContent = input.value;
+          renames += 1;
+          sheetStatus.textContent = `renames: ${renames}`;
+        });
+        tab.replaceChildren(input);
+        input.focus();
+        input.select();
+      });
+    }
+
+    let swaps = 0;
+    let widgetStartX = null;
+    const widgets = document.getElementById("widgets");
+    document.getElementById("widget-handle").addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      widgetStartX = event.clientX;
+    });
+    document.addEventListener("mouseup", (event) => {
+      if (widgetStartX === null) return;
+      const moved = Math.abs(event.clientX - widgetStartX);
+      widgetStartX = null;
+      if (moved < 40) return;
+      widgets.insertBefore(widgets.lastElementChild, widgets.firstElementChild);
+      swaps += 1;
+      document.getElementById("widget-status").textContent = `swaps: ${swaps}`;
     });
   </script>
 </body>
