@@ -127,6 +127,9 @@ export interface JournalEntry {
      *  message returned, keyed by toolCallId. Written once, by
      *  `ContextManager.recordStep`. Never sent to the model. */
     toolImages?: Record<string, ToolImage[]>;
+    /** Set when an earlier tool result was redacted after this assistant entry
+     *  was written. Its thinking and redacted_thinking parts must not be sent. */
+    thinkingStale?: true;
   };
 }
 

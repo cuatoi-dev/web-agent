@@ -35,6 +35,7 @@ export function redactExpiredResultsInJournal(journal: JournalEntry[], defs: rea
   const turnNow = currentUserTurn(journal);
   const seen = new Map<string, number>();   // identity -> newer results found
   let redacted = 0;
+  let first: number | undefined;
 
   // Newest first: that is what makes `ttl` a window. Counting from the newest
   // end means the survivors are always the most recent results per identity.
@@ -70,7 +71,26 @@ export function redactExpiredResultsInJournal(journal: JournalEntry[], defs: rea
       touched = true;
     }
 
-    if (touched) entry.meta.chars = JSON.stringify(entry.msg).length;
+    if (touched) {
+      entry.meta.chars = JSON.stringify(entry.msg).length;
+      // The loop walks newest first, so the last index touched is the lowest.
+      first = i;
+    }
+  }
+
+  if (first !== undefined) {
+    for (let i = first + 1; i < journal.length; i++) {
+      const entry = journal[i];
+      if (
+        entry.msg.role === "assistant" &&
+        Array.isArray(entry.msg.content) &&
+        entry.msg.content.some(
+          (part) => part.type === "thinking" || part.type === "redacted_thinking",
+        )
+      ) {
+        entry.meta.thinkingStale = true;
+      }
+    }
   }
 
   return redacted;

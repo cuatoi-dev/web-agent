@@ -33,7 +33,22 @@ export function currentUserTurn(journal: JournalEntry[]): number {
 /** Stands in for the reply a stopped or failed turn never got. */
 const INTERRUPTED_REPLY = "(This turn was interrupted before a reply.)";
 
-export function convertToMessages(entries: JournalEntry[]): ModelMessage[] {
+/** Stands in for an assistant message whose content was only thinking parts. */
+const EMPTY_ASSISTANT_REPLY = "(No visible reply.)";
+
+function withoutThinking(msg: Extract<ModelMessage, { role: "assistant" }>): ModelMessage {
+  if (!Array.isArray(msg.content)) return msg;
+  const kept = msg.content.filter(
+    (part) => part.type !== "thinking" && part.type !== "redacted_thinking",
+  );
+  if (kept.length === msg.content.length) return msg;
+  return {
+    ...msg,
+    content: kept.length > 0 ? kept : [{ type: "text", text: EMPTY_ASSISTANT_REPLY }],
+  };
+}
+
+export function convertToMessages(entries: JournalEntry[], dropAllThinking = false): ModelMessage[] {
   // A tombstone carries no message of its own. The summary is
   // emitted by assembleContext at the tombstone's position; an older
   // tombstone that falls inside the kept window is simply dropped.
@@ -47,7 +62,8 @@ export function convertToMessages(entries: JournalEntry[]): ModelMessage[] {
     if (msg.role === "user" && (previous === "user" || previous === "tool")) {
       messages.push({ role: "assistant", content: [{ type: "text", text: INTERRUPTED_REPLY }] });
     }
-    messages.push(msg);
+    const drop = dropAllThinking || meta.thinkingStale === true;
+    messages.push(drop && msg.role === "assistant" ? withoutThinking(msg) : msg);
   }
   return messages;
 }
@@ -97,7 +113,7 @@ export function assembleContext(entries: JournalEntry[]): ModelMessage[] {
 
   return [
     { role: "user", content: `${SUMMARY_PREFIX}\n${summary}` },
-    ...convertToMessages(entries.slice(keptStart, t)),
+    ...convertToMessages(entries.slice(keptStart, t), true),
     ...convertToMessages(entries.slice(t + 1)),
   ];
 }
