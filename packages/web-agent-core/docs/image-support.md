@@ -40,6 +40,8 @@ entries, a press opens a menu of them instead, and the chosen entry's `id`
 goes to `pick(id)`. The folder button in `@cuatoi/web-agent-vfs` works this
 way.
 
+To write a provider of your own, see [Composer buttons](./attachment-providers.md).
+
 Selected files are queued as `{ dataUrl, mediaType }` entries in the
 provider's closure-local `pending` array
 (`src/attachments/image-provider.ts`). The panel

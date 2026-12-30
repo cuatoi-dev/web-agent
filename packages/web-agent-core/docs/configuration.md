@@ -48,7 +48,7 @@ const session = createAgentSession({
 | `skillRegistry` | `SkillRegistry` | none | An async skill source, read once at session start and merged over `skills`. On a name clash the registry entry wins. |
 | `confirmInteraction` | `(detail: ConfirmInteractionDetail) => Promise<boolean>` | none | Asks the user before `create_skill` and `delete_skill` write. Return `true` to go on. Without it those tools do not ask. |
 | `toolProviders` | `ToolProvider[]` | none | Async tool sources, loaded at session start. See [Tool providers](./tool-provider.md). |
-| `attachmentProviders` | `AttachmentProvider[]` | none | Attachment sources for the chat composer, in order. |
+| `attachmentProviders` | `AttachmentProvider[]` | none | Attachment sources for the chat composer, in order. See [Composer buttons](./attachment-providers.md). |
 | `hooks` | `AgentHooks` | none | Lifecycle hooks. See [Lifecycle hooks](./hooks.md). |
 | `requestTimeoutMs` | `number` | `900000` | The hard deadline of one request attempt, in milliseconds. |
 | `maxRetries` | `number` | `5` | Transport retries for one request. Client errors 400, 401 and 403 and user aborts are never retried. |

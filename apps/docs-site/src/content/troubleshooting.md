@@ -177,6 +177,17 @@ browser console.
 
 See [Custom Tools](../../../../packages/web-agent-core/docs/custom-tool.md) for the full authoring guide.
 
+## Voice dictation does not work
+
+**Symptom:** The microphone button is disabled, or the panel shows "Speech model
+failed to load."
+
+**Cause:** The page is not on HTTPS, the model files are not on your web server, or
+the Content Security Policy blocks WebAssembly.
+
+**Fix:** See the table of common problems in
+[Getting started with dictation](../../../../packages/web-agent-whisper/docs/dictation-setup.md#common-problems).
+
 ## "Can't find variable: process" in browser
 
 **Symptom:** The esbuild bundle throws a ReferenceError for `process`.

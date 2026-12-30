@@ -138,4 +138,5 @@ panel.hooks = {
 - [Embedding Web Agent](../../../../packages/web-agent-lit/docs/embedding.md) — full mount options
 - [Session Backend](../../../../packages/web-agent-core/docs/session-backend.md) — session persistence
 - [Image Support](../../../../packages/web-agent-core/docs/image-support.md) — `imageInput` and `images` config
+- [Voice dictation](../../../../packages/web-agent-whisper/docs/dictation-setup.md) — a microphone button for the chat input
 - [Theming](./theming.md) — CSS custom properties

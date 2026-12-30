@@ -29,6 +29,8 @@ content stays out of this repository.
 | `packages/web-agent-core` | The agent loop. Every other package depends on it. |
 | `packages/web-agent-lit` | The sample framework binding (Lit) and the `--wa-*` theme tokens |
 | `packages/web-agent-dom`, `-mcp`, `-openapi`, `-charting`, `-vfs` | Enhancement packages that add tools to core |
+| `packages/web-agent-whisper` | Voice dictation: an attachment provider that puts text in the chat input |
+| `packages/web-agent-whisper-models` | The Whisper model files. Published by hand, with its own version. |
 | `packages/web-agent-browser` | The browser extension |
 | `apps/cat-store`, `apps/docs-site` | Sample host apps |
 | `eslint-rules/` | The `wa/*` lint rules |
@@ -80,6 +82,10 @@ pnpm replaces each `workspace:` dependency with the real version number.
 - **Bump a version only when the maintainer asks for it.** The first release
   is `0.1.0`. A bump is a patch bump (`0.1.0` → `0.1.1`) unless the maintainer
   asks for a minor or a major bump.
+- **`@cuatoi/web-agent-whisper-models` is separate.** It keeps its own version and
+  is published by hand, only when a model file changes. Its README has the steps.
+  `@cuatoi/web-agent-whisper` depends on one exact version of it from npm, not on
+  the workspace copy. Change that version only when the maintainer asks.
 - **Publish with the `latest` dist-tag**, which is the default. Add the `lts`
   tag only when the maintainer asks for it.
 - **Run `pnpm -r publish --access public --dry-run` first**, and read its

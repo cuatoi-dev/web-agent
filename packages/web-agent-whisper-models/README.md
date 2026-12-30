@@ -6,9 +6,16 @@ dictation uses. It ships a committed `manifest.json` and a manual tool,
 manifest with a size and a sha256 hash, and the tool fills `assets/models/`. The
 published npm tarball includes the files.
 
+Most users do not install this package themselves. `@cuatoi/web-agent-whisper`
+lists one exact version of it as an optional dependency, and its `copy-assets`
+command copies the files to your web server.
+
 The package has no dependencies. Nothing runs at install time.
 
 ## Download the model files (online)
+
+The npm package already includes the model files. Follow this section only if you
+work in the source repository.
 
 Run the tool from the package folder:
 
@@ -50,8 +57,11 @@ the model changes:
 
 1. Run `node bin/prepare.mjs` so `assets/models/` is complete.
 2. Raise `version` in `package.json`.
-3. Run `pnpm --filter @cuatoi/web-agent-whisper-models publish` from the
+3. Commit and push. pnpm refuses to publish with uncommitted changes.
+4. Run `pnpm --filter @cuatoi/web-agent-whisper-models publish` from the
    workspace root.
+5. Set the same version in the `package.json` of `@cuatoi/web-agent-whisper`, then run
+   `pnpm install`.
 
 The `prepublishOnly` script checks that you use pnpm and runs
 `node bin/prepare.mjs --check`. The publish stops if a model file is missing or

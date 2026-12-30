@@ -149,7 +149,7 @@ In addition to methods, `<agent-chat-panel>` exposes getters and properties used
 | `running` | `boolean` | get | True while a turn is running (`src/chat-ui/chat-panel-state.ts`). |
 | `messages` | `SessionMessage[]` | get | The active session's messages (`src/chat-ui/chat-panel-state.ts`). |
 | `skillRegistry` | `SkillRegistry \| undefined` | get/set | Host skill registry providing skills the agent can execute, save via `create_skill`, and delete via `delete_skill` (`src/chat-ui/chat-panel-props.ts`). |
-| `attachmentProviders` | `AttachmentProvider[] \| undefined` | get/set | Host attachment providers appended to built-in providers for custom attachment pickers (`src/chat-ui/chat-panel-props.ts`). |
+| `attachmentProviders` | `AttachmentProvider[] \| undefined` | get/set | Host attachment providers appended to built-in providers for custom composer buttons, such as an attachment picker or a microphone button. `<web-agent-bubble>` has the same property (`src/chat-ui/chat-panel-props.ts`). |
 | `type` | `"openai" \| "anthropic" \| "gemini" \| "mock"` | get/set | Backend provider protocol type (`src/chat-ui/chat-panel-props.ts`). Accepts `"gemini"` alongside `"openai"` and `"anthropic"`. |
 | `config` | `Partial<SessionConfig> \| undefined` | get/set | Session config passed to core. The panel itself also reads `persist`, `messageWindow`, `todo`, `scheduler` and `context.autoCompactPercent` from it. See [Built-in chat panel features](./chat-panel-features.md). |
 | `suggestions` | `ChatSuggestion[] \| undefined` | get/set | Prompt-suggestion buttons shown on an empty session (`src/chat-ui/chat-panel-props.ts`). See [Built-in chat panel features](./chat-panel-features.md#prompt-suggestions). |

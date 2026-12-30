@@ -99,6 +99,28 @@ entry).
 `chart-schema-drift.test.ts` forces each drift witness's schema property or
 enum set to track the hand-written type.
 
+### web-agent-whisper
+
+`pnpm install` downloads the model files with `@cuatoi/web-agent-whisper-models`
+from npm. You do not need to run `bin/prepare.mjs` unless you work on the models
+package itself.
+
+To try dictation without a host app, run the harness and open
+`http://127.0.0.1:10046/`:
+
+```bash
+pnpm --filter @cuatoi/web-agent-whisper harness:build
+pnpm --filter @cuatoi/web-agent-whisper exec node bin/copy-assets.mjs copy-assets harness/www/web-agent-whisper
+pnpm --filter @cuatoi/web-agent-whisper harness:serve
+```
+
+`apps/cat-store/e2e/voice-dictation.mock.spec.ts` runs the real model on a recorded
+clip through Chrome's fake microphone.
+
+`pnpm-workspace.yaml` pins the versions of the ONNX Runtime packages and leaves out
+`onnxruntime-node` and `sharp`. These overrides apply to this repository only. A
+host app that installs from npm does not get them.
+
 ### web-agent-mcp
 
 `apps/docs-site/webpack.config.cjs` sets `dynamicImportMode: "eager"`; the

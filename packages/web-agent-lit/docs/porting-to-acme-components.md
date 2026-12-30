@@ -342,9 +342,9 @@ protected sync(): void {
 }
 ```
 
-The 32 icon names the sample ships (`src/ui/icon-svgs.ts`) are: `more_vert`,
+The 33 icon names the sample ships (`src/ui/icon-svgs.ts`) are: `more_vert`,
 `send`, `arrow_upward`, `arrow_downward`, `close`, `check`, `attach_file`,
-`chat`, `stop`, `history`, `delete`, `edit`, `add_comment`, `settings`,
+`chat`, `stop`, `mic`, `history`, `delete`, `edit`, `add_comment`, `settings`,
 `arrow_back`, `bug_report`, `ads_click`, `fiber_manual_record`, `folder`,
 `folder_open`, `description`, `image`, `download`, `lock`, `chevron_right`,
 `expand_more`, `key`, `dns`, `refresh`, `visibility`, `visibility_off`,
@@ -355,7 +355,8 @@ providers actually request: `add_comment`, `arrow_back`, `arrow_downward`,
 `more_vert`, `send`, `stop`, plus `attach_file`
 ([image-provider.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-core/src/attachments/image-provider.ts)) and `ads_click`
 ([picker-provider.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-dom/src/picker-provider.ts), and `web-agent-browser`'s
-page-agent icon via `iconNode()` directly). A port's icon set must at least
+page-agent icon via `iconNode()` directly). The microphone button of
+`@cuatoi/web-agent-whisper` also requests `mic`. A port's icon set must at least
 cover those. If your set misses a requested name, `<wa-icon-button>`/`<wa-icon>`
 should fall back to the raw name in a text element and keep firing `press` —
 ugly, not broken.

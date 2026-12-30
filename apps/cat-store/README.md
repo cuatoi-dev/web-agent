@@ -19,6 +19,18 @@ pnpm --filter @web-agent/cat-store dev
 
 The Webpack dev server proxies `/api/orders` and `/mcp` to `http://localhost:20030`.
 
+## Voice dictation
+
+The chat input has a microphone button from `@cuatoi/web-agent-whisper`. `build`
+copies the model and runtime files to `dist/web/web-agent-whisper/`. The dev server
+serves them from that folder, so run this once before you use dictation with `dev`:
+
+```bash
+pnpm --filter @web-agent/cat-store copy-whisper-assets
+```
+
+See the [dictation guide](../../packages/web-agent-whisper/docs/dictation-setup.md).
+
 ## Architecture
 
 - **SPA**: Lit 3 web components (`src/web`)

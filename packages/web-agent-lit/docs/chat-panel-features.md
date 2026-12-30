@@ -149,6 +149,17 @@ The panel dispatches three events. Each bubbles and crosses shadow boundaries
 If you set `notify`, the panel calls it instead. It then dispatches no
 `agent-toast` event and shows no warning notice.
 
+## Composer buttons
+
+The row under the input shows one button for each attachment provider, on the left
+(`src/chat-ui/chat-panel-elements.ts`).
+
+- The image button shows unless `imageInput` is `false`.
+- Set `attachmentProviders` to add more. Other packages supply some, such as the
+  microphone button in `@cuatoi/web-agent-whisper`.
+- A provider can change its button while it works, write text into the input, or
+  show a preview above it.
+
 ## Composer indicators
 
 The composer row can show up to three small indicators, left of the Send

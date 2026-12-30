@@ -32,4 +32,5 @@ This is one binding, not the only one — `web-agent-react` and
 - `@cuatoi/web-agent-mcp` — MCP servers as tool providers
 - `@cuatoi/web-agent-openapi` — OpenAPI documents as tool providers
 - `@cuatoi/web-agent-charting` — the `show_chart` tool and Chart.js renderer
+- `@cuatoi/web-agent-whisper` — voice dictation: a microphone button for the chat input
 - `@cuatoi/web-agent-browser` — the browser extension host and its token sheet

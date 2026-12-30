@@ -14,7 +14,7 @@ export const GUIDE_ORDER = {
   showcase: 12,
 };
 
-// Nav order is the array order: Core, Lit, MCP, OpenAPI, Charting, DOM.
+// Nav order is the array order: Core, Lit, MCP, OpenAPI, Charting, DOM, Whisper.
 export const PACKAGE_SECTIONS = [
   { dir: 'web-agent-core',     category: 'Core',     folder: 'core' },
   { dir: 'web-agent-lit',      category: 'Lit',      folder: 'lit' },
@@ -22,6 +22,7 @@ export const PACKAGE_SECTIONS = [
   { dir: 'web-agent-openapi',  category: 'OpenAPI',  folder: 'openapi' },
   { dir: 'web-agent-charting', category: 'Charting', folder: 'charting' },
   { dir: 'web-agent-dom',      category: 'DOM',      folder: 'dom' },
+  { dir: 'web-agent-whisper',  category: 'Whisper',  folder: 'whisper' },
 ];
 
 export function parseFrontmatter(content) {

@@ -18,6 +18,7 @@ session storage. It renders nothing on its own.
 | [Skills](./skill.md) | `search_skills` / `load_skill`, `SkillDef`, and `coreSkills()` |
 | [Generative UI](./generative-ui.md) | `show_generative_ui`, buttons and form blocks, `RenderableBlock` |
 | [Image support](./image-support.md) | The `imageInput` toggle, attachments, downscaling, and which models get images |
+| [Composer buttons](./attachment-providers.md) | The `AttachmentProvider` interface: add a button under the chat input, write text into it, or attach data to a message |
 | [Session handling](./session-handling.md) | Multi-session UI lifecycle, `SessionMeta`, `AgentSession` methods, `SessionState`, and retrying a failed turn |
 | [Lifecycle hooks](./hooks.md) | `onPreTool`, `onPostTool`, `onUserPrompt`, `onTurnEnd`, `onPreCompact`, `onPostCompact` and `onSessionStart`: when each fires, what it returns, and what happens when it throws |
 | [Compaction](./compaction.md) | History compaction triggers, `CompactionStats`, transcript parts, and reload behavior |
@@ -39,3 +40,4 @@ session storage. It renders nothing on its own.
 - `@cuatoi/web-agent-mcp` — MCP servers as tool providers
 - `@cuatoi/web-agent-openapi` — OpenAPI documents as tool providers
 - `@cuatoi/web-agent-charting` — the `show_chart` tool and Chart.js renderer
+- `@cuatoi/web-agent-whisper` — voice dictation for the chat input
