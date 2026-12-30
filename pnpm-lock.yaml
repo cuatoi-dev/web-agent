@@ -653,8 +653,8 @@ importers:
         version: 5.1.4(webpack@5.106.2)
     optionalDependencies:
       '@cuatoi/web-agent-whisper-models':
-        specifier: workspace:*
-        version: link:../web-agent-whisper-models
+        specifier: 0.1.0
+        version: 0.1.0
 
   packages/web-agent-whisper-models: {}
 
@@ -749,6 +749,10 @@ packages:
   '@csstools/css-tokenizer@3.0.4':
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
+
+  '@cuatoi/web-agent-whisper-models@0.1.0':
+    resolution: {integrity: sha512-eImBjiySA7IMEV/asyIos1Dpcd4kygE4xNQw+7d90872l34E6pButdMx6+QZTrB7j5ORwqDDIl5iDy6ct8k0SQ==}
+    engines: {node: '>=20'}
 
   '@discoveryjs/json-ext@0.5.7':
     resolution: {integrity: sha512-dBVuXR082gk3jsFp7Rd/JI4kytwGHecnCoTtXFb7DB6CNHp4rg5k1bhg0nWdLGLnOV71lmDzGQaLMy8iPLY0pw==}
@@ -4014,6 +4018,9 @@ snapshots:
       '@csstools/css-tokenizer': 3.0.4
 
   '@csstools/css-tokenizer@3.0.4': {}
+
+  '@cuatoi/web-agent-whisper-models@0.1.0':
+    optional: true
 
   '@discoveryjs/json-ext@0.5.7': {}
 

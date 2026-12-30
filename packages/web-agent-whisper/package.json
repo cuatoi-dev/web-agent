@@ -41,7 +41,7 @@
     "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4"
   },
   "optionalDependencies": {
-    "@cuatoi/web-agent-whisper-models": "workspace:*"
+    "@cuatoi/web-agent-whisper-models": "0.1.0"
   },
   "devDependencies": {
     "@cuatoi/web-agent-lit": "workspace:*",

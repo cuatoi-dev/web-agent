@@ -8,7 +8,7 @@ This package adds a microphone button to the web-agent chat composer. You press 
 pnpm add @cuatoi/web-agent-whisper @cuatoi/web-agent-whisper-models
 ```
 
-The models package must be prepared before you copy the files. See its README for the `node bin/prepare.mjs` step.
+The published models package includes the model files, so you have nothing more to download. This package lists one exact version of it as an optional dependency, because the two are tested together.
 
 ## Use it
 
