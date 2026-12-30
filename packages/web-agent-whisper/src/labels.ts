@@ -1,4 +1,4 @@
-import type { WhisperDictationLabels } from "./types.js";
+import type { AgentVoiceLabels, WhisperDictationLabels } from "./types.js";
 
 /** The English strings. A host replaces any of them with `labels`. */
 export const DEFAULT_WHISPER_LABELS: Readonly<WhisperDictationLabels> = Object.freeze({
@@ -20,4 +20,11 @@ export const DEFAULT_WHISPER_LABELS: Readonly<WhisperDictationLabels> = Object.f
   needsHttps: "Dictation needs an HTTPS page",
   needsMicApi: "Dictation needs a browser with microphone access",
   needsWasm: "Dictation needs a browser with WebAssembly",
+});
+
+/** The English strings of the speaker button. A host replaces any of them with `labels`. */
+export const DEFAULT_AGENT_VOICE_LABELS: Readonly<AgentVoiceLabels> = Object.freeze({
+  on: "Turn off agent voice",
+  off: "Turn on agent voice",
+  unavailable: "Agent voice is not available on this computer",
 });

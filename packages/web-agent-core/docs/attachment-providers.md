@@ -85,6 +85,7 @@ others are optional.
 | `onUserPrompt` | Adds that data to the message, then clears it |
 | `slot()` | An element to show above the input, such as a preview |
 | `subscribe(listener)` | Lets the provider ask for a redraw. Returns a function that stops it. |
+| `onSessionChange(sessionId)` | Called when the active chat changes: at start, on a new chat, on a switch, and once with the current chat when the provider is added later. |
 | `onPaste`, `onDragOver`, `onDrop` | Handle input events. Return `true` if you used the event. |
 | `restorePending(parts)` | Takes back the data of a queued message the user edits |
 | `dispose()` | Releases resources when the session ends |

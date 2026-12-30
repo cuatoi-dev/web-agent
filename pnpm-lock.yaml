@@ -617,6 +617,9 @@ importers:
       onnxruntime-web:
         specifier: 1.22.0-dev.20250409-89f8206ba4
         version: 1.22.0-dev.20250409-89f8206ba4
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
     devDependencies:
       '@cuatoi/web-agent-lit':
         specifier: workspace:*
@@ -627,6 +630,9 @@ importers:
       '@types/node':
         specifier: 20.19.40
         version: 20.19.40
+      esbuild:
+        specifier: ^0.21.5
+        version: 0.21.5
       eslint:
         specifier: 10.8.1
         version: 10.8.1

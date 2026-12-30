@@ -384,4 +384,15 @@ describe("default UI elements", () => {
     }
     expect(iconNode("visibility").outerHTML).not.toBe(iconNode("visibility_off").outerHTML);
   });
+  it("ICON_SVGS includes inline volume_up and volume_off icons without URLs", () => {
+    for (const name of ["volume_up", "volume_off"] as const) {
+      expect(typeof ICON_SVGS[name]).toBe("string");
+      expect(ICON_SVGS[name]).not.toMatch(/https?:|url\(/i);
+      const node = iconNode(name);
+      expect(node.localName).toBe("svg");
+      expect(node.getAttribute("viewBox")).toBe("0 0 24 24");
+      expect(node.querySelector("path")?.getAttribute("d") ?? "").not.toBe("");
+    }
+    expect(iconNode("volume_up").outerHTML).not.toBe(iconNode("volume_off").outerHTML);
+  });
 });

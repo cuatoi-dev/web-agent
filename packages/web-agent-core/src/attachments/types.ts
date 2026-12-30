@@ -101,6 +101,13 @@ export interface AttachmentProvider {
   slot?(): HTMLElement | null;
   /** Notifies the binding that `hasPending()`/`slot()` changed. Returns an unsubscribe fn. */
   subscribe?(listener: () => void): () => void;
+  /**
+   * Called when the active chat changes for this provider: at start, on a new
+   * chat, on a session switch, and once with the current chat when this
+   * provider is added later. The binding remembers the last id it gave each
+   * provider, so it is called once per change. A throw is logged and ignored.
+   */
+  onSessionChange?(sessionId: string): void;
   /** Composer event participation. Return true when the provider consumed the event. */
   onPaste?(e: ClipboardEvent): boolean;
   onDragOver?(e: DragEvent): boolean;

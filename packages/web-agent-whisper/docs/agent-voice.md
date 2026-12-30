@@ -1,0 +1,96 @@
+---
+title: Agent voice
+---
+
+# Agent voice
+
+`agentVoice()` gives the agent a voice. The model calls the `say` tool to speak
+a short update with the browser's speech engine, and the user turns the voice on
+or off with a speaker button in the composer.
+
+The speech engine is the browser's `speechSynthesis`. No model is loaded and no
+request leaves the page. Only installed voices are used. A voice whose
+`localService` is `false` is never chosen.
+
+## Add the voice to a chat panel
+
+```ts
+import { agentVoice } from "@cuatoi/web-agent-whisper";
+
+const voice = agentVoice({ defaultOn: false });
+panel.attachmentProviders = [whisperDictation({}), voice.toggle];
+panel.tools = [voice.sayTool];
+```
+
+`agentVoice(options)` returns an `AgentVoice`: `toggle` is an attachment
+provider that draws the speaker button, and `sayTool` is the tool the model
+calls. Both parts share one state.
+
+The voice state is kept per chat in memory until the page reloads. A chat with
+no entry uses `defaultOn`. The panel tells the provider the active chat id
+through `AttachmentProvider.onSessionChange`.
+
+When the session closes, the panel calls `toggle.dispose()`. It stops the
+sentence that is speaking, and that `say` call returns `Stopped.`. The state
+stays, so a host can use the same `AgentVoice` again.
+
+## Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `defaultOn` | `false` | State of a chat with no entry yet. |
+| `lang` | the document language, then `"en-US"` | Language tag used to pick a voice, for example `"en-US"`. |
+| `voice` | none | Exact voice name. An unknown name logs one warning and falls back to the language. |
+| `rate` | `1` | Speech rate for every utterance. |
+| `pitch` | `1` | Speech pitch for every utterance. |
+| `maxChars` | `500` | Longest text the `say` tool speaks, in characters. |
+| `sentenceTimeoutMs` | `15000` | Base limit for one sentence. The limit grows by 150 ms per character, divided by `rate`. |
+| `labels` | English strings | Replaces any of the three button strings. |
+| `onError` | none | Called with `{ code, message }` for a speech failure or a sentence timeout. |
+
+## Button states
+
+| State | Icon | Label and tooltip |
+|---|---|---|
+| No usable voice | `volume_off`, disabled | `Agent voice is not available on this computer` |
+| Voice on | `volume_up` | `Turn off agent voice` |
+| Voice off | `volume_off` | `Turn on agent voice` |
+
+The button becomes active when a `voiceschanged` event brings a matching local
+voice.
+
+## The `say` tool
+
+`say({ text })` speaks `text`, one sentence at a time, and waits for every
+sentence to finish before it returns `{"spoken":true}`. Two `say` calls at the
+same time speak one after the other.
+
+| Result | Meaning |
+|---|---|
+| `Text must be 1-500 characters.` | The text was empty or longer than `maxChars`. Nothing was spoken. |
+| `Speech is not available on this computer.` | No installed voice matches the language. |
+| `The user turned the agent voice off. Reply in text.` | The voice is off for this chat. |
+| `Speech failed: <error>.` | The engine fired an `error` event. `onError` receives `code: "speech-failed"`. |
+| `Speech timed out.` | One sentence did not end before its limit. `onError` receives `code: "timeout"`. |
+| `Stopped.` | The turn was stopped, or the session was closed, while the tool spoke. |
+
+Every error has `isError: true`. Turning the voice off stops the speech at once
+with `speechSynthesis.cancel()`. That call also stops speech that the host
+started itself.
+
+The text is for the model. In the chat, the voice-off result shows as
+`<agent> could not speak: the agent voice is off.`, so the user does not see the
+instruction "Reply in text.". Other failures show their result text.
+
+After the user presses Stop, core replaces the tool result with
+`Tool execution aborted.`, so the model does not see `Stopped.`. The speech
+still stops at once.
+
+## Exported names
+
+- `agentVoice(options)` returns an `AgentVoice`.
+- `AgentVoice` holds `toggle` and `sayTool`.
+- `AgentVoiceOptions` describes the options.
+- `AgentVoiceLabels` describes the three button strings.
+- `AgentVoiceErrorInfo` is the object that `onError` receives.
+- `AgentVoiceErrorCode` is `"speech-failed"` or `"timeout"`.

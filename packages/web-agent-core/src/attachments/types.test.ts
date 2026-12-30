@@ -93,3 +93,34 @@ describe("AttachmentProviderView fallback", () => {
     expect(resolveView({ ...base, view: () => ({ tooltip: undefined }) }).tooltip).toBeUndefined();
   });
 });
+
+describe("AttachmentProvider.onSessionChange", () => {
+  const base: AttachmentProvider = {
+    id: "stub",
+    label: "Stub",
+    icon: "attach_file",
+    pick: () => {},
+    hasPending: () => false,
+    onUserPrompt: () => undefined,
+  };
+
+  it("an AttachmentProvider may omit onSessionChange", () => {
+    expect("onSessionChange" in base).toBe(false);
+    expect(resolveView(base)).toEqual({
+      icon: "attach_file",
+      label: "Stub",
+      disabled: false,
+      tooltip: undefined,
+    });
+  });
+
+  it("a provider with onSessionChange still satisfies AttachmentProvider", () => {
+    const seen: string[] = [];
+    const withHook: AttachmentProvider = {
+      ...base,
+      onSessionChange: (sessionId: string) => { seen.push(sessionId); },
+    };
+    withHook.onSessionChange?.("chat-1");
+    expect(seen).toEqual(["chat-1"]);
+  });
+});

@@ -117,6 +117,9 @@ export abstract class ChatPanelFields extends Component {
   /** Providers already given `attachComposer(api)` — keyed on identity so a
    *  re-sync over the same list attaches nothing a second time. */
   protected _composerAttachedProviders = new WeakSet<AttachmentProvider>();
+  /** Last active chat id each provider was told through `onSessionChange`,
+   *  keyed on the provider object, so each change is reported once. */
+  protected _providerSessionIds = new WeakMap<AttachmentProvider, string>();
   /** The single `ComposerApi` shared by every provider. */
   protected _composerApiObj?: ComposerApi;
   /** The provider list the current subscriptions were made from, so re-syncing

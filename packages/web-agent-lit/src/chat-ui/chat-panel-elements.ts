@@ -171,6 +171,25 @@ export abstract class ChatPanelElements extends ChatPanelState {
     ></wa-menu>`;
   }
 
+  /** Tell each provider the active chat id when it differs from the last id
+   *  that provider was told. Called on every state update and whenever the
+   *  provider list changes, so a provider hears the first chat, each new chat,
+   *  each switch, and the current chat when it is added later. A throw is
+   *  logged and ignored; it never breaks the panel. */
+  protected _notifyProviderSessions(providers: AttachmentProvider[]): void {
+    const id = this._state?.activeSessionId || "";
+    if (!id) return;
+    for (const p of providers) {
+      if (this._providerSessionIds.get(p) === id) continue;
+      this._providerSessionIds.set(p, id);
+      try {
+        p.onSessionChange?.(id);
+      } catch (err) {
+        console.error(`[web-agent] attachment provider "${p.id}" onSessionChange threw — ignored:`, err);
+      }
+    }
+  }
+
   /** Rebuild the change subscriptions when the provider list changes.
    *
    *  Called from every state update, and the resolved list is usually the same
@@ -178,6 +197,7 @@ export abstract class ChatPanelElements extends ChatPanelState {
    *  instead of being torn down and rebuilt. */
   protected _syncAttachmentProviders(): void {
     const providers = this._resolveProviders();
+    this._notifyProviderSessions(providers);
     const prev = this._subscribedProviders;
     if (prev && prev.length === providers.length && prev.every((p, i) => p === providers[i])) {
       return;
