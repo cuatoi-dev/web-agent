@@ -41,6 +41,28 @@ export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
           min-width: 0;
           contain: layout style paint;
         }
+        /* Provider slots, the first row inside the input box. Their spacing to
+           the text field is the composer's own gap. A slot root that shows
+           nothing is hidden, and the wrapper is hidden when no slot shows
+           anything, so an empty wrapper adds no gap. "Shows something" = the
+           root has a direct child that is not a <style> or <input> and is not
+           empty. :has() cannot be nested, hence the two separate rules. A slot
+           root without data-attachment-slot is always shown. */
+        agent-chat-panel .composer-slots {
+          display: flex;
+          flex-direction: column;
+          gap: var(--wa-padding-s, 0.25rem);
+          min-width: 0;
+        }
+        agent-chat-panel .composer-slots:not(:has(> [data-attachment-slot] > :not(style, input):not(:empty))):not(:has(> :not([data-attachment-slot]))) {
+          display: none;
+        }
+        agent-chat-panel .composer-slots > [data-attachment-slot]:not(:has(> :not(style, input):not(:empty))) {
+          display: none;
+        }
+        agent-chat-panel .composer-slots > [data-attachment-slot] {
+          margin: 0;
+        }
         agent-chat-panel .composer-controls {
           display: flex;
           align-items: center;
@@ -171,8 +193,7 @@ export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
           margin: 0;
         }
         agent-chat-panel .wa-thumb-strip {
-          background: var(--wa-background-color-700, white);
-          border-top: 1px solid var(--wa-border-color, #f0f0f0);
+          gap: var(--wa-padding-s, 0.25rem);
         }
 
         agent-chat-panel .wa-thumb-wrap img:hover {

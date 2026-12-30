@@ -220,11 +220,13 @@ test('jump-button S10 — in neither the list nor the composer', async ({ page }
     const inList = panel?.querySelector('.messages-list .wa-jump-btn') !== null;
     const inComposer = panel?.querySelector('.input-area .wa-jump-btn') !== null;
     const anchor = panel?.querySelector('.wa-jump-anchor');
+    const prevIsList = anchor?.previousElementSibling?.classList.contains('messages-list') ?? false;
     const nextIsInput = anchor?.nextElementSibling?.classList.contains('input-area') ?? false;
-    return { inList, inComposer, nextIsInput };
+    return { inList, inComposer, prevIsList, nextIsInput };
   });
   expect(placement.inList).toBe(false);
   expect(placement.inComposer).toBe(false);
+  expect(placement.prevIsList).toBe(true);
   expect(placement.nextIsInput).toBe(true);
 });
 

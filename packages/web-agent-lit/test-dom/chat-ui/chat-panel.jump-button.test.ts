@@ -277,7 +277,39 @@ describe("AgentChatPanel — scroll-to-bottom button", () => {
     expect(element.querySelector(".messages-list .wa-jump-btn")).toBeNull();
     expect(element.querySelector(".input-area .wa-jump-btn")).toBeNull();
     const anchor = element.querySelector(".wa-jump-anchor")!;
+    expect(anchor.previousElementSibling?.classList.contains("messages-list")).toBe(true);
     expect(anchor.nextElementSibling?.classList.contains("input-area")).toBe(true);
+  });
+
+  it("J-row — the row is 'shown' only while scrolled up with messages", async () => {
+    element.messages = transcript(80, 4);
+    await element.updateComplete;
+    const list = stubListMetrics(element);
+
+    expect(element.querySelector(".wa-jump-anchor")!.classList.contains("wa-jump-shown")).toBe(false);
+
+    scrollTo(list, 400);
+    await element.updateComplete;
+    expect(element.querySelector(".wa-jump-anchor")!.classList.contains("wa-jump-shown")).toBe(true);
+    expect(jumpBtn(element)).not.toBeNull();
+
+    scrollTo(list, renderedRows(element) * ROW_PX - 400);
+    await element.updateComplete;
+    expect(element.querySelector(".wa-jump-anchor")!.classList.contains("wa-jump-shown")).toBe(false);
+    expect(jumpBtn(element)).toBeNull();
+  });
+
+  it("J-empty — an empty chat never shows the row, even off the bottom", async () => {
+    element.messages = [];
+    await element.updateComplete;
+    const list = element.querySelector(".messages-list") as HTMLElement;
+    Object.defineProperty(list, "scrollHeight", { value: 1000, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 400, configurable: true });
+    scrollTo(list, 0);
+    await element.updateComplete;
+
+    expect(element.querySelector(".wa-jump-anchor")!.classList.contains("wa-jump-shown")).toBe(false);
+    expect(jumpBtn(element)).toBeNull();
   });
 
   it("J8 — demoWindow holds the loader without starting a real load", async () => {

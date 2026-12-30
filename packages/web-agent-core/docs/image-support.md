@@ -46,7 +46,7 @@ Selected files are queued as `{ dataUrl, mediaType }` entries in the
 provider's closure-local `pending` array
 (`src/attachments/image-provider.ts`). The panel
 never sees the queue directly — only `provider.hasPending()`. Thumbnails are
-shown in a strip above the composer. All pending images are bundled with the
+shown in a strip inside the input box, above the text field. All pending images are bundled with the
 next user message when submitted.
 
 ---

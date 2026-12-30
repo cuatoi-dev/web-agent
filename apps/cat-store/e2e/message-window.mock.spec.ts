@@ -79,17 +79,32 @@ async function firstTurnRows(page: import('@playwright/test').Page): Promise<num
   });
 }
 
-async function lastViewMetrics(page: import('@playwright/test').Page): Promise<{ text: string; bottom: number }> {
+async function lastViewMetrics(page: import('@playwright/test').Page): Promise<{
+  text: string;
+  bottom: number;
+  anchorHeight: number;
+  inputTop: number;
+  distance: number;
+}> {
   return page.evaluate(() => {
     const panel = (document.querySelector('cat-agent-widget')?.shadowRoot ?? document)
       .querySelector('web-agent-bubble')?.shadowRoot?.querySelector('agent-chat-panel');
+    const list = panel?.querySelector('.messages-list') as HTMLElement | null;
     const views = [...(panel?.querySelectorAll('.messages-list agent-message-view') ?? [])] as
       (Element & { text?: string })[];
     const last = views[views.length - 1];
+    const anchor = panel?.querySelector('.wa-jump-anchor') as HTMLElement | null;
+    const inputArea = panel?.querySelector('.input-area') as HTMLElement | null;
     // `.text` is the view's own property (what was assigned), not `.textContent`
     // — the light-DOM `<style>` block is itself a DOM child, so `.textContent`
     // picks up the whole CSS text alongside the message.
-    return { text: last?.text ?? '', bottom: last?.getBoundingClientRect().bottom ?? 0 };
+    return {
+      text: last?.text ?? '',
+      bottom: last?.getBoundingClientRect().bottom ?? 0,
+      anchorHeight: anchor?.getBoundingClientRect().height ?? -1,
+      inputTop: inputArea?.getBoundingClientRect().top ?? 0,
+      distance: list ? list.scrollHeight - list.scrollTop - list.clientHeight : -1,
+    };
   });
 }
 
@@ -157,7 +172,7 @@ test.describe('the chat message window', () => {
     expect(await firstViewIsUser(page)).toBe(true);
   });
 
-  test('B6-B7: nothing trims while scrolled off the bottom; returning to the bottom trims back without moving the last row', async ({ page }) => {
+  test('B6-B7: nothing trims while scrolled off the bottom; returning to the bottom trims back, the last row moves down by the jump row height, and the list ends at the bottom', async ({ page }) => {
     await openPanel(page);
     await injectMessages(page, transcript(300));
     const atBottom = await readCounts(page);
@@ -189,6 +204,10 @@ test.describe('the chat message window', () => {
     // has a chance to trim and re-pin. That is the fair "before" to compare
     // against the settled "after": both are genuinely at the bottom, so the
     // last row's screen position is comparable across the trim.
+    // Returning to the bottom collapses the jump row (42 px): the list grows by
+    // that height and ends exactly at its bottom, so the last row moves down by
+    // the anchor's height while the input area below stays where it is. The
+    // old expectation that the row's space was always reserved no longer holds.
     const before = await page.evaluate(() => {
       const panel = (document.querySelector('cat-agent-widget')?.shadowRoot ?? document)
         .querySelector('web-agent-bubble')?.shadowRoot?.querySelector('agent-chat-panel');
@@ -197,8 +216,16 @@ test.describe('the chat message window', () => {
       const views = [...(panel?.querySelectorAll('.messages-list agent-message-view') ?? [])] as
         (Element & { text?: string })[];
       const last = views[views.length - 1];
-      return { text: last?.text ?? '', bottom: last?.getBoundingClientRect().bottom ?? 0 };
+      const anchor = panel?.querySelector('.wa-jump-anchor') as HTMLElement | null;
+      const inputArea = panel?.querySelector('.input-area') as HTMLElement | null;
+      return {
+        text: last?.text ?? '',
+        bottom: last?.getBoundingClientRect().bottom ?? 0,
+        anchorHeight: anchor?.getBoundingClientRect().height ?? -1,
+        inputTop: inputArea?.getBoundingClientRect().top ?? 0,
+      };
     });
+    expect(Math.abs(before.anchorHeight - 42)).toBeLessThanOrEqual(0.5);
 
     await page.waitForFunction((expected) => {
       const panel = (document.querySelector('cat-agent-widget')?.shadowRoot ?? document)
@@ -211,7 +238,10 @@ test.describe('the chat message window', () => {
     expect(after.views).toBe(atBottom.views);
     const last = await lastViewMetrics(page);
     expect(last.text).toBe(before.text);
-    expect(Math.abs(last.bottom - before.bottom)).toBeLessThan(2);
+    expect(last.anchorHeight).toBe(0);
+    expect(Math.abs((last.bottom - before.bottom) - before.anchorHeight)).toBeLessThan(2);
+    expect(Math.abs(last.inputTop - before.inputTop)).toBeLessThan(1);
+    expect(last.distance).toBeLessThan(2);
   });
 
   test('B8: a turn that grows its reply still appends and renders normally with the window active', async ({ page }) => {

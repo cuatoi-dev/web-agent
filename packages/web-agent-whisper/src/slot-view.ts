@@ -7,20 +7,23 @@ export const SLOT_CSS = `
     display: none;
     align-items: center;
     gap: var(--wa-padding-m, 8px);
-    background: var(--wa-input-background-color, #ffffff);
-    border: 1px solid var(--wa-border-color, #c8cfd5);
-    border-radius: var(--wa-border-radius-l, 8px);
-    padding: var(--wa-padding-m, 8px) var(--wa-padding-l, 12px);
-    margin-bottom: var(--wa-padding-m, 8px);
+    padding: 0;
+    margin: 0;
     font-family: var(--wa-font-family, sans-serif);
     font-size: 12.5px;
     color: var(--wa-text-color, #182835);
   }
+  /* Inside the input box: no border and no fill while listening or
+     transcribing, and the same left edge as the text field. */
   .wa-dictation-slot[data-state="listening"],
   .wa-dictation-slot[data-state="transcribing"] { display: flex; }
+  /* The error keeps its error border, message and Retry. */
   .wa-dictation-slot[data-state="error"] {
     display: flex;
-    border-color: var(--wa-action-color-error, #c4122f);
+    background: var(--wa-input-background-color, #ffffff);
+    border: 1px solid var(--wa-action-color-error, #c4122f);
+    border-radius: var(--wa-border-radius-l, 8px);
+    padding: var(--wa-padding-m, 8px) var(--wa-padding-l, 12px);
   }
   .wa-dictation-dot {
     width: 8px;

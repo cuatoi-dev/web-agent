@@ -329,7 +329,7 @@ loads the provider shows it.
   files into memory. A later change on disk is not seen.
 - The folder mounts at `/share/<name>`. A second folder with the same name
   mounts at `/share/<name>-2`.
-- A chip above the composer shows each folder and its mode. × removes it.
+- A chip in the input box shows each folder and its mode. × removes it.
 - The next message tells the model what was attached or removed, in front
   of the typed text. The chat shows only the typed text and the chip.
 - Without a folder store, a page reload removes every folder.

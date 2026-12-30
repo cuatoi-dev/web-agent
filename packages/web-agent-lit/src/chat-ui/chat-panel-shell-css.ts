@@ -112,6 +112,8 @@ export const PANEL_SHELL_CSS = `        agent-chat-panel {
         agent-chat-panel .messages-list.has-suggestions {
           display: flex;
           flex-direction: column;
+          /* One spacing step from the last suggestion to the input area. */
+          padding-bottom: var(--wa-padding-m, 0.5rem);
         }
         agent-chat-panel .suggestions {
           display: flex;
@@ -152,16 +154,19 @@ export const PANEL_SHELL_CSS = `        agent-chat-panel {
           padding: 0 var(--wa-padding-l, 0.75rem);
           background: var(--wa-background-color, #fafafa);
         }
-        /* The scroll-to-bottom button.
-           The anchor always reserves space between the list and the composer
-           so the list never resizes when the button toggles. It follows a
-           growing composer without letting the button cover the last
-           transcript line. */
+        /* The scroll-to-bottom row, between the list and the queued messages.
+           Height 0 at the bottom. Scrolled up, it has the button's height plus
+           one spacing step, so the button never covers transcript text. The
+           list gets 42px shorter when the row shows; that moves the list
+           further from its bottom, so the row cannot flicker. */
         agent-chat-panel .wa-jump-anchor {
           position: relative;
-          height: calc(var(--wa-padding-m, 8px) + 34px);
+          height: 0;
           flex: 0 0 auto;
           z-index: 3;
+        }
+        agent-chat-panel .wa-jump-anchor.wa-jump-shown {
+          height: calc(var(--wa-padding-m, 8px) + 34px);
         }
         /* Overrides the wa-icon-btn 40px / transparent default
            (ui/registry-styles.ts) for the default registry, and

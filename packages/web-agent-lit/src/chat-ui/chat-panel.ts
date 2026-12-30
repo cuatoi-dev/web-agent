@@ -424,22 +424,23 @@ ${PANEL_SHELL_CSS}${PANEL_COMPOSER_CSS}${PANEL_SCREENS_CSS}
               ${this._renderFailedTurnAffordance()}${this._renderSuggestions()}
             </div>
 
+            ${/* Scroll-to-bottom row under the list: height 0 at the bottom and
+                  with no messages, 42 px scrolled up (the list loses 42 px, so the test cannot flip). */ ""}
+            ${(() => {
+              const showJump = !this._atBottom && this._visibleMessages().length > 0;
+              return html`<div class="wa-jump-anchor ${showJump ? "wa-jump-shown" : ""}">${showJump
+                ? html`<wa-icon-button icon="arrow_downward" label="Scroll to newest messages"
+                    class="wa-jump-btn"
+                    @press=${() => { this._forceScrollToBottom = true; this._scrollToBottomQueue(); }}
+                  ></wa-icon-button>` : ""}</div>`;
+            })()}
             ${this._renderQueueList()}
-            ${this._resolveProviders().map((p) => p.slot?.() ?? "")}
-            ${/* The scroll-to-bottom button. The anchor always reserves space
-                  between the list and the composer so the list never resizes when
-                  the button appears or disappears. Only the button element inside
-                  is toggled. */ ""}
-            <div class="wa-jump-anchor">${this._atBottom
-              ? ""
-              : html`<wa-icon-button icon="arrow_downward" label="Scroll to newest messages"
-                  class="wa-jump-btn"
-                  @press=${() => { this._forceScrollToBottom = true; this._scrollToBottomQueue(); }}
-                ></wa-icon-button>`}
-            </div>
             <div class="input-area">
               ${this._slashAnchorEl}
               <div class="composer">
+                ${/* Provider slots (dictation, previews, pickers, folders, watch
+                      me): first row inside the input box. chat-panel-composer-css.ts */ ""}
+                <div class="composer-slots">${this._resolveProviders().map((p) => p.slot?.() ?? "")}</div>
                 <wa-text-area
                   id="input"
                   .value=${this._composerValue}

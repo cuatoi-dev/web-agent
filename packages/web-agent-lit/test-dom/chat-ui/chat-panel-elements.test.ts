@@ -537,6 +537,32 @@ describe("AgentChatPanel — attachment provider custom element", () => {
     expect(prov.el.isConnected).toBe(false);
     expect(element.querySelector('wa-icon-button[data-attachment-provider="toggle"]')).not.toBeNull();
   });
+
+  it("renders provider slots as the first row inside the composer, before the input", async () => {
+    const slotEl = document.createElement("div");
+    slotEl.setAttribute("data-attachment-slot", "slotprobe");
+    const span = document.createElement("span");
+    span.textContent = "x";
+    slotEl.appendChild(span);
+    const provider: AttachmentProvider = {
+      id: "slotprobe",
+      label: "S",
+      icon: "attach_file",
+      pick() {},
+      hasPending: () => false,
+      onUserPrompt: () => undefined,
+      slot: () => slotEl,
+    };
+    element.attachmentProviders = [provider];
+    await element.updateComplete;
+
+    const composer = element.querySelector(".composer")!;
+    expect(composer.firstElementChild?.classList.contains("composer-slots")).toBe(true);
+    expect(composer.querySelector(".composer-slots")!.contains(slotEl)).toBe(true);
+    expect(composer.querySelector(".composer-slots")!.nextElementSibling?.id).toBe("input");
+    expect(element.querySelector(".input-area > [data-attachment-slot]")).toBeNull();
+    expect(element.querySelector(".input-area")!.previousElementSibling?.classList.contains("wa-jump-anchor")).toBe(true);
+  });
 });
 
 describe("AgentChatPanel — attachment provider composer insert seam", () => {

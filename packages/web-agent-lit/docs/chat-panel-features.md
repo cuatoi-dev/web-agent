@@ -106,7 +106,8 @@ newest part of it, called the message window
 ### Scroll-to-bottom button
 
 When the message list is more than 30 px away from the bottom, a round arrow
-button appears above the composer
+button appears in its own row under the message list. At the bottom, and in a
+chat with no messages, the row takes no space
 (`src/chat-ui/chat-panel-window.ts`, `src/chat-ui/chat-panel.ts`).
 Its accessible name is "Scroll to newest messages". Select it to jump to the
 newest message (`src/chat-ui/chat-panel.ts`). The button carries
@@ -159,6 +160,13 @@ The row under the input shows one button for each attachment provider, on the le
   microphone button in `@cuatoi/web-agent-whisper`.
 - A provider can change its button while it works, write text into the input, or
   show a preview above it.
+
+### Provider slots
+
+The `slot()` element of each attachment provider shows inside the input box,
+above the text field: the dictation status, image previews, picked elements,
+attached folders and the extension's "Watch me" steps. A slot that shows
+nothing takes no space (`src/chat-ui/chat-panel-composer-css.ts`).
 
 ## Composer indicators
 

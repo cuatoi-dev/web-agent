@@ -20,7 +20,7 @@ options are optional.
 
 ## What the user sees
 
-| State | Button | Status line above the composer |
+| State | Button | Status line in the input box |
 |---|---|---|
 | Ready | Microphone | None |
 | Listening | Red stop button | Red dot, elapsed time and "Listening...", or the load percent while the model loads |

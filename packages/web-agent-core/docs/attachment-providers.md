@@ -83,7 +83,7 @@ others are optional.
 | `choices()` | Opens a menu instead. The chosen entry's `id` goes to `pick()`. |
 | `hasPending()` | `true` while there is data for the next message |
 | `onUserPrompt` | Adds that data to the message, then clears it |
-| `slot()` | An element to show above the input, such as a preview |
+| `slot()` | An element to show inside the input box, above the text field, such as a preview. Set `data-attachment-slot="<provider id>"` on its root and the panel hides it while it shows nothing (every direct child other than `<style>` and `<input>` is empty). A root without that attribute is always shown. |
 | `subscribe(listener)` | Lets the provider ask for a redraw. Returns a function that stops it. |
 | `onSessionChange(sessionId)` | Called when the active chat changes: at start, on a new chat, on a switch, and once with the current chat when the provider is added later. |
 | `onPaste`, `onDragOver`, `onDrop` | Handle input events. Return `true` if you used the event. |

@@ -95,8 +95,10 @@ export interface AttachmentProvider {
    */
   onUserPrompt: HookHandler<UserPromptPayload, UserPromptResult | void>;
   /**
-   * A stable element the binding mounts above the composer — previews,
-   * hidden inputs, anything the provider owns. Same element on every call.
+   * A stable element the binding mounts inside the input box, above the text
+   * field — previews, hidden inputs, anything the provider owns. Same element
+   * on every call. When it shows nothing, every direct child other than
+   * `<style>` and `<input>` must be empty, so the binding can hide it.
    */
   slot?(): HTMLElement | null;
   /** Notifies the binding that `hasPending()`/`slot()` changed. Returns an unsubscribe fn. */
