@@ -76,9 +76,9 @@ same time speak one after the other.
 | `Speech timed out.` | One sentence did not end before its limit. `onError` receives `code: "timeout"`. |
 | `Stopped.` | The turn was stopped, or the session was closed, while the tool spoke. |
 
-Every error has `isError: true`. Turning the voice off stops the speech at once
-with `speechSynthesis.cancel()`. That call also stops speech that the host
-started itself.
+Every error has `isError: true`. Turning the voice off while the agent is
+speaking in this chat stops the speech at once with `speechSynthesis.cancel()`.
+That call also stops speech that the host started at that moment.
 
 The text is for the model. In the chat, the voice-off result shows as
 `<agent> could not speak: the agent voice is off.`, so the user does not see the
@@ -96,9 +96,11 @@ still stops at once.
 - **One user action is required before speech.** Browsers block programmatic
   `speechSynthesis.speak()` until the user clicks, taps, or presses a key on the
   page.
-- **Turning the voice off cancels all page speech.** The toggle calls
-  `speechSynthesis.cancel()`, which also stops speech that the host started
-  outside `agentVoice()`.
+- **Turning the voice off cancels the agent's speech.** When the agent is
+  speaking in this chat, turning the voice off calls
+  `speechSynthesis.cancel()`. That call also stops speech that the host started
+  at that moment. When the agent is not speaking in this chat, nothing is
+  cancelled.
 
 ## Exported names
 

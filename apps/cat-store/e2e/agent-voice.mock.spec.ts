@@ -315,7 +315,7 @@ test('scenario 6: no local voice disables button with tooltip and say returns un
   await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Agent voice is not available on this computer');
   // Material's md-icon-button is a custom element, so Playwright's toBeDisabled
   // does not recognise its host `disabled` attribute; assert the attribute and
-  // that a click leaves the state unchanged.
+  // the tooltip title.
   await expect(page.locator(SPEAKER_BTN)).toHaveAttribute('disabled', '');
   await page.locator(SPEAKER).click();
   await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Agent voice is not available on this computer');

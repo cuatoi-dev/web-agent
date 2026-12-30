@@ -5,6 +5,7 @@ Voice dictation and agent speech for the web-agent chat composer.
 - **Dictation (`whisperDictation`)** — the user presses the microphone button,
   speaks, and presses it again. Whisper `tiny.en` turns English speech into text
   at the caret. Dictation never sends the message, and no audio leaves the page.
+  The dictation model understands English only.
 - **Agent voice (`agentVoice`)** — adds a speaker button and a `say` tool that
   speaks short updates with the browser's `speechSynthesis` engine and installed
   local voices only.
