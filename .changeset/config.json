@@ -2,13 +2,25 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.4/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["@cuatoi/web-agent-*"]],
+  "fixed": [
+    [
+      "@cuatoi/web-agent-browser",
+      "@cuatoi/web-agent-charting",
+      "@cuatoi/web-agent-core",
+      "@cuatoi/web-agent-dom",
+      "@cuatoi/web-agent-lit",
+      "@cuatoi/web-agent-mcp",
+      "@cuatoi/web-agent-openapi",
+      "@cuatoi/web-agent-vfs"
+    ]
+  ],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
     "@web-agent/cat-store",
-    "@web-agent/docs-site"
+    "@web-agent/docs-site",
+    "@cuatoi/web-agent-whisper-models"
   ]
 }

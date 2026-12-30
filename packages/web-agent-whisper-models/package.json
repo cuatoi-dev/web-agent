@@ -1,0 +1,37 @@
+{
+  "name": "@cuatoi/web-agent-whisper-models",
+  "version": "0.1.0",
+  "description": "Manifest and manual download/import tool for Whisper ONNX model files used by web-agent.",
+  "license": "Apache-2.0",
+  "keywords": ["web-agent", "whisper", "onnx", "speech-to-text", "models"],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cuatoi-dev/web-agent.git",
+    "directory": "packages/web-agent-whisper-models"
+  },
+  "homepage": "https://github.com/cuatoi-dev/web-agent/tree/main/packages/web-agent-whisper-models#readme",
+  "bugs": {
+    "url": "https://github.com/cuatoi-dev/web-agent/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "files": [
+    "manifest.json",
+    "bin/",
+    "assets/",
+    "NOTICE",
+    "README.md"
+  ],
+  "scripts": {
+    "prepare-models": "node bin/prepare.mjs",
+    "check-models": "node bin/prepare.mjs --check",
+    "test": "node --test test/prepare.test.mjs",
+    "prepublishOnly": "node ../../scripts/assert-pnpm-publish.mjs && node bin/prepare.mjs --check"
+  },
+  "dependencies": {}
+}

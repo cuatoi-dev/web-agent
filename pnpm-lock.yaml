@@ -598,6 +598,8 @@ importers:
         specifier: ^1.6
         version: 1.6.1(@types/node@20.19.40)(jsdom@24.0.0)(terser@5.47.1)
 
+  packages/web-agent-whisper-models: {}
+
 packages:
 
   '@asamuzakjp/css-color@3.2.0':
