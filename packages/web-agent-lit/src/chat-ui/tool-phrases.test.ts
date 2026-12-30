@@ -734,3 +734,136 @@ describe("toolStepPhrase — live status", () => {
     }
   });
 });
+
+describe("toolStepPhrase — failed calls", () => {
+  const failedEntry = (name: string, input: Record<string, unknown>, outcomeSummary: string): AuditEntry => ({
+    name,
+    input,
+    outcomeSummary,
+    failed: true,
+    ts: 0,
+  });
+
+  it("shows running wording without ellipsis plus · failed for show_chart with invalid arguments", () => {
+    const e = failedEntry(
+      "show_chart",
+      { title: "Sales" },
+      "Invalid input for show_chart: data must have required property 'config'.",
+    );
+    expect(toolStepPhrase(e, "Whiskers")).toBe("Whiskers is drawing a chart · failed");
+  });
+
+  it("shows running wording plus · failed for a tool with no phrase", () => {
+    expect(toolStepPhrase(failedEntry("my_tool", {}, "boom"), "Whiskers")).toBe(
+      "Whiskers is using my_tool · failed",
+    );
+  });
+
+  it("applies · failed to the built-in tools that do not check the failure", () => {
+    const cases: Array<[string, Record<string, unknown>, string]> = [
+      ["snapshot_page", {}, "Whiskers is looking at the page · failed"],
+      ["query_state", {}, "Whiskers is checking the app's data · failed"],
+      ["wait_for", {}, "Whiskers is waiting for the page to update · failed"],
+      ["wait", { seconds: 5 }, "Whiskers is waiting · failed"],
+      ["list_data_sources", {}, "Whiskers is looking at the available data · failed"],
+      ["query_data", { source: "orders" }, "Whiskers is searching the data · failed"],
+      ["show_generative_ui", { type: "form" }, "Whiskers is preparing some options · failed"],
+      ["search_skills", { query: "charts" }, "Whiskers is searching its skills · failed"],
+      ["show_chart", { title: "Revenue" }, "Whiskers is drawing a chart · failed"],
+      ["set_schedule", { name: "ticker", every: "30s" }, "Whiskers is setting a schedule · failed"],
+      ["list_schedules", {}, "Whiskers is checking what is scheduled · failed"],
+      ["cancel_schedule", { name: "ticker" }, "Whiskers is cancelling a schedule · failed"],
+      ["get_time", {}, "Whiskers is checking the time · failed"],
+    ];
+    for (const [name, input, expected] of cases) {
+      expect(toolStepPhrase(failedEntry(name, input, "error"), "Whiskers"), name).toBe(expected);
+    }
+  });
+
+  it("keeps the wording of tools that check the failure, and of failure texts a phrase knows", () => {
+    const cases: Array<[string, Record<string, unknown>, string, string]> = [
+      ["click", { ref: "5" }, "Blocked by interaction policy for element [5].", "Whiskers tried to click an element"],
+      ["fill", { ref: "1", value: "x" }, 'Action "fill" on [1] was not confirmed by the user.', 'Whiskers tried to enter "x"'],
+      ["select_option", { ref: "9", option: "Blue" }, 'No option "Blue". Available: Red, Green.', 'Whiskers tried to select "Blue"'],
+      ["see", { ref: "4" }, "Ref 4 is stale or detached.", "Whiskers tried to take a screenshot"],
+      ["todo_write", { items: [{ text: "a" }], updates: [{ id: "t1" }] }, "Send either items or updates, not both.", "Whiskers tried to update its plan"],
+      ["load_skill", { name: "nope" }, 'Skill "nope" not found. Use search_skills to discover available skills.', "Whiskers could not load the nope skill — there is no such skill"],
+      ["create_skill", { name: "s" }, 'Creation of skill "s" was not confirmed by the user; not saved.', "Whiskers tried to save the s skill"],
+      ["todo_read", {}, "Todo tracking is turned off in this app.", "Whiskers tried to check its plan"],
+    ];
+    for (const [name, input, summary, expected] of cases) {
+      const phrase = toolStepPhrase(failedEntry(name, input, summary), "Whiskers");
+      expect(phrase, name).toBe(expected);
+      expect(phrase, name).not.toContain(" · failed");
+    }
+  });
+
+  it("says failed for load_skill, create_skill and todo_read when the failure text is not one they know", () => {
+    const denied = "Blocked by the onPreTool hook.";
+    expect(toolStepPhrase(failedEntry("load_skill", { name: "x" }, denied), "Whiskers")).toBe(
+      "Whiskers is loading a skill · failed",
+    );
+    expect(toolStepPhrase(failedEntry("create_skill", { name: "x" }, "Cannot save skill x: no writable skill registry."), "Whiskers")).toBe(
+      "Whiskers is saving a skill · failed",
+    );
+    expect(toolStepPhrase(failedEntry("todo_read", {}, denied), "Whiskers")).toBe(
+      "Whiskers is checking its plan · failed",
+    );
+  });
+
+  it("keeps the success wording of load_skill, create_skill and todo_read when they did not fail", () => {
+    expect(toolStepPhrase(entry("load_skill", { name: "x" }, "Skill body"), "Whiskers")).toBe("Whiskers loaded the x skill");
+    expect(toolStepPhrase(entry("create_skill", { name: "x" }, "Saved."), "Whiskers")).toBe("Whiskers saved the x skill");
+    expect(toolStepPhrase(entry("todo_read", {}, "1. [ ] a"), "Whiskers")).toBe("Whiskers checked its plan");
+  });
+
+  it("lets a tool's own phrase own failed wording", () => {
+    const map = new Map<string, ToolPhraseDef>([
+      ["show_chart", { phrase: (s) => (s.failed ? "Custom fail" : "Custom ok") }],
+    ]);
+    expect(toolStepPhrase(failedEntry("show_chart", {}, "err"), "Whiskers", map)).toBe("Custom fail");
+  });
+
+  it("falls through to · failed when a tool's own phrase throws", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const map = new Map<string, ToolPhraseDef>([
+        ["show_chart", { phrase: () => { throw new Error("boom"); } }],
+        ["custom", {
+          phrase: () => { throw new Error("boom"); },
+          inProgressPhrase: (agent) => `${agent} running job…`,
+        }],
+      ]);
+      expect(toolStepPhrase(failedEntry("show_chart", {}, "err"), "Whiskers", map)).toBe(
+        "Whiskers is drawing a chart · failed",
+      );
+      expect(toolStepPhrase(failedEntry("custom", {}, "err"), "Whiskers", map)).toBe(
+        "Whiskers running job · failed",
+      );
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("keeps stopped precedence and live wording unchanged", () => {
+    const stopped = failedEntry("show_chart", { title: "Sales" }, TOOL_ABORTED_TEXT);
+    expect(toolStepPhrase(stopped, "Whiskers")).toBe("Whiskers is drawing a chart · stopped");
+    expect(toolStepPhrase(failedEntry("show_chart", { title: "Sales" }, "err"), "Whiskers", undefined, "running")).toBe(
+      "Whiskers is drawing a chart…",
+    );
+  });
+
+  it("appends the saved-output suffix after · failed", () => {
+    const saved = '<saved-output path="/tmp/tool-results/f.txt" chars="13000">\nOutput too large…';
+    expect(toolStepPhrase(failedEntry("query_data", { source: "orders" }, saved), "Whiskers")).toBe(
+      "Whiskers is searching the data · failed — full output saved to /tmp/tool-results/f.txt",
+    );
+  });
+
+  it("treats absent failed as not failed", () => {
+    expect(toolStepPhrase(entry("show_chart", { title: "Sales" }, "Rendered."), "Whiskers")).toBe(
+      "Whiskers drew a chart: Sales",
+    );
+  });
+});

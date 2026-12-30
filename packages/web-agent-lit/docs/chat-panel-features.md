@@ -229,8 +229,14 @@ the model wrote before it. While the step runs, each call shows as a pill:
 When a call finishes, the same row shows the finished line. The row element stays
 the same. If the turn was stopped before the call finished, the row skips any
 custom `renderer` and shows its running text without a trailing ellipsis, followed
-by ` · stopped` (for example, "Whiskers is waiting · stopped"). This also applies
-to saved chats. A tool that returns a UI block shows a pill while it runs, then the
+by ` · stopped` (for example, "Whiskers is waiting · stopped"). If a call fails
+and has neither its own `phrase` nor a built-in phrase that words the failure
+(`click`, `fill`, `select_option`, `see` and `todo_write` always do; `load_skill`,
+`create_skill` and `todo_read` do for the failure texts they know), the row shows
+its running text without a trailing ellipsis, followed by ` · failed` (for example,
+"Whiskers is drawing a chart · failed" or "Whiskers is using my_tool · failed").
+A tool's `renderer` still runs for a failed call. Both rules also apply to saved
+chats. A tool that returns a UI block shows a pill while it runs, then the
 block. A call to an unknown tool shows no row. A tool's `icon` replaces the gear.
 
 The line text comes from four

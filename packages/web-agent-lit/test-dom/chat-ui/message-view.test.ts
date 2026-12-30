@@ -1577,4 +1577,34 @@ describe("live tool pills", () => {
     expect(renderer).not.toHaveBeenCalled();
     expect(element.querySelector(".tool-step-phrase")!.textContent).toBe("Whiskers is waiting · stopped");
   });
+
+  it("renders a failed built-in tool line with · failed and no live marker", async () => {
+    element.agentShortName = "Whiskers";
+    element.parts = [
+      {
+        kind: "tool",
+        audit: {
+          name: "show_chart",
+          input: { title: "Sales" },
+          outcomeSummary: "Invalid input for show_chart: data must have required property 'config'.",
+          failed: true,
+          ts: 0,
+        },
+      },
+    ];
+    await element.updateComplete;
+    expect(element.querySelector(".tool-step-phrase")!.textContent).toBe("Whiskers is drawing a chart · failed");
+    expect(element.querySelector(".tool-step-marker")).toBeNull();
+  });
+
+  it("still runs toolRenderers for a failed call", async () => {
+    const renderer = vi.fn(() => "<b>custom error</b>");
+    element.agentShortName = "Whiskers";
+    element.toolRenderers = new Map([["get_time", renderer]]);
+    element.parts = [
+      { kind: "tool", audit: { name: "get_time", input: {}, outcomeSummary: "Unknown timezone", failed: true, ts: 0 } },
+    ];
+    await element.updateComplete;
+    expect(renderer).toHaveBeenCalledTimes(1);
+  });
 });

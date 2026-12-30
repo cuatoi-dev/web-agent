@@ -33,6 +33,35 @@ function extractFillDesc(outcomeSummary: string): string | undefined {
   return m?.[1]?.trim();
 }
 
+/** Failure texts that three built-in phrases know. Each test is written once and
+ *  used by both the phrase and the failed-call rule in baseToolStepPhrase. */
+const isLoadSkillMissingName = (summary: string): boolean =>
+  summary.startsWith("load_skill was called without a skill name");
+const isLoadSkillNotFound = (summary: string): boolean => /^Skill ".*" not found\./.test(summary);
+// Two distinct failure messages from skill-tools.ts differ in case:
+// "create_skill failed: …" (validation) and "Failed to save skill …"
+// (registry.save rejection) — match case-insensitively so both count.
+const isCreateSkillFailure = (summary: string): boolean =>
+  summary.includes("not confirmed") || /failed/i.test(summary);
+const isTodoReadOff = (summary: string): boolean => summary === "Todo tracking is turned off in this app.";
+
+/** Built-in phrases that know only some failure texts. For any other failure
+ *  their success wording would be untrue, so the generic failed line is used. */
+const KNOWN_FAILURE_TEXT: Record<string, (summary: string) => boolean> = {
+  load_skill: (s) => isLoadSkillMissingName(s) || isLoadSkillNotFound(s),
+  create_skill: isCreateSkillFailure,
+  todo_read: isTodoReadOff,
+};
+
+/** Built-in phrases that treat every failure as a failure (they test for the success text). */
+const SELF_CHECKING_FAILURE_BUILDERS: ReadonlySet<string> = new Set([
+  "click",
+  "fill",
+  "select_option",
+  "see",
+  "todo_write",
+]);
+
 const PHRASE_BUILDERS: Record<string, PhraseBuilder> = {
   click: (entry, agent) => {
     if (!entry.outcomeSummary.startsWith("Clicked [")) {
@@ -97,9 +126,9 @@ const PHRASE_BUILDERS: Record<string, PhraseBuilder> = {
   load_skill: (entry, agent) => {
     const { name } = asRecord(entry.input);
     const summary = entry.outcomeSummary;
-    if (summary.startsWith("load_skill was called without a skill name"))
+    if (isLoadSkillMissingName(summary))
       return `${agent} could not load a skill — no skill name was given`;
-    if (/^Skill ".*" not found\./.test(summary))
+    if (isLoadSkillNotFound(summary))
       return typeof name === "string" && name
         ? `${agent} could not load the ${name} skill — there is no such skill`
         : `${agent} could not load a skill — there is no such skill`;
@@ -116,10 +145,7 @@ const PHRASE_BUILDERS: Record<string, PhraseBuilder> = {
   create_skill: (entry, agent) => {
     const { name } = asRecord(entry.input);
     const summary = entry.outcomeSummary;
-    // Two distinct failure messages from skill-tools.ts differ in case:
-    // "create_skill failed: …" (validation) and "Failed to save skill …"
-    // (registry.save rejection) — match case-insensitively so both count.
-    if (summary.includes("not confirmed") || /failed/i.test(summary)) {
+    if (isCreateSkillFailure(summary)) {
       return typeof name === "string" && name
         ? `${agent} tried to save the ${name} skill`
         : `${agent} tried to save a skill`;
@@ -171,7 +197,7 @@ const PHRASE_BUILDERS: Record<string, PhraseBuilder> = {
     return `${agent} updated its plan`;
   },
   todo_read: (entry, agent) =>
-    entry.outcomeSummary === "Todo tracking is turned off in this app."
+    isTodoReadOff(entry.outcomeSummary)
       ? `${agent} tried to check its plan`
       : `${agent} checked its plan`,
 };
@@ -233,7 +259,9 @@ function runningPhrase(
  *  route it to a neutral present-tense phrase instead of the "tried to" wording.
  *  A tool that carries its own phrase wins over the built-in list; a phrase that throws is logged and falls through.
  *  A live call ("waiting" or "running") always uses the running wording; inProgressPhrase gets the input and the status.
- *  A stopped call shows the running wording without a trailing "…" plus " · stopped". */
+ *  A stopped call shows the running wording without a trailing "…" plus " · stopped".
+ *  A failed call shows the running wording without a trailing "…" plus " · failed", unless
+ *  the tool has its own phrase, or its built-in phrase already words this failure. */
 export function baseToolStepPhrase(
   entry: AuditEntry,
   agentShortName?: string,
@@ -260,6 +288,13 @@ export function baseToolStepPhrase(
     } catch (err) {
       // A broken phrase degrades the wording; it never breaks the thread.
       console.error(`Tool phrase error for ${entry.name}`, err);
+    }
+  }
+  if (entry.failed === true && !SELF_CHECKING_FAILURE_BUILDERS.has(entry.name)) {
+    const knows = KNOWN_FAILURE_TEXT[entry.name]?.(entry.outcomeSummary) === true;
+    if (!knows) {
+      const running = runningPhrase(entry, agent, def, "running", true).replace(/…$/, "");
+      return `${running} · failed`;
     }
   }
   const builder = PHRASE_BUILDERS[entry.name];
