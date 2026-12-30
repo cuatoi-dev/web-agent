@@ -1,9 +1,16 @@
 {
   "name": "@cuatoi/web-agent-charting",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Chart.js tools, skills and lit-html chart blocks for the web-agent in-app browser agent.",
   "license": "Apache-2.0",
-  "keywords": ["web-agent", "ai-agent", "llm", "browser", "chart.js", "charts"],
+  "keywords": [
+    "web-agent",
+    "ai-agent",
+    "llm",
+    "browser",
+    "chart.js",
+    "charts"
+  ],
   "engines": {
     "node": ">=20"
   },
@@ -60,7 +67,7 @@
     "chart.js": "2.7.3"
   },
   "peerDependencies": {
-    "@cuatoi/web-agent-lit": "^0.1.0"
+    "@cuatoi/web-agent-lit": "^0.1.1"
   },
   "peerDependenciesMeta": {
     "@cuatoi/web-agent-lit": {

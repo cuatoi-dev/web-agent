@@ -1,9 +1,16 @@
 {
   "name": "@cuatoi/web-agent-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Remote MCP (Model Context Protocol) client tools for the web-agent in-app browser agent.",
   "license": "Apache-2.0",
-  "keywords": ["web-agent", "ai-agent", "llm", "browser", "mcp", "model-context-protocol"],
+  "keywords": [
+    "web-agent",
+    "ai-agent",
+    "llm",
+    "browser",
+    "mcp",
+    "model-context-protocol"
+  ],
   "engines": {
     "node": ">=20"
   },

@@ -1,9 +1,15 @@
 {
   "name": "@cuatoi/web-agent-dom",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DOM interaction and state inspection tools for the web-agent in-app browser agent.",
   "license": "Apache-2.0",
-  "keywords": ["web-agent", "ai-agent", "llm", "browser", "dom"],
+  "keywords": [
+    "web-agent",
+    "ai-agent",
+    "llm",
+    "browser",
+    "dom"
+  ],
   "engines": {
     "node": ">=20"
   },

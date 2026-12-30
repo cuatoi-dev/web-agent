@@ -1,9 +1,15 @@
 {
   "name": "@cuatoi/web-agent-vfs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Virtual file system tools for the web-agent in-app browser agent: a mounted file tree with read_file, write_file, edit_file, glob_files, search_files, delete_file, move_file, json_get, json_edit and bundle_html.",
   "license": "Apache-2.0",
-  "keywords": ["web-agent", "ai-agent", "llm", "browser", "virtual-file-system"],
+  "keywords": [
+    "web-agent",
+    "ai-agent",
+    "llm",
+    "browser",
+    "virtual-file-system"
+  ],
   "engines": {
     "node": ">=20"
   },
@@ -54,7 +60,7 @@
     "lodash-es": "^4.18.1"
   },
   "peerDependencies": {
-    "@cuatoi/web-agent-lit": "^0.1.0",
+    "@cuatoi/web-agent-lit": "^0.1.1",
     "lit-html": "^1 || ^2 || ^3"
   },
   "peerDependenciesMeta": {

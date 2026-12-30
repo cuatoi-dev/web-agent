@@ -1,8 +1,14 @@
 # @cuatoi/web-agent-charting
 
-## Unreleased
+## 0.1.1
 
-Changes on `master` since 2026-08-15 that are not yet in a published version.
+### Patch Changes
+
+- Updated dependencies
+  - @cuatoi/web-agent-core@0.1.1
+  - @cuatoi/web-agent-lit@0.1.1
+
+## 0.1.0
 
 ### New features
 
@@ -45,8 +51,6 @@ Changes on `master` since 2026-08-15 that are not yet in a published version.
   to raise their contrast.
 - `fromEsResponses` treats a response without the composite aggregation
   result as zero groups instead of throwing.
-
-## 0.1.0
 
 ### Minor Changes
 

@@ -21,7 +21,6 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "@web-agent/cat-store",
-    "@web-agent/docs-site",
-    "@cuatoi/web-agent-whisper-models"
+    "@web-agent/docs-site"
   ]
 }

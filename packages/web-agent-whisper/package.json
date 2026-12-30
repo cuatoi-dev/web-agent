@@ -1,20 +1,39 @@
 {
   "name": "@cuatoi/web-agent-whisper",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "In-browser voice dictation for the web-agent chat composer, with Whisper tiny.en on ONNX Runtime Web.",
   "license": "Apache-2.0",
-  "keywords": ["web-agent", "ai-agent", "whisper", "speech-to-text", "dictation"],
-  "engines": { "node": ">=20" },
+  "keywords": [
+    "web-agent",
+    "ai-agent",
+    "whisper",
+    "speech-to-text",
+    "dictation"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cuatoi-dev/web-agent.git",
     "directory": "packages/web-agent-whisper"
   },
   "homepage": "https://github.com/cuatoi-dev/web-agent/tree/main/packages/web-agent-whisper#readme",
-  "bugs": { "url": "https://github.com/cuatoi-dev/web-agent/issues" },
-  "publishConfig": { "access": "public" },
+  "bugs": {
+    "url": "https://github.com/cuatoi-dev/web-agent/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
-  "files": ["dist", "src", "bin/copy-assets.mjs", "docs", "NOTICE", "!**/*.test.*"],
+  "files": [
+    "dist",
+    "src",
+    "bin/copy-assets.mjs",
+    "docs",
+    "NOTICE",
+    "!**/*.test.*"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -25,7 +44,9 @@
     },
     "./package.json": "./package.json"
   },
-  "bin": { "web-agent-whisper": "./bin/copy-assets.mjs" },
+  "bin": {
+    "web-agent-whisper": "./bin/copy-assets.mjs"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc --project tsconfig.json",
