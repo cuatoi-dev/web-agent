@@ -423,6 +423,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `baseToolStepPhrase` | function | baseToolStepPhrase(entry: AuditEntry, agentShortName?: string, toolPhrases?: Map<string, ToolPhraseDef>): string | Friendly, host-facing phrase for one tool-step audit entry. |
 | `compactionPhrase` | function | compactionPhrase(agentShortName: string, status: CompactionRowStatus): string | Friendly, host-facing phrase for the permanent compaction transcript row. |
 | `describeThing` | function | describeThing(desc: string): string | Turns a `DomAdapter.describeElement()` result such as `button "Save"` into `the button "Save"`. |
+| `isStoppedToolCall` | function | isStoppedToolCall(entry: AuditEntry, status?: ToolCallStatus): boolean | Returns `true` when a non-live tool call ended because the turn was aborted (`failed === true` and `outcomeSummary === TOOL_ABORTED_TEXT`). |
 | `toolStepPhrase` | function | toolStepPhrase(entry: AuditEntry, agentShortName?: string, toolPhrases?: Map<string, ToolPhraseDef>): string | Builds the step-row phrase for one tool call, appending the saved-output path when there is one. |
 | `ChatSuggestion` | type |  | One prompt-suggestion button shown on an empty chat session. |
 | `DemoWindowState` | type |  | Demo/gallery-only: the message-window state a scripted gallery tile needs, so `gallery.html` can render the message-window states as static tiles with no live session. |
