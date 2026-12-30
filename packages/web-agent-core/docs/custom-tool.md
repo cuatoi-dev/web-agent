@@ -36,10 +36,12 @@ interface CustomToolDef {
   uttl?: number | null;
   /** Optional readable step line for the chat thread. Sync; must not throw. */
   phrase?: (step: ToolStepPhraseInput, agent: string) => string;
-  /** Optional line shown while this tool is still running. */
-  inProgressPhrase?: (agent: string) => string;
+  /** Optional line shown while this tool waits or runs. */
+  inProgressPhrase?: (agent: string, step?: ToolInProgressPhraseInput) => string;
   /** Optional predicate returning true when a finished step row should wrap instead of truncating. */
   phraseWraps?: (step: ToolStepPhraseInput) => boolean;
+  /** Optional icon name for the step line, from the icon registry. */
+  icon?: string;
 }
 ```
 
@@ -51,6 +53,9 @@ interface CustomToolDef {
 | `promptSnippet` | Optional short guideline included in the system prompt (same role as core tools' `promptSnippet`). |
 | `execute` | Async function receiving validated input and `ToolContext`. Must return `ToolOutcome`. |
 | `renderer` | Optional friendly HTML renderer for the tool-step row, given the input and the result text. |
+| `icon` | A name in the icon registry, such as `science`. The chat shows it on the tool's step line in place of the gear. Use a name the registry has: the default `<wa-icon>` shows an unknown name as text. |
+| `inProgressPhrase` | The line shown while the call waits or runs. It gets the agent label and `{ input, status }`, where `status` is `"waiting"` or `"running"`. The model writes `input`, so it may not match the schema: do not assume its shape. A function with one argument still works. A function that throws is logged, and the built-in line is used. |
+| `phraseWraps` | Optional predicate that returns `true` when the step row should wrap across multiple lines instead of truncating. It is also called while the call waits or runs, with `outcomeSummary` set to `""`. |
 | `summarize` | Optional readable wording for this call, surfaced as `summary` in the `onPreTool` hook payload. See [Lifecycle hooks](./hooks.md#onpretool). |
 | `ttl` | Optional. Keep only the newest `ttl` results of this tool **per argument set** — the tool name plus its arguments, with object keys sorted, so `snapshot_page({scope:"12"})` and `snapshot_page({scope:"34"})` hold separate windows. Older results are replaced in place by a short note naming the tool, so the model can see the call happened and run it again. `null` or absent means never. |
 | `uttl` | Optional. A result of this tool lives `uttl` **user** turns; one user message that drives twenty tool calls is one turn. `null` or absent means never. `ttl` and `uttl` are independent tests, not a fallback chain — whichever expires first redacts the result. |

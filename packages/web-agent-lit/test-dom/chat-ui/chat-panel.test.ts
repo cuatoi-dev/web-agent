@@ -1734,6 +1734,29 @@ describe("AgentChatPanel", () => {
     expect(phraseEl.classList.contains("wrap-phrase")).toBe(false);
   });
 
+  it("forwards icon from session.availableTools() to message rows", async () => {
+    mockSession.availableTools.mockReturnValue([
+      { name: "x", description: "", icon: "science" },
+    ]);
+    mockState.messages = [
+      {
+        role: "assistant",
+        text: "",
+        parts: [
+          {
+            kind: "tool",
+            audit: { ts: 0, name: "x", input: {}, outcomeSummary: "done", failed: false },
+          },
+        ],
+        trace: [{ ts: 0, name: "x", input: {}, outcomeSummary: "done", failed: false }],
+      },
+    ];
+    triggerStateUpdate();
+    await element.updateComplete;
+
+    expect(element.querySelector('agent-message-view wa-icon[name="science"]')).not.toBeNull();
+  });
+
   it("header uses agentName when set and no session title", async () => {
     mockState.sessions[0].title = "";
     triggerStateUpdate();

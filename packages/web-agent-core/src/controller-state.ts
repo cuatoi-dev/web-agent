@@ -15,7 +15,7 @@ export function getState(st: SessionRuntime): SessionState {
 
   const canCompact = st.cm.hasCompactableTurns();
   const compactionsKey = st.compactionRows.map((r) => `${r.id}:${r.status}:${r.afterTurnId}`).join(";");
-  const stateKey = `${cmVersion}|${inProgressTurnId ?? ""}|${st.running}|${st.compacting}|${canCompact}|${st.error ?? ""}|${st.activeSessionId}|${st.toolBlocksVersion}|${compactionsKey}`;
+  const stateKey = `${cmVersion}|${inProgressTurnId ?? ""}|${st.running}|${st.compacting}|${canCompact}|${st.error ?? ""}|${st.activeSessionId}|${st.toolBlocksVersion}|${compactionsKey}|${st.liveVersion}`;
 
   let messages: SessionMessage[];
 
@@ -31,6 +31,7 @@ export function getState(st: SessionRuntime): SessionState {
       toolBlocks: st.toolBlocks,
       toolBlocksVersion: st.toolBlocksVersion,
       running: st.running,
+      live: st.liveStep,
     });
 
     st.cachedStateMessages = messages;

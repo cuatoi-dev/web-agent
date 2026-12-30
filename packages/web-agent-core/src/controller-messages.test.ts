@@ -251,3 +251,118 @@ describe("buildSessionMessages — unknown-tool calls are not rendered as tool s
   });
 });
 
+describe("buildSessionMessages — live step", () => {
+  it("renders text and live tool pills while turn is in progress", () => {
+    const p = params([entry("t1", "user", "hi", 0)], "t1");
+    p.live = {
+      turnId: "t1",
+      text: "Hi",
+      calls: [
+        { id: "a", name: "tool_a", input: { x: 1 }, status: "running", outcomeSummary: "", failed: false, unknownTool: false },
+        { id: "b", name: "tool_b", input: {}, status: "waiting", outcomeSummary: "", failed: false, unknownTool: false },
+      ],
+    };
+    const messages = buildSessionMessages(p);
+    const assistant = messages.find((m) => m.role === "assistant")!;
+    expect(assistant.pending).toBe(true);
+    expect(assistant.parts).toMatchObject([
+      { kind: "text", text: "Hi" },
+      { kind: "tool", status: "running", audit: { name: "tool_a" } },
+      { kind: "tool", status: "waiting", audit: { name: "tool_b" } },
+    ]);
+  });
+
+  it("uses the in-progress branch and does not cache as completed even when running is false (after Stop)", () => {
+    const p = params([entry("t1", "user", "hi", 0)], undefined);
+    p.live = {
+      turnId: "t1",
+      text: "Hi",
+      calls: [
+        { id: "a", name: "tool_a", input: {}, status: "running", outcomeSummary: "", failed: false, unknownTool: false },
+      ],
+    };
+    const messages = buildSessionMessages(p);
+    const assistant = messages.find((m) => m.role === "assistant")!;
+    expect(assistant.pending).toBe(true);
+    expect(p.turnCache.get("t1")?.isCompleted).not.toBe(true);
+  });
+
+  it("matches saved step kinds and order across a saved step 1 and live step 2", () => {
+    const step1Journal: JournalEntry[] = [
+      entry("t1", "user", "go", 0),
+      entry("t1", "assistant", [{ type: "text", text: "A" }, { type: "tool-call", toolCallId: "x", toolName: "tool_x", input: {} }], 1),
+      entry("t1", "tool", [{ type: "tool-result", toolCallId: "x", toolName: "tool_x", output: "ok" }], 2),
+    ];
+    const step1Audit: AuditEntry[] = [{ ts: 0, name: "tool_x", input: {}, outcomeSummary: "ok", failed: false }];
+    const pLive = params(step1Journal, "t1", step1Audit);
+    pLive.live = {
+      turnId: "t1",
+      text: "B",
+      calls: [{ id: "y", name: "tool_y", input: {}, status: "running", outcomeSummary: "", failed: false, unknownTool: false }],
+    };
+    const liveParts = buildSessionMessages(pLive).find((m) => m.role === "assistant")!.parts!;
+    expect(liveParts.map((pt) => pt.kind)).toEqual(["text", "tool", "text", "tool"]);
+
+    const savedJournal: JournalEntry[] = [
+      ...step1Journal,
+      entry("t1", "assistant", [{ type: "text", text: "B" }, { type: "tool-call", toolCallId: "y", toolName: "tool_y", input: {} }], 3),
+      entry("t1", "tool", [{ type: "tool-result", toolCallId: "y", toolName: "tool_y", output: "ok2" }], 4),
+    ];
+    const savedAudit: AuditEntry[] = [
+      ...step1Audit,
+      { ts: 0, name: "tool_y", input: {}, outcomeSummary: "ok2", failed: false },
+    ];
+    const savedParts = buildSessionMessages(params(savedJournal, undefined, savedAudit)).find((m) => m.role === "assistant")!.parts!;
+    expect(savedParts.map((pt) => pt.kind)).toEqual(liveParts.map((pt) => pt.kind));
+    expect(savedParts.filter((pt) => pt.kind === "text")).toEqual(liveParts.filter((pt) => pt.kind === "text"));
+    expect(savedParts.filter((pt) => pt.kind === "tool").every((pt) => !("status" in pt))).toBe(true);
+  });
+
+  it("omits unknownTool live calls while still flushing text", () => {
+    const p = params([entry("t1", "user", "hi", 0)], "t1");
+    p.live = {
+      turnId: "t1",
+      text: "Trying",
+      calls: [{ id: "u", name: "ghost", input: {}, status: "running", outcomeSummary: "", failed: false, unknownTool: true }],
+    };
+    const assistant = buildSessionMessages(p).find((m) => m.role === "assistant")!;
+    expect(assistant.parts).toEqual([{ kind: "text", text: "Trying" }]);
+  });
+
+  it("shows tool part while running and replaces with block part when done", () => {
+    const block = { type: "card", title: "Hi" } as unknown as BuildMessagesParams["toolBlocks"] extends Map<string, infer V> ? V : never;
+    const pRunning = params([entry("t1", "user", "hi", 0)], "t1");
+    pRunning.toolBlocks.set("c", block);
+    pRunning.live = {
+      turnId: "t1",
+      text: "",
+      calls: [{ id: "c", name: "ui_tool", input: {}, status: "running", outcomeSummary: "", failed: false, unknownTool: false }],
+    };
+    const runningParts = buildSessionMessages(pRunning).find((m) => m.role === "assistant")!.parts!;
+    expect(runningParts).toHaveLength(1);
+    expect(runningParts[0].kind).toBe("tool");
+
+    const pDone = params([entry("t1", "user", "hi", 0)], "t1");
+    pDone.toolBlocks.set("c", block);
+    pDone.live = {
+      turnId: "t1",
+      text: "",
+      calls: [{ id: "c", name: "ui_tool", input: {}, status: "done", outcomeSummary: "shown", failed: false, unknownTool: false }],
+    };
+    const doneParts = buildSessionMessages(pDone).find((m) => m.role === "assistant")!.parts!;
+    expect(doneParts).toEqual([{ kind: "block", block }]);
+  });
+
+  it("ignores a live step whose turnId is not in the journal", () => {
+    const p = params([entry("t1", "user", "hi", 0)], "t1");
+    p.live = {
+      turnId: "other-turn",
+      text: "Nope",
+      calls: [{ id: "a", name: "tool_a", input: {}, status: "running", outcomeSummary: "", failed: false, unknownTool: false }],
+    };
+    const messages = buildSessionMessages(p);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].role).toBe("user");
+  });
+});
+

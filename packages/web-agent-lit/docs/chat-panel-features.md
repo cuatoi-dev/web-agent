@@ -209,7 +209,23 @@ context window (`src/chat-ui/chat-panel.ts`).
 Each tool call shows as a step row inside the assistant message
 (`src/chat-ui/message-view.ts`). Rows stay one line with an ellipsis
 unless the tool's `phraseWraps` returns `true` or the result is a saved-output
-path. The line text comes from four
+path.
+
+A step row appears as soon as the model asks for the tool, together with the text
+the model wrote before it. While the step runs, each call shows as a pill:
+
+- "waiting" — a hollow circle. The call has not started.
+- "running" — a turning ring with one open side. With reduced motion the ring
+  does not turn, and its shape still differs from "waiting".
+
+When a call finishes, the same row shows the finished line. The row element stays
+the same. If the turn was stopped before the call finished, the row skips any
+custom `renderer` and shows its running text without a trailing ellipsis, followed
+by ` · stopped` (for example, "Whiskers is waiting · stopped"). This also applies
+to saved chats. A tool that returns a UI block shows a pill while it runs, then the
+block. A call to an unknown tool shows no row. A tool's `icon` replaces the gear.
+
+The line text comes from four
 sources, in this order:
 
 1. The tool's own `renderer`, when you set one on a `tools` entry and the call

@@ -1,6 +1,6 @@
 import { AgentError } from "./errors.js";
 import { ContextManager } from "./context-manager.js";
-import type { TurnResult, UsageLike } from "./types.js";
+import type { TurnResult, UsageLike, LiveStep } from "./types.js";
 export type { TurnResult } from "./types.js";
 import type { ToolContext } from "../tools/types.js";
 
@@ -18,6 +18,7 @@ export async function runTurn(
   signal: AbortSignal,
   cfg: AgentConfig,
   onStep?: () => void,
+  onLive?: (live: LiveStep | undefined) => void,
 ): Promise<TurnResult> {
   // 1. Reassign signal per turn (F5)
   ctx.signal = signal;
@@ -41,7 +42,7 @@ export async function runTurn(
     input.promptMeta,
   );
 
-  return driveGenerate(agent, cm, signal, cfg, onStep);
+  return driveGenerate(agent, cm, signal, cfg, onStep, onLive);
 }
 
 /**
@@ -63,9 +64,10 @@ export async function resumeTurn(
   signal: AbortSignal,
   cfg: AgentConfig,
   onStep?: () => void,
+  onLive?: (live: LiveStep | undefined) => void,
 ): Promise<TurnResult> {
   ctx.signal = signal;
-  return driveGenerate(agent, cm, signal, cfg, onStep);
+  return driveGenerate(agent, cm, signal, cfg, onStep, onLive);
 }
 
 /**
@@ -85,6 +87,7 @@ async function driveGenerate(
   signal: AbortSignal,
   cfg: AgentConfig,
   onStep?: () => void,
+  onLive?: (live: LiveStep | undefined) => void,
 ): Promise<TurnResult> {
   try {
     if (signal.aborted) {
@@ -96,6 +99,7 @@ async function driveGenerate(
       messages: cm.compose(),
       abortSignal: signal,
       onStep,
+      onLive,
     });
 
     // 4. Commit turn (idempotent additions)

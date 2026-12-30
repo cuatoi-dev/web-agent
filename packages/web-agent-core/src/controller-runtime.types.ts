@@ -13,7 +13,7 @@ import type { CustomToolDef } from "./tools/types.js";
 import type { SkillDef } from "./tools/skill-def.types.js";
 import type { ToolProvider } from "./tools/tool-provider.js";
 import type { CommandList } from "./commands/types.js";
-import type { CompactionObserver } from "./loop/types.js";
+import type { CompactionObserver, LiveStep } from "./loop/types.js";
 import type { ImageAttachment } from "./utils/types.js";
 import type { SchedulerRegistry } from "./scheduler.types.js";
 import type { TodoStore } from "./todo.types.js";
@@ -39,6 +39,7 @@ import type {
 export type TurnInvoker = (
   signal: AbortSignal,
   onStep: () => void,
+  onLive: (live: LiveStep | undefined) => void,
 ) => Promise<TurnResult>;
 
 export interface SessionRuntime {
@@ -98,6 +99,12 @@ export interface SessionRuntime {
   sessions: SessionMeta[];
   toolBlocks: Map<string, RenderableBlock>;
   toolBlocksVersion: number;
+  /** The step that is running now, shown as text and pills before its tools
+   *  finish. In memory only. Set by driveTurn's onLive; cleared by onLive,
+   *  by driveTurn's finally, and by leaveSession. */
+  liveStep: LiveStep | undefined;
+  /** Goes up on every onLive call and every clear; part of getState's cache key. */
+  liveVersion: number;
 
   turnCache: Map<string, CachedTurnMessages>;
   cachedStateMessages: SessionMessage[] | null;

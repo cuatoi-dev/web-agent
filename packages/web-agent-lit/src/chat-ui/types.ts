@@ -2,6 +2,7 @@ import type {
   RenderableBlock,
   AuditEntry,
   AvailableTool,
+  ToolCallStatus,
   CommandEntry,
   CompactionRowStatus,
   CompactionStats,
@@ -19,7 +20,7 @@ import type {
 export type MessagePart =
   | { kind: "text"; text: string; html?: string }
   | { kind: "block"; block: RenderableBlock }
-  | { kind: "tool"; audit: AuditEntry }
+  | { kind: "tool"; audit: AuditEntry; status?: ToolCallStatus }
   | { kind: "compaction"; compaction: { status: CompactionRowStatus; stats?: CompactionStats } };
 /** The public shape of the agent cursor overlay owned by `agent-cursor.ts`. */
 export interface AgentCursor {
@@ -157,7 +158,7 @@ export type PhraseBuilder = (entry: AuditEntry, agent: string) => string;
 /** What the thread reads off `session.availableTools()` to render a
  *  tool's own step line. Structurally the optional phrase fields of
  *  `AvailableTool`, so a host can hand one straight in. */
-export type ToolPhraseDef = Pick<AvailableTool, "phrase" | "inProgressPhrase" | "phraseWraps">;
+export type ToolPhraseDef = Pick<AvailableTool, "phrase" | "inProgressPhrase" | "phraseWraps" | "icon">;
 
 /** What `AgentChatPanel.send()` actually did with the input, so a
  *  host outside the panel can report the truth instead of assuming a message

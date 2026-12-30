@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { TOOL_ABORTED_TEXT } from "@cuatoi/web-agent-core";
 import { toolStepPhrase } from "./tool-phrases.js";
 import type { AuditEntry } from "@cuatoi/web-agent-core";
 import { dateTimeCalcTool } from "@cuatoi/web-agent-core/date-time";
@@ -647,6 +648,89 @@ describe("date_time_calc phrases through the tool phrase map", () => {
     for (const phrase of phrases) {
       expect(phrase).not.toContain("used the tool date_time_calc");
       expect(phrase).not.toContain("is using date_time_calc");
+    }
+  });
+});
+
+describe("toolStepPhrase — live status", () => {
+  it("passes input and status to a two-argument inProgressPhrase when running or waiting", () => {
+    const spy = vi.fn((agent: string, step?: { input: Record<string, unknown>; status: string }) =>
+      `${agent}:${step?.status}:${String(step?.input.q)}`,
+    );
+    const map = new Map<string, ToolPhraseDef>([["acme_x", { inProgressPhrase: spy }]]);
+    const e = entry("acme_x", { q: "x" }, "");
+    expect(toolStepPhrase(e, "tesagent", map, "running")).toBe("tesagent:running:x");
+    expect(spy).toHaveBeenCalledWith("tesagent", { input: { q: "x" }, status: "running" });
+    expect(toolStepPhrase(e, "tesagent", map, "waiting")).toBe("tesagent:waiting:x");
+    expect(spy).toHaveBeenCalledWith("tesagent", { input: { q: "x" }, status: "waiting" });
+  });
+
+  it("normalises non-object input to {} while running", () => {
+    const spy = vi.fn((_agent: string, step?: { input: Record<string, unknown>; status: string }) =>
+      JSON.stringify(step?.input),
+    );
+    const map = new Map<string, ToolPhraseDef>([["acme_x", { inProgressPhrase: spy }]]);
+    expect(toolStepPhrase(entry("acme_x", "oops", ""), "tesagent", map, "running")).toBe("{}");
+  });
+
+  it("logs and falls back when inProgressPhrase throws while running", () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const map = new Map<string, ToolPhraseDef>([
+        ["click", { inProgressPhrase: () => { throw new Error("boom"); } }],
+        ["acme_x", { inProgressPhrase: () => { throw new Error("boom"); } }],
+      ]);
+      expect(toolStepPhrase(entry("click", {}, ""), "Agent", map, "running")).toBe("Agent is clicking…");
+      expect(toolStepPhrase(entry("acme_x", {}, ""), "Agent", map, "running")).toBe("Agent is using acme_x…");
+      expect(errSpy).toHaveBeenCalledWith("Tool inProgressPhrase error for click", expect.any(Error));
+      expect(errSpy).toHaveBeenCalledWith("Tool inProgressPhrase error for acme_x", expect.any(Error));
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("uses the running phrase even if outcomeSummary is non-empty when status is running", () => {
+    const map = new Map<string, ToolPhraseDef>([
+      ["click", { inProgressPhrase: (a) => `${a} still clicking…`, phrase: () => "clicked" }],
+    ]);
+    expect(toolStepPhrase(entry("click", {}, "done"), "Agent", map, "running")).toBe("Agent still clicking…");
+  });
+
+  it("keeps done wording unchanged when status is done or absent", () => {
+    const e = entry("click", { ref: "2" }, 'Clicked [2] button "Apply".');
+    expect(toolStepPhrase(e, "tesagent", undefined, "done")).toBe('tesagent clicked the button "Apply"');
+    expect(toolStepPhrase(e, "tesagent", undefined)).toBe('tesagent clicked the button "Apply"');
+  });
+
+  it("shows running wording without trailing ellipsis plus · stopped for aborted calls", () => {
+    const stopped = (name: string, input: unknown = {}): AuditEntry => ({
+      name, input, outcomeSummary: TOOL_ABORTED_TEXT, failed: true, ts: 0,
+    });
+    expect(toolStepPhrase(stopped("wait", { seconds: 4 }), "Whiskers")).toBe("Whiskers is waiting · stopped");
+    expect(toolStepPhrase(stopped("my_tool"), "Whiskers")).toBe("Whiskers is using my_tool · stopped");
+
+    const map = new Map<string, ToolPhraseDef>([
+      ["custom", {
+        phrase: () => "Custom finished",
+        inProgressPhrase: (agent, step) => `${agent} running ${String(step?.input.k)}…`,
+      }],
+    ]);
+    expect(toolStepPhrase(stopped("custom", { k: "job" }), "Whiskers", map)).toBe("Whiskers running job · stopped");
+
+    // Failed call with another text keeps today's wording
+    const otherFail: AuditEntry = { name: "custom", input: {}, outcomeSummary: "other error", failed: true, ts: 0 };
+    expect(toolStepPhrase(otherFail, "Whiskers", map)).toBe("Custom finished");
+
+    // Throwing inProgressPhrase falls back
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const throwMap = new Map<string, ToolPhraseDef>([
+        ["wait", { inProgressPhrase: () => { throw new Error("boom"); } }],
+      ]);
+      expect(toolStepPhrase(stopped("wait"), "Whiskers", throwMap)).toBe("Whiskers is waiting · stopped");
+      expect(errSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      errSpy.mockRestore();
     }
   });
 });

@@ -55,6 +55,14 @@ export interface ToolStepPhraseInput {
   failed: boolean;
 }
 
+/** What a tool's own `inProgressPhrase` is given while the call waits or runs. */
+export interface ToolInProgressPhraseInput {
+  /** The model's arguments, as an object. Never null. The model wrote them and
+   *  they may not match the schema, so do not assume their shape. */
+  input: Record<string, unknown>;
+  status: "waiting" | "running";
+}
+
 export interface CustomToolDef {
   name: string;
   description: string;
@@ -63,6 +71,10 @@ export interface CustomToolDef {
   execute: (input: Record<string, unknown>, ctx: ToolContext) => Promise<ToolOutcome>;
   /** Optional friendly tool-call renderer — see {@link ToolRenderer}. */
   renderer?: ToolRenderer;
+  /** Optional name in the icon registry (for example `"science"`), shown on this
+   *  tool's step line in place of the gear. An unknown name is a host error:
+   *  the default `<wa-icon>` then draws the name as text. */
+  icon?: string;
   /**
    * Optional readable wording for this call, used as `summary` in the `onPreTool`
    * payload (for example `Click "Add to cart" button`). Sync. A tool without it
@@ -95,13 +107,15 @@ export interface CustomToolDef {
    * wording and never breaks the thread.
    */
   phrase?: (step: ToolStepPhraseInput, agent: string) => string;
-  /** The line shown while this tool is still running. Same rules. */
-  inProgressPhrase?: (agent: string) => string;
+  /** The line shown while this tool waits or runs. Same rules. `step` carries the
+   *  model's input and the status; a one-argument function still works. */
+  inProgressPhrase?: (agent: string, step?: ToolInProgressPhraseInput) => string;
   /**
    * Optional predicate that returns true when this finished step's row should
    * wrap across multiple lines instead of truncating with an ellipsis.
    * Sync, and it must not throw. A throw is logged with `console.error` and
-   * counts as `false`.
+   * counts as `false`. It is also asked while the call waits or runs, with
+   * outcomeSummary "".
    */
   phraseWraps?: (step: ToolStepPhraseInput) => boolean;
 }

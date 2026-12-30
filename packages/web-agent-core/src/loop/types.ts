@@ -192,3 +192,31 @@ export interface CompactionObserver {
     stats?: CompactionStats,
   ): void;
 }
+
+/** One tool call of the step that is running now. In memory only: never
+ *  journaled, never persisted, never sent to the model. */
+export interface LiveCall {
+  id: string;
+  name: string;
+  input: unknown;
+  status: "waiting" | "running" | "done";
+  /** "" until done, then the result text (the same string the audit entry gets). */
+  outcomeSummary: string;
+  /** false until done. */
+  failed: boolean;
+  /** The images the tool returned, when done and when there were any. */
+  images?: ToolImage[];
+  /** True when no executor has this name and the arguments were parsable —
+   *  exactly the calls `generate()` answers with "Unknown tool". */
+  unknownTool: boolean;
+}
+
+/** The step that is running now: the text the model wrote in it and one entry
+ *  per unique tool call, in call order. Belongs to the session runtime. */
+export interface LiveStep {
+  /** The open turn (`cm.activeTurnId`). */
+  turnId: string;
+  /** The step's text, joined like `getMessageText()`; "" when none. */
+  text: string;
+  calls: LiveCall[];
+}

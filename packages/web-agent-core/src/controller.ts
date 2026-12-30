@@ -50,6 +50,7 @@ export type {
   SessionEvent,
   SessionMessage,
   SessionMessagePart,
+  ToolCallStatus,
   SessionState,
   ToolSourceFailure,
 } from "./controller.types.js";
@@ -93,6 +94,8 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     sessions: [],
     toolBlocks: new Map(),
     toolBlocksVersion: 0,
+    liveStep: undefined,
+    liveVersion: 0,
 
     turnCache: new Map(),
     cachedStateMessages: null,

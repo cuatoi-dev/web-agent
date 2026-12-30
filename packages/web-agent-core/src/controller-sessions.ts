@@ -294,6 +294,9 @@ function leaveSession(st: SessionRuntime, keep: boolean) {
   // The next session does not wait for the turn that is left behind.
   st.openTurn = undefined;
   st.sessionEpoch++;
+  // The left turn's pills never reach the next session.
+  st.liveStep = undefined;
+  st.liveVersion++;
   st.compactionRequested = false;
   st.compactionFollowUp = undefined;
   st.compactionUnconfirmedAttempts = 0;

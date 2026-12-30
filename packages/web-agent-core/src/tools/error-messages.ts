@@ -2,6 +2,9 @@
 // Every function returns an actionable message string.
 // Never build raw stack traces here.
 
+/** Result text written when a tool call stops because the turn was aborted. */
+export const TOOL_ABORTED_TEXT = "Tool execution aborted.";
+
 /** Stale ref: generation mismatch. */
 export function staleRef(ref: string, gen: number, cur: number): string {
   return `Ref ${ref} is stale (generation ${gen}, current ${cur}). Take a new snapshot.`;

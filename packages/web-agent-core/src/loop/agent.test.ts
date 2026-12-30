@@ -1154,3 +1154,247 @@ describe("PageAgent — argumentsIssue is not journaled to the assistant message
     });
   });
 });
+
+describe("PageAgent — onLive", () => {
+  const mkManualPromise = <T,>() => {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => { resolve = r; });
+    return { promise, resolve };
+  };
+
+  function makeLiveAgent(opts: {
+    tools: CustomToolDef[];
+    mockCreate: CreateMock;
+    recordStepSpy?: () => void;
+  }) {
+    const ctx: ToolContext = {
+      app: { appName: "Test" },
+      signal: new AbortController().signal,
+    };
+    const cm = {
+      activeTurnId: "t1",
+      compose: (): ModelMessage[] => [],
+      recordStep: vi.fn(() => { opts.recordStepSpy?.(); }),
+      commitTurn: vi.fn(),
+      recordUsage: vi.fn(),
+    };
+    const agent = createPageAgent(
+      { ...testCfg, tools: () => opts.tools },
+      ctx,
+      cm as unknown as ContextManager,
+    );
+    agent._client = { messages: { create: opts.mockCreate as unknown as RealCreate } };
+    return { agent, ctx, cm };
+  }
+
+  function mixedMultiToolMessage(text: string, calls: Array<{ id: string; name: string; input?: Record<string, unknown> }>): Message {
+    return {
+      id: "msg_live",
+      type: "message",
+      role: "assistant",
+      content: [
+        { type: "text", text },
+        ...calls.map((c) => ({ type: "tool_use" as const, id: c.id, name: c.name, input: c.input ?? {} })),
+      ],
+      stop_reason: "tool_use",
+      stop_sequence: null,
+      model: "mock-model",
+      usage: { input_tokens: 10, output_tokens: 5 },
+    };
+  }
+
+  it("emits waiting -> running -> done snapshots in order and clears after recordStep before onStep", async () => {
+    const pA = mkManualPromise<{ content: string }>();
+    const pB = mkManualPromise<{ content: string }>();
+    const slowA: CustomToolDef = {
+      name: "slow_a", description: "a", inputSchema: z.object({}),
+      execute: () => pA.promise,
+    };
+    const slowB: CustomToolDef = {
+      name: "slow_b", description: "b", inputSchema: z.object({}),
+      execute: () => pB.promise,
+    };
+    const mockCreate = vi.fn<[MessageCreateParams], Promise<Message>>()
+      .mockResolvedValueOnce(mixedMultiToolMessage("Working", [{ id: "a", name: "slow_a" }, { id: "b", name: "slow_b" }]))
+      .mockResolvedValueOnce(anthropicTextResponse("done"));
+
+    const order: string[] = [];
+    const seen: Array<unknown> = [];
+    const { agent, ctx, cm } = makeLiveAgent({
+      tools: [slowA, slowB],
+      mockCreate,
+      recordStepSpy: () => order.push("recordStep"),
+    });
+
+    const genPromise = agent.generate({
+      messages: [{ role: "user", content: "go" }],
+      abortSignal: ctx.signal,
+      onLive: (live) => {
+        seen.push(live);
+        if (live === undefined) order.push("onLive:undefined");
+      },
+      onStep: () => order.push("onStep"),
+    });
+
+    // Wait for tool A to start
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThanOrEqual(2));
+
+    expect(seen[0]).toEqual({
+      turnId: "t1",
+      text: "Working",
+      calls: [
+        { id: "a", name: "slow_a", input: {}, status: "waiting", outcomeSummary: "", failed: false, unknownTool: false },
+        { id: "b", name: "slow_b", input: {}, status: "waiting", outcomeSummary: "", failed: false, unknownTool: false },
+      ],
+    });
+    expect(seen[1]).toMatchObject({
+      turnId: "t1",
+      text: "Working",
+      calls: [
+        { id: "a", status: "running" },
+        { id: "b", status: "waiting" },
+      ],
+    });
+    expect(cm.recordStep).not.toHaveBeenCalled();
+
+    pA.resolve({ content: "A done" });
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThanOrEqual(4));
+    expect(seen[2]).toMatchObject({
+      calls: [
+        { id: "a", status: "done", outcomeSummary: "A done", failed: false },
+        { id: "b", status: "waiting" },
+      ],
+    });
+    expect(seen[3]).toMatchObject({
+      calls: [
+        { id: "a", status: "done" },
+        { id: "b", status: "running" },
+      ],
+    });
+
+    pB.resolve({ content: "B done" });
+    await genPromise;
+
+    expect(seen[4]).toMatchObject({
+      calls: [
+        { id: "a", status: "done" },
+        { id: "b", status: "done", outcomeSummary: "B done", failed: false },
+      ],
+    });
+    expect(seen[5]).toBeUndefined();
+    expect(order.slice(0, 3)).toEqual(["recordStep", "onLive:undefined", "onStep"]);
+  });
+
+  it("deduplicates duplicate tool call ids in liveCalls", async () => {
+    const okTool: CustomToolDef = {
+      name: "ok_tool", description: "ok", inputSchema: z.object({}),
+      execute: () => Promise.resolve({ content: "ok" }),
+    };
+    const mockCreate = vi.fn<[MessageCreateParams], Promise<Message>>()
+      .mockResolvedValueOnce(mixedMultiToolMessage("Hi", [{ id: "dup", name: "ok_tool" }, { id: "dup", name: "ok_tool" }]))
+      .mockResolvedValueOnce(anthropicTextResponse("done"));
+    const seen: Array<Array<{ id: string }>> = [];
+    const { agent, ctx } = makeLiveAgent({ tools: [okTool], mockCreate });
+
+    await agent.generate({
+      messages: [{ role: "user", content: "go" }],
+      abortSignal: ctx.signal,
+      onLive: (live) => { if (live) seen.push(live.calls); },
+    });
+
+    expect(seen.every((calls) => calls.length === 1)).toBe(true);
+  });
+
+  it("marks unknownTool true for missing executor and false for unparsable arguments", async () => {
+    const seen: Array<{ calls: Array<{ id: string; unknownTool: boolean; status: string; failed: boolean }> }> = [];
+    const mockCreate = vi.fn<[MessageCreateParams], Promise<Message>>();
+    const { agent, ctx } = makeLiveAgent({ tools: [], mockCreate });
+    let step = 0;
+    agent._model = {
+      generate: () => {
+        step++;
+        if (step === 1) {
+          return Promise.resolve({
+            content: [
+              { type: "tool_use", id: "u1", name: "ghost", input: {} },
+              { type: "tool_use", id: "p1", name: "bad_args", input: {}, argumentsIssue: "unparsable" },
+            ],
+            finishReason: "tool-calls",
+            usage: { inputTokens: 1, outputTokens: 1 },
+          });
+        }
+        return Promise.resolve({
+          content: [{ type: "text", text: "done" }],
+          finishReason: "stop",
+          usage: { inputTokens: 1, outputTokens: 1 },
+        });
+      },
+    };
+
+    await agent.generate({
+      messages: [{ role: "user", content: "go" }],
+      abortSignal: ctx.signal,
+      onLive: (live) => { if (live) seen.push(live); },
+    });
+
+    expect(seen[0].calls.find((c) => c.id === "u1")?.unknownTool).toBe(true);
+    expect(seen[0].calls.find((c) => c.id === "p1")?.unknownTool).toBe(false);
+    const last = seen[seen.length - 1];
+    const p1 = last.calls.find((c) => c.id === "p1");
+    expect(p1?.status).toBe("done");
+    expect(p1?.failed).toBe(true);
+  });
+
+  it("does not call onLive for a text-only reply", async () => {
+    const mockCreate = vi.fn<[MessageCreateParams], Promise<Message>>()
+      .mockResolvedValueOnce(anthropicTextResponse("just text"));
+    const onLive = vi.fn();
+    const { agent, ctx } = makeLiveAgent({ tools: [], mockCreate });
+    await agent.generate({
+      messages: [{ role: "user", content: "hi" }],
+      abortSignal: ctx.signal,
+      onLive,
+    });
+    expect(onLive).not.toHaveBeenCalled();
+  });
+
+  it("attaches returned images when the call ends done", async () => {
+    const imgTool = imageTool("img_a", [IMG_A]);
+    const mockCreate = vi.fn<[MessageCreateParams], Promise<Message>>()
+      .mockResolvedValueOnce(anthropicToolUseResponse("call_img", "img_a"))
+      .mockResolvedValueOnce(anthropicTextResponse("done"));
+    const seen: Array<{ calls: Array<{ status: string; images?: unknown[] }> }> = [];
+    const { agent, ctx } = makeLiveAgent({ tools: [imgTool], mockCreate });
+
+    await agent.generate({
+      messages: [{ role: "user", content: "img" }],
+      abortSignal: ctx.signal,
+      onLive: (live) => { if (live) seen.push(live); },
+    });
+
+    const last = seen[seen.length - 1];
+    expect(last.calls[0].status).toBe("done");
+    expect(last.calls[0].images).toEqual([{ dataUrl: IMG_A, mediaType: "image/png" }]);
+  });
+
+  it("sends the exact same provider request with and without onLive", async () => {
+    const run = async (withOnLive: boolean) => {
+      const okTool: CustomToolDef = {
+        name: "ok_tool", description: "ok", inputSchema: z.object({}),
+        execute: () => Promise.resolve({ content: "ok" }),
+      };
+      const mockCreate = vi.fn<[MessageCreateParams], Promise<Message>>()
+        .mockResolvedValueOnce(mixedMultiToolMessage("Working", [{ id: "a", name: "ok_tool" }]))
+        .mockResolvedValueOnce(anthropicTextResponse("done"));
+      const { agent, ctx } = makeLiveAgent({ tools: [okTool], mockCreate });
+      await agent.generate({
+        messages: [{ role: "user", content: "go" }],
+        abortSignal: ctx.signal,
+        ...(withOnLive ? { onLive: () => {} } : {}),
+      });
+      return mockCreate.mock.calls[1][0].messages;
+    };
+
+    expect(await run(true)).toEqual(await run(false));
+  });
+});

@@ -4,7 +4,7 @@ import { AuditEntry, RenderableBlock, DataSourceProvider, ToolRenderer, Attachme
 import { renderBlocks } from "../ui-blocks/renderer/block-renderer.js";
 import { BlockRendererRegistry } from "../ui-blocks/renderer/types.js";
 import type { MessagePart, ToolPhraseDef } from "./types.js";
-import { toolStepPhrase, compactionPhrase } from "./tool-phrases.js";
+import { toolStepPhrase, compactionPhrase, isStoppedToolCall } from "./tool-phrases.js";
 import { sanitize, sanitizeToolHtml } from "./message-view-sanitize.js";
 import { messageViewStyles } from "./message-view-styles.js";
 
@@ -323,7 +323,8 @@ export class AgentMessageView extends Component {
               // after sanitize) > built-in friendly phrase > default. In-progress steps
               // (empty outcomeSummary) skip the renderer and use the phrase.
               let customHtml = "";
-              if (a && a.outcomeSummary) {
+              const stopped = a ? isStoppedToolCall(a, part.status) : false;
+              if (a && a.outcomeSummary && !stopped) {
                 const renderer = this._toolRenderers?.get(a.name);
                 if (renderer) {
                   const rawInput =
@@ -338,10 +339,12 @@ export class AgentMessageView extends Component {
                   }
                 }
               }
-              const phrase = a ? toolStepPhrase(a, this._agentShortName, this._toolPhrases) : "";
+              // "waiting" / "running" = a live pill; absent or "done" = a finished line.
+              const live = part.status === "waiting" || part.status === "running";
+              const phrase = a ? toolStepPhrase(a, this._agentShortName, this._toolPhrases, part.status) : "";
               const def = a ? this._toolPhrases?.get(a.name) : undefined;
               let wrap = false;
-              if (a && a.outcomeSummary && def?.phraseWraps) {
+              if (a && (a.outcomeSummary || live) && def?.phraseWraps) {
                 const stepInput =
                   a.input && typeof a.input === "object"
                     ? (a.input as Record<string, unknown>)
@@ -361,9 +364,12 @@ export class AgentMessageView extends Component {
               const saved = a ? parseSavedOutput(a.outcomeSummary) : null;
               const wrapPhrase = wrap || (!customHtml && saved?.saved === true && !!saved.path);
               const imgs = a?.images ?? [];
+              const icon = def?.icon;
               return html`
-                <div class="tool-step" title="${a?.name ?? ""}">
-                  <span class="tool-step-icon" aria-hidden="true">⚙</span>
+                <div class="tool-step" title="${a?.name ?? ""}" data-tool-status=${part.status ?? "done"}>
+                  ${icon
+                    ? html`<wa-icon class="tool-step-icon" name=${icon}></wa-icon>`
+                    : html`<span class="tool-step-icon" aria-hidden="true">⚙</span>`}
                   ${customHtml
                     ? html`<span
                         class=${wrapPhrase ? "tool-step-phrase wrap-phrase" : "tool-step-phrase"}
@@ -372,6 +378,14 @@ export class AgentMessageView extends Component {
                     : html`<span class=${wrapPhrase ? "tool-step-phrase wrap-phrase" : "tool-step-phrase"}
                         >${phrase}</span
                       >`}
+                  ${live
+                    ? html`<span
+                        class="tool-step-marker"
+                        data-status=${part.status}
+                        role="img"
+                        aria-label=${part.status}
+                      ></span>`
+                    : ""}
                 </div>
                 ${imgs.length > 0
                   ? html`<div class="tool-image-strip">

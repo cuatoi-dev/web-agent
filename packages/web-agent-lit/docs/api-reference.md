@@ -267,11 +267,14 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `TodoStore` | type |
 | `todoTools` | function |
 | `toHookArray` | function |
+| `TOOL_ABORTED_TEXT` | constant |
 | `TOOL_DEFS` | constant |
 | `TOOL_IMAGE_LIMITS` | constant |
+| `ToolCallStatus` | type |
 | `ToolContext` | type |
 | `ToolDef` | type |
 | `ToolImage` | type |
+| `ToolInProgressPhraseInput` | type |
 | `ToolInputSchema` | type |
 | `ToolOutcome` | type |
 | `ToolProvider` | type |

@@ -128,6 +128,7 @@ export abstract class ChatPanelFields extends Component {
     phrase?: ToolPhraseDef["phrase"];
     inProgressPhrase?: ToolPhraseDef["inProgressPhrase"];
     phraseWraps?: ToolPhraseDef["phraseWraps"];
+    icon?: ToolPhraseDef["icon"];
   }> | null = null;
   /** The phrase map `_toolPhrases()` returns while `_cachedPhraseSource` still
    *  matches the session's tool list. */

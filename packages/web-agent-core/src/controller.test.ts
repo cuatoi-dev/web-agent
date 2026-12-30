@@ -12,6 +12,7 @@ import type { SessionMeta, SessionStore, SessionRecordRange, SessionRecordPage }
 import type { Message, MessageCreateParams } from "./transport/wire.types.js";
 import type { SessionStartPayload, TurnEndPayload } from "./hooks/types.js";
 import { DEFAULT_CONFIG, DEFAULT_CONTEXT_CONFIG } from "./config.js";
+import { TOOL_ABORTED_TEXT } from "./tools/error-messages.js";
 import { z } from "zod";
 import { attachmentChipsMeta } from "./attachments/types.js";
 import type { UserPromptPayload } from "./hooks/types.js";
@@ -7593,4 +7594,186 @@ describe("tool images persist", () => {
       session2.dispose();
     });
   });
+
+describe("live step", () => {
+  const mkManual = <T,>() => {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => { resolve = r; });
+    return { promise, resolve };
+  };
+
+  function mkBaseConfig(fetchImpl: typeof fetch, tools: CustomToolDef[]) {
+    return {
+      persist: false,
+      model: "test-model",
+      endpointType: "anthropic" as const,
+      baseURL: "http://localhost:10032/api/anthropic/v1",
+      maxRetries: 0,
+      fetch: fetchImpl,
+      tools: () => tools,
+    };
+  }
+
+  it("shows text and running tool pill while pending, then matches instant-tool run when finished", async () => {
+    const gate = mkManual<ToolOutcome>();
+    const slowTool: CustomToolDef = {
+      name: "slow_a", description: "slow", inputSchema: z.object({}),
+      execute: () => gate.promise,
+    };
+    const session = createAgentSession(
+      mkBaseConfig(
+        mkAnthropicFetch([mkMixedResp("Working", "a", "slow_a", {}), mkTextResp("done")]),
+        [slowTool],
+      ),
+    );
+    await session.initPromise;
+    const sendPromise = session.send([{ type: "text", text: "go" }]);
+
+    await vi.waitFor(() => {
+      const assistant = session.getState().messages.find((m) => m.role === "assistant");
+      expect(assistant?.parts?.some((p) => p.kind === "tool" && p.status === "running")).toBe(true);
+    });
+    const pendingParts = session.getState().messages.find((m) => m.role === "assistant")!.parts!;
+    expect(pendingParts.some((p) => p.kind === "text" && p.text === "Working")).toBe(true);
+    expect(pendingParts[pendingParts.length - 1]).toMatchObject({ kind: "tool", status: "running" });
+
+    gate.resolve({ content: "A done" });
+    await sendPromise;
+
+    const finalParts = session.getState().messages.find((m) => m.role === "assistant")!.parts!;
+    expect(finalParts.some((p) => p.status === "waiting" || p.status === "running")).toBe(false);
+    expect(finalParts.filter((p) => p.kind === "tool").every((p) => !("status" in p))).toBe(true);
+
+    const instantSession = createAgentSession(
+      mkBaseConfig(
+        mkAnthropicFetch([mkMixedResp("Working", "a", "slow_a", {}), mkTextResp("done")]),
+        [{ name: "slow_a", description: "fast", inputSchema: z.object({}), execute: () => Promise.resolve({ content: "A done" }) }],
+      ),
+    );
+    await instantSession.initPromise;
+    await instantSession.send([{ type: "text", text: "go" }]);
+    const instantParts = instantSession.getState().messages.find((m) => m.role === "assistant")!.parts!;
+    expect(finalParts.map((p) => ({ kind: p.kind, text: p.text, name: p.audit?.name, outcome: p.audit?.outcomeSummary })))
+      .toEqual(instantParts.map((p) => ({ kind: p.kind, text: p.text, name: p.audit?.name, outcome: p.audit?.outcomeSummary })));
+
+    session.dispose();
+    instantSession.dispose();
+  });
+
+  it("keeps text and pills on Stop, marks both failed with TOOL_ABORTED_TEXT, and leaves none running", async () => {
+    const gate = mkManual<ToolOutcome>();
+    const slowTool: CustomToolDef = {
+      name: "slow_a", description: "slow", inputSchema: z.object({}),
+      execute: () => gate.promise,
+    };
+    const multiToolResp: Message = {
+      id: "msg_multi_stop",
+      type: "message",
+      role: "assistant",
+      content: [
+        { type: "text", text: "Working" },
+        { type: "tool_use", id: "a", name: "slow_a", input: {} },
+        { type: "tool_use", id: "b", name: "slow_a", input: {} },
+      ],
+      stop_reason: "tool_use",
+      stop_sequence: null,
+      model: "test",
+      usage: { input_tokens: 10, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    };
+    const session = createAgentSession(
+      mkBaseConfig(mkAnthropicFetch([multiToolResp, mkTextResp("done")]), [slowTool]),
+    );
+    await session.initPromise;
+    const sendPromise = session.send([{ type: "text", text: "go" }]);
+
+    await vi.waitFor(() => {
+      const assistant = session.getState().messages.find((m) => m.role === "assistant");
+      expect(assistant?.parts?.some((p) => p.kind === "tool" && p.status === "running")).toBe(true);
+    });
+
+    session.abort();
+    const afterAbortSync = session.getState().messages.find((m) => m.role === "assistant")!;
+    expect(afterAbortSync.parts?.some((p) => p.kind === "text" && p.text === "Working")).toBe(true);
+    expect(afterAbortSync.parts?.filter((p) => p.kind === "tool")).toHaveLength(2);
+
+    await sendPromise;
+    const settled = session.getState().messages.find((m) => m.role === "assistant")!;
+    const toolParts = settled.parts!.filter((p) => p.kind === "tool");
+    expect(toolParts).toHaveLength(2);
+    expect(toolParts.every((p) => p.audit?.failed === true && p.audit?.outcomeSummary === TOOL_ABORTED_TEXT)).toBe(true);
+    expect(settled.parts?.some((p) => p.status === "running" || p.status === "waiting")).toBe(false);
+    expect(settled.failed).toBeDefined();
+    session.dispose();
+  });
+
+  it("clears live pills on session switch and ignores late completion", async () => {
+    const gate = mkManual<ToolOutcome>();
+    const slowTool: CustomToolDef = {
+      name: "slow_a", description: "slow", inputSchema: z.object({}),
+      execute: () => gate.promise,
+    };
+    const session = createAgentSession(
+      mkBaseConfig(
+        mkAnthropicFetch([mkMixedResp("Working", "a", "slow_a", {}), mkTextResp("done")]),
+        [slowTool],
+      ),
+    );
+    await session.initPromise;
+    const sendPromise = session.send([{ type: "text", text: "go" }]);
+
+    await vi.waitFor(() => {
+      const assistant = session.getState().messages.find((m) => m.role === "assistant");
+      expect(assistant?.parts?.some((p) => p.kind === "tool" && p.status === "running")).toBe(true);
+    });
+
+    await session.createSession();
+    expect(session.getState().messages).toEqual([]);
+
+    gate.resolve({ content: "late" });
+    await sendPromise;
+    expect(session.getState().messages).toEqual([]);
+    session.dispose();
+  });
+
+  it("stores identical journal records for a slow tool vs an instant tool", async () => {
+    const runAndCollect = async (slow: boolean) => {
+      const records: TurnFlushRecord[] = [];
+      const store: SessionStore = {
+        createSession: vi.fn().mockResolvedValue(undefined),
+        appendRecords: vi.fn((_id, recs) => { records.push(...(recs as TurnFlushRecord[])); return Promise.resolve(); }),
+        readRange: vi.fn().mockResolvedValue({ records: [] }),
+        truncateAfter: vi.fn().mockResolvedValue(undefined),
+        saveMeta: vi.fn().mockResolvedValue(undefined),
+        loadAllMetadata: vi.fn().mockResolvedValue([]),
+        deleteByIds: vi.fn().mockResolvedValue(undefined),
+      };
+      const gate = mkManual<ToolOutcome>();
+      const tool: CustomToolDef = {
+        name: "slow_a", description: "tool", inputSchema: z.object({}),
+        execute: () => (slow ? gate.promise : Promise.resolve({ content: "ok" })),
+      };
+      const session = createAgentSession({
+        ...mkBaseConfig(
+          mkAnthropicFetch([mkMixedResp("Working", "a", "slow_a", {}), mkTextResp("done")]),
+          [tool],
+        ),
+        persist: true,
+        sessionStore: store,
+      });
+      await session.initPromise;
+      const p = session.send([{ type: "text", text: "go" }]);
+      if (slow) {
+        await vi.waitFor(() => expect(session.getState().messages.some((m) => m.parts?.some((pt) => pt.status === "running"))).toBe(true));
+        gate.resolve({ content: "ok" });
+      }
+      await p;
+      session.dispose();
+      return records.flatMap((r) => r.journalDelta.map((e) => e.msg));
+    };
+
+    const slowMsgs = await runAndCollect(true);
+    const fastMsgs = await runAndCollect(false);
+    expect(JSON.stringify(slowMsgs)).toBe(JSON.stringify(fastMsgs));
+  });
+});
 

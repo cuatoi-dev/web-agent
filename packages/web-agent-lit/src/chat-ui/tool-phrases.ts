@@ -1,4 +1,4 @@
-import { formatHumanEvery, parseSavedOutput, type AuditEntry, type CompactionRowStatus } from "@cuatoi/web-agent-core";
+import { formatHumanEvery, parseSavedOutput, TOOL_ABORTED_TEXT, type AuditEntry, type CompactionRowStatus, type ToolCallStatus } from "@cuatoi/web-agent-core";
 import type { PhraseBuilder, ToolPhraseDef } from "./types.js";
 
 const GENERIC_AGENT = "Agent";
@@ -200,30 +200,59 @@ const IN_PROGRESS_PHRASES: Record<string, (agent: string) => string> = {
   todo_read: (agent) => `${agent} is checking its plan…`,
 };
 
+/** True when a non-live tool call ended because the turn was stopped. */
+export function isStoppedToolCall(entry: AuditEntry, status?: ToolCallStatus): boolean {
+  const live = status === "waiting" || status === "running";
+  return !live && entry.failed === true && entry.outcomeSummary === TOOL_ABORTED_TEXT;
+}
+
+function runningPhrase(
+  entry: AuditEntry,
+  agent: string,
+  def: ToolPhraseDef | undefined,
+  status: "waiting" | "running",
+  passStep: boolean,
+): string {
+  if (def?.inProgressPhrase) {
+    try {
+      return passStep
+        ? def.inProgressPhrase(agent, { input: asRecord(entry.input), status })
+        : def.inProgressPhrase(agent);
+    } catch (err) {
+      console.error(`Tool inProgressPhrase error for ${entry.name}`, err);
+    }
+  }
+  const inProgress = IN_PROGRESS_PHRASES[entry.name];
+  return inProgress ? inProgress(agent) : `${agent} is using ${entry.name}…`;
+}
+
 /** Friendly, host-facing phrase for one tool-step audit entry. Falls back
  *  to "{Agent} used the tool {name}" for any tool with no defined phrase
  *  (custom tools, or built-ins not in the friendly set). An unresolved
  *  (empty) outcomeSummary means the tool is still in progress, not failed —
  *  route it to a neutral present-tense phrase instead of the "tried to" wording.
- *  A tool that carries its own phrase wins over the built-in list; a phrase that throws is logged and falls through. */
+ *  A tool that carries its own phrase wins over the built-in list; a phrase that throws is logged and falls through.
+ *  A live call ("waiting" or "running") always uses the running wording; inProgressPhrase gets the input and the status.
+ *  A stopped call shows the running wording without a trailing "…" plus " · stopped". */
 export function baseToolStepPhrase(
   entry: AuditEntry,
   agentShortName?: string,
   toolPhrases?: Map<string, ToolPhraseDef>,
+  status?: ToolCallStatus,
 ): string {
   const agent = agentLabel(agentShortName);
   const def = toolPhrases?.get(entry.name);
+  if (isStoppedToolCall(entry, status)) {
+    const running = runningPhrase(entry, agent, def, "running", true).replace(/…$/, "");
+    return `${running} · stopped`;
+  }
+  // A live pill ("waiting"/"running") always takes the running wording. A
+  // finished line (status absent or "done") keeps today's rule exactly.
+  if (status === "waiting" || status === "running") {
+    return runningPhrase(entry, agent, def, status, true);
+  }
   if (!entry.outcomeSummary && (!entry.images || entry.images.length === 0)) {
-    // A tool's own wording wins over the built-in list.
-    if (def?.inProgressPhrase) {
-      try {
-        return def.inProgressPhrase(agent);
-      } catch (err) {
-        console.error(`Tool inProgressPhrase error for ${entry.name}`, err);
-      }
-    }
-    const inProgress = IN_PROGRESS_PHRASES[entry.name];
-    return inProgress ? inProgress(agent) : `${agent} is using ${entry.name}…`;
+    return runningPhrase(entry, agent, def, "running", false);
   }
   if (def?.phrase) {
     try {
@@ -243,8 +272,9 @@ export function toolStepPhrase(
   entry: AuditEntry,
   agentShortName?: string,
   toolPhrases?: Map<string, ToolPhraseDef>,
+  status?: ToolCallStatus,
 ): string {
-  const phrase = baseToolStepPhrase(entry, agentShortName, toolPhrases);
+  const phrase = baseToolStepPhrase(entry, agentShortName, toolPhrases, status);
   const saved = parseSavedOutput(entry.outcomeSummary);
   return saved?.saved && saved.path
     ? phrase + " — full output saved to " + saved.path

@@ -30,6 +30,7 @@ export type {
   Zod4SchemaLike,
   JsonSchemaObject,
   ToolStepPhraseInput,
+  ToolInProgressPhraseInput,
 } from "./tools/build-tools.js";
 export type { AppContext } from "./tool-hooks.types.js";
 export type { ToolDef } from "./tools/types.js";
@@ -139,7 +140,7 @@ export type {
   QueryResult,
 } from "./datasource/types.js";
 export { DataQuerySchema, validateDataQuery } from "./datasource/types.js";
-export { selectRequiredForWideSource } from "./tools/error-messages.js";
+export { selectRequiredForWideSource, TOOL_ABORTED_TEXT } from "./tools/error-messages.js";
 
 export {
   DEFAULT_CONFIG,
@@ -202,6 +203,7 @@ export {
   createAgentSession,
   type MessagePart,
   type SessionMessagePart,
+  type ToolCallStatus,
   type CompactionRowStatus,
   type SessionMessage,
   type SessionState,

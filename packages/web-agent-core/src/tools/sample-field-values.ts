@@ -1,5 +1,6 @@
 import type { ToolOutcome, ToolContext } from "./types.js";
 import type { FieldSampleQuery, FieldSampleResult } from "../datasource/types.js";
+import { TOOL_ABORTED_TEXT } from "./error-messages.js";
 
 export function serializeFieldSampleResult(result: FieldSampleResult, maxChars = 6000): string {
   const pretty = JSON.stringify(result, null, 2);
@@ -52,12 +53,12 @@ export async function runSampleFieldValues(
     return { content: "Error: dataSource not available in context.", isError: true };
   }
   if (ctx.signal?.aborted) {
-    return { content: "Tool execution aborted.", isError: true };
+    return { content: TOOL_ABORTED_TEXT, isError: true };
   }
   const query = input as unknown as FieldSampleQuery;
   const result = await dataSource.sampleValues(query);
   if (ctx.signal?.aborted) {
-    return { content: "Tool execution aborted.", isError: true };
+    return { content: TOOL_ABORTED_TEXT, isError: true };
   }
   const maxChars = ctx.queryResultMaxChars ?? 6000;
   return { content: serializeFieldSampleResult(result, maxChars) };

@@ -241,8 +241,11 @@ Set `endpointType: "mock"` to run a session against a script instead of a model.
 | `TodoItem` | type | | Single item in the agent's todo list. See [Todo tracking](./todo.md). |
 | `TodoStatus` | type | | Status union for a `TodoItem`. See [Todo tracking](./todo.md). |
 | `TodoStore` | type | | Store interface returned by `createTodoStore`. See [Todo tracking](./todo.md). |
+| `TOOL_ABORTED_TEXT` | constant | | Result text written when a tool call stops because the turn was aborted. |
+| `ToolCallStatus` | type | | Status union (`"waiting"`, `"running"`, `"done"`) for a live tool step part. See [Custom tools](./custom-tool.md). |
 | `ToolContext` | type | | Runtime context passed to tool executors. See [Custom tools](./custom-tool.md). |
 | `ToolDef` | type | | Normalized tool definition exposed to the model. |
+| `ToolInProgressPhraseInput` | type | | Input passed to a tool's `inProgressPhrase` formatter while waiting or running. See [Custom tools](./custom-tool.md). |
 | `ToolInputSchema` | type | | Union of input schema types accepted by `CustomToolDef`. |
 | `ToolOutcome` | type | | Result object returned by a tool executor. |
 | `ToolProvider` | type | | Interface for an async source of tools, hooks, and attachment providers. See [Tool providers](./tool-provider.md). |

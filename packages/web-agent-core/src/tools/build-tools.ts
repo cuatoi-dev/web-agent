@@ -23,6 +23,7 @@ export type {
   ToolOutcome,
   ToolRenderer,
   ToolStepPhraseInput,
+  ToolInProgressPhraseInput,
   Zod4SchemaLike,
 } from "./types.js";
 
@@ -33,6 +34,7 @@ import { runSampleFieldValues } from "./sample-field-values.js";
 import { runQueryData } from "./query-data.js";
 import { runShowGenerativeUi } from "./show-generative-ui.js";
 import { runHooks } from "../hooks/run-hooks.js";
+import { TOOL_ABORTED_TEXT } from "./error-messages.js";
 
 /** Thrown when a custom tool definition cannot be turned into a model-facing
  *  input schema. Exported from this module for tests, not from the package
@@ -56,7 +58,7 @@ function wrapExecutor(
     // Asked again after every wait: after a stop the tool does not start, and
     // nothing a running tool returns reaches the host or the panel.
     const stopped = () => options.abortSignal?.aborted === true;
-    const aborted: ToolExecutorResult = { content: "Tool execution aborted." };
+    const aborted: ToolExecutorResult = { content: TOOL_ABORTED_TEXT };
     if (stopped()) return aborted;
     try {
       if (jsonSchema) {
@@ -478,7 +480,7 @@ export async function executeToolByName(
   ctx: ToolContext,
 ): Promise<ToolOutcome> {
   if (ctx.signal.aborted) {
-    return { content: "Tool execution aborted.", isError: true };
+    return { content: TOOL_ABORTED_TEXT, isError: true };
   }
   const handler = getHandler(name);
   try {

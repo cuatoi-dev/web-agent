@@ -2,7 +2,7 @@ import type { ToolOutcome, ToolContext } from "./types.js";
 import { DataQuery } from "../datasource/types.js";
 import { serializeResult } from "../datasource/query-engine.js";
 import { DEFAULT_WIDE_SOURCE_FIELD_THRESHOLD } from "../config.js";
-import { selectRequiredForWideSource } from "./error-messages.js";
+import { selectRequiredForWideSource, TOOL_ABORTED_TEXT } from "./error-messages.js";
 
 /**
  * Executor for query_data.
@@ -18,7 +18,7 @@ export async function runQueryData(
   }
 
   if (ctx.signal.aborted) {
-    return { content: "Tool execution aborted." };
+    return { content: TOOL_ABORTED_TEXT };
   }
 
   const query = input as unknown as DataQuery;
@@ -50,7 +50,7 @@ export async function runQueryData(
   const result = await dataSource.query(query);
 
   if (ctx.signal.aborted) {
-    return { content: "Tool execution aborted." };
+    return { content: TOOL_ABORTED_TEXT };
   }
 
   // Cap at configured maxChars (default 6000 from AgentConfig)

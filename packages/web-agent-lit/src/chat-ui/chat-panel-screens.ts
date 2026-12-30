@@ -169,14 +169,16 @@ export abstract class ChatPanelScreens extends ChatPanelHistory {
       phrase?: ToolPhraseDef["phrase"];
       inProgressPhrase?: ToolPhraseDef["inProgressPhrase"];
       phraseWraps?: ToolPhraseDef["phraseWraps"];
+      icon?: ToolPhraseDef["icon"];
     }> = [];
     for (const t of this._availableTools()) {
-      if (t.phrase || t.inProgressPhrase || t.phraseWraps) {
+      if (t.phrase || t.inProgressPhrase || t.phraseWraps || t.icon) {
         entries.push({
           name: t.name,
           phrase: t.phrase,
           inProgressPhrase: t.inProgressPhrase,
           phraseWraps: t.phraseWraps,
+          icon: t.icon,
         });
       }
     }
@@ -192,7 +194,8 @@ export abstract class ChatPanelScreens extends ChatPanelHistory {
         p.name === entries[i].name &&
         p.phrase === entries[i].phrase &&
         p.inProgressPhrase === entries[i].inProgressPhrase &&
-        p.phraseWraps === entries[i].phraseWraps)
+        p.phraseWraps === entries[i].phraseWraps &&
+        p.icon === entries[i].icon)
     ) {
       return this._cachedToolPhrases;
     }
@@ -207,6 +210,7 @@ export abstract class ChatPanelScreens extends ChatPanelHistory {
         phrase: e.phrase,
         inProgressPhrase: e.inProgressPhrase,
         phraseWraps: e.phraseWraps,
+        icon: e.icon,
       });
     }
     this._cachedToolPhrases = map;

@@ -9,7 +9,7 @@ import type { SourceEntry } from "./datasource/types.js";
 import type { CommandEntry } from "./commands/types.js";
 import type { AttachmentProvider } from "./attachments/types.js";
 import type { TodoItem } from "./todo.types.js";
-import type { ToolStepPhraseInput } from "./tools/types.js";
+import type { ToolInProgressPhraseInput, ToolStepPhraseInput } from "./tools/types.js";
 
 /** The four states of the transcript's compaction row. */
 export type CompactionRowStatus = "running" | "done" | "cancelled" | "failed";
@@ -19,12 +19,17 @@ export type CompactionRowStatus = "running" | "done" | "cancelled" | "failed";
  *  The optional phrase functions are how a tool loaded
  *  through `toolProviders` gets its own readable step line into the thread —
  *  provider tools never pass through the host's `tools` array. */
+/** Where a tool call is. Absent on a part built from the journal, which means "done". */
+export type ToolCallStatus = "waiting" | "running" | "done";
+
 export interface AvailableTool {
   name: string;
   description: string;
   phrase?: (step: ToolStepPhraseInput, agent: string) => string;
-  inProgressPhrase?: (agent: string) => string;
+  inProgressPhrase?: (agent: string, step?: ToolInProgressPhraseInput) => string;
   phraseWraps?: (step: ToolStepPhraseInput) => boolean;
+  /** A name in the icon registry, shown on the tool's step line. */
+  icon?: string;
 }
 
 export interface SessionMessagePart {
@@ -33,6 +38,10 @@ export interface SessionMessagePart {
   block?: RenderableBlock;
   /** Present for kind: "tool" — the compact record of the tool call this step ran. */
   audit?: AuditEntry;
+  /** kind: "tool" only. "waiting" or "running" while the step runs; "done" once
+   *  the call finished but the step is not saved yet. Absent on parts built
+   *  from the journal, which means "done". */
+  status?: ToolCallStatus;
   /** Present for kind: "compaction" — one compaction run and how it ended. */
   compaction?: { status: CompactionRowStatus; stats?: CompactionStats };
 }

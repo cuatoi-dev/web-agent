@@ -2,10 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import DOMPurify from "dompurify";
-import type { RenderableBlock, FormBlock } from "@cuatoi/web-agent-core";
+import { TOOL_ABORTED_TEXT, type RenderableBlock, type FormBlock } from "@cuatoi/web-agent-core";
 import { AgentMessageView, sanitizeToolHtml } from "../../src/chat-ui/message-view.js";
 import { BlockRendererRegistry } from "../../src/ui-blocks/renderer/types.js";
 import { generativeUiRenderer } from "../../src/ui-blocks/renderer/generative-ui-renderer.js";
+import { defineUiElements } from "../../src/ui/registry.js";
 
 // ---------------------------------------------------------------------------
 // WCAG 2.1 contrast helpers, mirroring src/themes/wa-tokens.test.ts. Every
@@ -1465,5 +1466,115 @@ describe("block node identity and reuse", () => {
     const contentAfter = element.querySelector(".content");
     expect(contentAfter).toBe(contentBefore);
     expect(stripLitMarker(contentAfter!.innerHTML)).toBe("<p>Hello</p>");
+  });
+});
+
+describe("live tool pills", () => {
+  let element: AgentMessageView;
+
+  beforeEach(() => {
+    defineUiElements();
+    element = new AgentMessageView();
+    document.body.appendChild(element);
+  });
+
+  afterEach(() => {
+    element.remove();
+  });
+
+  it("shows running/waiting markers and removes marker when done", async () => {
+    element.parts = [
+      { kind: "tool", status: "running", audit: { name: "wait", input: { seconds: 2 }, outcomeSummary: "", failed: false, ts: 0 } },
+      { kind: "tool", status: "waiting", audit: { name: "wait", input: { seconds: 2 }, outcomeSummary: "", failed: false, ts: 0 } },
+      { kind: "tool", status: "done", audit: { name: "wait", input: { seconds: 2 }, outcomeSummary: "ok", failed: false, ts: 0 } },
+      { kind: "tool", audit: { name: "wait", input: { seconds: 2 }, outcomeSummary: "ok", failed: false, ts: 0 } },
+    ];
+    await element.updateComplete;
+
+    const rows = Array.from(element.querySelectorAll(".tool-step"));
+    expect(rows).toHaveLength(4);
+    expect(rows[0].getAttribute("data-tool-status")).toBe("running");
+    expect(rows[0].querySelector('.tool-step-marker[data-status="running"][aria-label="running"]')).not.toBeNull();
+    expect(rows[1].getAttribute("data-tool-status")).toBe("waiting");
+    expect(rows[1].querySelector('.tool-step-marker[data-status="waiting"][aria-label="waiting"]')).not.toBeNull();
+    expect(rows[2].querySelector(".tool-step-marker")).toBeNull();
+    expect(rows[3].querySelector(".tool-step-marker")).toBeNull();
+    expect(rows.every((r) => r.getAttribute("title") === "wait")).toBe(true);
+  });
+
+  it("reuses the same .tool-step element from running to done (with and without preceding text)", async () => {
+    element.parts = [
+      { kind: "text", text: "Hi", html: "<p>Hi</p>" },
+      { kind: "tool", status: "running", audit: { name: "wait", input: { seconds: 2 }, outcomeSummary: "", failed: false, ts: 0 } },
+    ];
+    await element.updateComplete;
+    const row = element.querySelector(".tool-step");
+    expect(row).not.toBeNull();
+
+    element.parts = [
+      { kind: "text", text: "Hi", html: "<p>Hi</p>" },
+      { kind: "tool", audit: { name: "wait", input: { seconds: 2 }, outcomeSummary: "ok", failed: false, ts: 0 } },
+    ];
+    await element.updateComplete;
+    expect(element.querySelector(".tool-step")).toBe(row);
+    expect(row!.querySelector(".tool-step-marker")).toBeNull();
+  });
+
+  it("skips toolRenderers while running and calls it when done", async () => {
+    const renderer = vi.fn(() => "<strong>Custom done</strong>");
+    element.toolRenderers = new Map([["my_tool", renderer]]);
+    element.parts = [
+      { kind: "tool", status: "running", audit: { name: "my_tool", input: {}, outcomeSummary: "", failed: false, ts: 0 } },
+    ];
+    await element.updateComplete;
+    expect(renderer).not.toHaveBeenCalled();
+
+    element.parts = [
+      { kind: "tool", audit: { name: "my_tool", input: {}, outcomeSummary: "done", failed: false, ts: 0 } },
+    ];
+    await element.updateComplete;
+    expect(renderer).toHaveBeenCalledTimes(1);
+    expect(element.querySelector(".tool-step-phrase")!.innerHTML).toContain("Custom done");
+  });
+
+  it("renders wa-icon when toolPhrases defines icon, else gear glyph", async () => {
+    element.toolPhrases = new Map([["sci_tool", { icon: "science" }]]);
+    element.parts = [
+      { kind: "tool", status: "running", audit: { name: "sci_tool", input: {}, outcomeSummary: "", failed: false, ts: 0 } },
+      { kind: "tool", status: "running", audit: { name: "plain_tool", input: {}, outcomeSummary: "", failed: false, ts: 0 } },
+    ];
+    await element.updateComplete;
+
+    const rows = element.querySelectorAll(".tool-step");
+    const sciIcon = rows[0].querySelector('wa-icon.tool-step-icon[name="science"]');
+    expect(sciIcon).not.toBeNull();
+    expect(rows[0].textContent).not.toContain("⚙");
+    expect(rows[0].textContent).not.toContain("science");
+
+    const plainIcon = rows[1].querySelector("span.tool-step-icon");
+    expect(plainIcon?.textContent).toBe("⚙");
+  });
+
+  it("calls phraseWraps while running with outcomeSummary empty", async () => {
+    const phraseWraps = vi.fn(() => true);
+    element.toolPhrases = new Map([["my_tool", { phraseWraps }]]);
+    element.parts = [
+      { kind: "tool", status: "running", audit: { name: "my_tool", input: { a: 1 }, outcomeSummary: "", failed: false, ts: 0 } },
+    ];
+    await element.updateComplete;
+    expect(phraseWraps).toHaveBeenCalledWith({ input: { a: 1 }, outcomeSummary: "", failed: false });
+    expect(element.querySelector(".tool-step-phrase")!.classList.contains("wrap-phrase")).toBe(true);
+  });
+
+  it("skips toolRenderers for a stopped call and shows stopped wording", async () => {
+    const renderer = vi.fn(() => "<strong>Succeeded</strong>");
+    element.agentShortName = "Whiskers";
+    element.toolRenderers = new Map([["wait", renderer]]);
+    element.parts = [
+      { kind: "tool", audit: { name: "wait", input: { seconds: 4 }, outcomeSummary: TOOL_ABORTED_TEXT, failed: true, ts: 0 } },
+    ];
+    await element.updateComplete;
+    expect(renderer).not.toHaveBeenCalled();
+    expect(element.querySelector(".tool-step-phrase")!.textContent).toBe("Whiskers is waiting · stopped");
   });
 });

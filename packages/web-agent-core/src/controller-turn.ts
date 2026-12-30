@@ -14,6 +14,7 @@ import { toAvailableTools } from "./controller-tools.js";
 import type { ImageAttachment, UserMessageInput } from "./utils/types.js";
 import type { MessagePart } from "./types.js";
 import type { SessionRuntime, TurnInvoker } from "./controller-runtime.types.js";
+import type { LiveStep } from "./loop/types.js";
 import { emitEvent, notifyListeners } from "./controller-state.js";
 import { flushTurn, journalPendingInput } from "./controller-sessions.js";
 
@@ -140,8 +141,17 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
       // message (loop/agent.ts). Notifying once shows the committed message.
       notifyListeners(st);
     };
+    // The running step's text and pills. Same epoch guard as onStep. A clear
+    // (undefined) never notifies: onStep follows at once and shows the saved
+    // lines, so the chat never shows a moment with a line missing.
+    const onLive = (live: LiveStep | undefined) => {
+      if (st.sessionEpoch !== sessionEpoch) return;
+      st.liveStep = live;
+      st.liveVersion++;
+      if (live) notifyListeners(st);
+    };
 
-    const turnPromise = invoke(controller.signal, onStep);
+    const turnPromise = invoke(controller.signal, onStep, onLive);
 
     notifyListeners(st);
 
@@ -183,6 +193,11 @@ async function driveTurn(st: SessionRuntime, invoke: TurnInvoker): Promise<void>
     }
   } finally {
     if (st.sessionEpoch === sessionEpoch) {
+      // The turn is over for any reason: no pill outlives it.
+      if (st.liveStep) {
+        st.liveStep = undefined;
+        st.liveVersion++;
+      }
       if (!replaced()) {
         st.running = false;
         st.controller = undefined;
@@ -255,18 +270,10 @@ export async function runUserTurn(
   const cm = st.cm;
   const ctx = st.ctx;
   st.pendingInput = userInput;
-  await driveTurn(st, (signal, onStep) => {
+  await driveTurn(st, (signal, onStep, onLive) => {
     // `runTurn` journals it from here on. A newer turn's input stays.
     if (st.pendingInput === userInput) st.pendingInput = undefined;
-    return runTurn(
-      agent,
-      cm,
-      ctx,
-      userInput,
-      signal,
-      st.agentConfig,
-      onStep,
-    );
+    return runTurn(agent, cm, ctx, userInput, signal, st.agentConfig, onStep, onLive);
   });
 }
 
@@ -413,15 +420,8 @@ async function resumeLastTurn(st: SessionRuntime, turnId: string): Promise<void>
   st.cachedStateKey = "";
 
   emitEvent(st, { type: "retry:start" });
-  await driveTurn(st, (signal, onStep) =>
-    resumeTurn(
-      st.agent,
-      st.cm,
-      st.ctx,
-      signal,
-      st.agentConfig,
-      onStep,
-    ));
+  await driveTurn(st, (signal, onStep, onLive) =>
+    resumeTurn(st.agent, st.cm, st.ctx, signal, st.agentConfig, onStep, onLive));
   emitRetryOutcome(st);
 }
 

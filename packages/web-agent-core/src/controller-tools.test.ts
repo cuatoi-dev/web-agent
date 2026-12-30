@@ -29,4 +29,11 @@ describe("toAvailableTools", () => {
     const [result] = toAvailableTools([minimalDef()]);
     expect(result.phraseWraps).toBeUndefined();
   });
+
+  it("copies icon from CustomToolDef", () => {
+    const [withIcon] = toAvailableTools([minimalDef({ icon: "science" })]);
+    expect(withIcon.icon).toBe("science");
+    const [withoutIcon] = toAvailableTools([minimalDef()]);
+    expect(withoutIcon.icon).toBeUndefined();
+  });
 });

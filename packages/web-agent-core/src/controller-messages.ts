@@ -2,6 +2,7 @@
 // renders. Moved out of `controller.ts` unchanged: the same grouping by turn,
 // the same per-turn cache, and the same in-progress handling.
 import type { AuditEntry, JournalEntry } from "./loop/context-manager.js";
+import type { LiveStep } from "./loop/types.js";
 import type { RenderableBlock } from "./ui-blocks/types.js";
 import type { ContentPart, ModelMessage, TextPart } from "./types.js";
 import type { SessionMessage, SessionMessagePart } from "./controller.types.js";
@@ -43,6 +44,7 @@ export function getAssistantParts(
   journal: JournalEntry[],
   turnAudit: AuditEntry[],
   toolBlocks: Map<string, RenderableBlock>,
+  live?: LiveStep,
 ): SessionMessagePart[] {
   const parts: SessionMessagePart[] = [];
   let textAcc = "";
@@ -106,6 +108,36 @@ export function getAssistantParts(
     }
   }
 
+  // The running step, after the saved steps, by the SAME rules: its text joins
+  // the text accumulator like a journal step's text, and each call flushes the
+  // text first. So each pill sits at the index its saved line will have.
+  if (live) {
+    if (live.text) {
+      textAcc += (textAcc ? "\n" : "") + live.text;
+    }
+    for (const call of live.calls) {
+      flushText();
+      if (call.unknownTool) continue; // as today: an unknown tool shows no line
+      const block = toolBlocks.get(call.id);
+      if (block && call.status === "done") {
+        parts.push({ kind: "block", block });
+        continue;
+      }
+      parts.push({
+        kind: "tool",
+        status: call.status,
+        audit: {
+          ts: Date.now(),
+          name: call.name,
+          input: call.input,
+          outcomeSummary: call.outcomeSummary,
+          failed: call.failed,
+          ...(call.images ? { images: call.images } : {}),
+        },
+      });
+    }
+  }
+
   flushText();
   return parts;
 }
@@ -121,6 +153,7 @@ export function buildSessionMessages(params: BuildMessagesParams): SessionMessag
     toolBlocks,
     toolBlocksVersion,
     running,
+    live,
   } = params;
   const audit = params.audit;
 
@@ -183,7 +216,10 @@ export function buildSessionMessages(params: BuildMessagesParams): SessionMessag
     const turnCompactions = compactionRows.filter((r) => r.afterTurnId === tid);
     const turnCompactionKey = turnCompactions.map((r) => `${r.id}:${r.status}`).join(",");
     const turnFailed = turnFailedMap.get(tid);
-    const isCompletedTurn = tid !== inProgressTurnId;
+    // A turn with a live step is in progress even after Stop (running false):
+    // it must not read or write the completed-turn cache until the step is saved.
+    const liveHere = live !== undefined && live.turnId === tid ? live : undefined;
+    const isCompletedTurn = tid !== inProgressTurnId && !liveHere;
 
     if (isCompletedTurn) {
       const cached = turnCache.get(tid);
@@ -370,9 +406,10 @@ export function buildSessionMessages(params: BuildMessagesParams): SessionMessag
       if (
         assistantText ||
         (turnAudits[tid] && turnAudits[tid].length > 0) ||
-        turnCompactions.length > 0
+        turnCompactions.length > 0 ||
+        liveHere !== undefined // a first step has no assistant entry yet
       ) {
-        const parts = getAssistantParts(tid, journal, turnAudits[tid] || [], toolBlocks);
+        const parts = getAssistantParts(tid, journal, turnAudits[tid] || [], toolBlocks, liveHere);
         for (const r of turnCompactions) {
           parts.push({
             kind: "compaction",

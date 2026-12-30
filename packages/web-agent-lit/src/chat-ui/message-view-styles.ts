@@ -205,6 +205,30 @@ export const messageViewStyles = html`
           font-size: 0.9em;
           flex-shrink: 0;
         }
+        agent-message-view .tool-step-marker {
+          flex-shrink: 0;
+          box-sizing: border-box;
+          width: 0.75em;
+          height: 0.75em;
+          border-radius: 50%;
+          /* Same colour as the step text (~9:1), so the marker passes 3:1. */
+          border: 1.5px solid color-mix(in oklab, var(--wa-text-color, #202124) 60%, var(--wa-label-color, #80868b) 40%);
+        }
+        /* Running: a ring with one open quarter that turns. The shape differs from
+           the full "waiting" ring even when it does not move. */
+        agent-message-view .tool-step-marker[data-status="running"] {
+          border-right-color: transparent;
+          animation: wa-tool-step-spin 0.9s linear infinite;
+        }
+        @keyframes wa-tool-step-spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          agent-message-view .tool-step-marker[data-status="running"] {
+            animation: none;
+          }
+        }
         agent-message-view .tool-step-phrase {
           /* No opacity dimming here — it multiplies down the already-muted
              --wa-label-color and drops light-theme contrast below the

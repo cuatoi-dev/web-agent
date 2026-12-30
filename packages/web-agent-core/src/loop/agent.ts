@@ -2,12 +2,12 @@ import { type AgentConfig } from "../config.js";
 import { AgentError, agentErrorLabel, mapToAgentError } from "./errors.js";
 import { buildTools } from "../tools/build-tools.js";
 import type { ToolContext, AppContext } from "../tools/types.js";
-import { argumentsUnparsable } from "../tools/error-messages.js";
+import { argumentsUnparsable, TOOL_ABORTED_TEXT } from "../tools/error-messages.js";
 import { defaultTools } from "../tools/builders.js";
 import { coreSkills } from "../skills/default-skills.js";
 import { modelVisibleSkills } from "../skills/skill-registry.js";
 import { ContextManager } from "./context-manager.js";
-import type { AuditEntry, StepToolResult } from "./types.js";
+import type { AuditEntry, LiveCall, LiveStep, StepToolResult } from "./types.js";
 import { buildSystemPromptParts } from "../prompt/system-prompt.js";
 import type { ModelMessage, ContentPart, ToolResultPart, ToolImage, ToolExecutorResult } from "../types.js";
 import { providerRegistry } from "../transport/registry.js";
@@ -122,7 +122,7 @@ function endOnAbort(
   signal: AbortSignal,
 ): Promise<ToolExecutorResult> {
   return new Promise((resolve, reject) => {
-    const stop = () => resolve({ content: "Tool execution aborted.", isError: true });
+    const stop = () => resolve({ content: TOOL_ABORTED_TEXT, isError: true });
     if (signal.aborted) stop();
     else signal.addEventListener("abort", stop, { once: true });
     run.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
@@ -219,7 +219,11 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
     customToolDefs: defs,
     async callModel(opts: ProviderCallOptions) { return _model.generate(opts); },
 
-    async generate(opts: { messages: ModelMessage[]; abortSignal: AbortSignal; onStep?: () => void }) {
+    async generate(opts: {
+      messages: ModelMessage[]; abortSignal: AbortSignal; onStep?: () => void;
+      /** Called before/after each tool call, and with `undefined` after journaling. */
+      onLive?: (live: LiveStep | undefined) => void;
+    }) {
       const { abortSignal } = opts;
       const workingMessages: ModelMessage[] = [...opts.messages];
       const accumulatedMessages: ModelMessage[] = [];
@@ -320,11 +324,33 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
         if (genResult.finishReason === "tool-calls") {
           const toolResultParts: ToolResultPart[] = [];
           const executedCallIds = new Set<string>();
+          // The live step: the step's text and one pill per unique call, shown
+          // before any tool runs. Same dedupe and the same "unknown" rule as the
+          // loop below, so the pills match the lines the journal will give.
+          const liveCalls: LiveCall[] = [];
           for (const block of genResult.content) {
-            if (block.type !== "tool_use") continue;
-            if (executedCallIds.has(block.id)) continue;
+            if (block.type !== "tool_use" || liveCalls.some((c) => c.id === block.id)) continue;
+            liveCalls.push({
+              id: block.id, name: block.name, input: block.input,
+              status: "waiting", outcomeSummary: "", failed: false,
+              unknownTool: block.argumentsIssue !== "unparsable" && !executors[block.name],
+            });
+          }
+          const liveText = assistantContent
+            .filter((p): p is Extract<ContentPart, { type: "text" }> => p.type === "text")
+            .map((p) => p.text).join("\n");
+          const liveTurnId = cm.activeTurnId ?? "";
+          // Copy on every call so no listener holds a mutating object.
+          const emitLive = () => opts.onLive?.({ turnId: liveTurnId, text: liveText, calls: liveCalls.map((c) => ({ ...c })) });
+          emitLive();
+          for (const block of genResult.content) {
+            if (block.type !== "tool_use" || executedCallIds.has(block.id)) continue;
             executedCallIds.add(block.id);
+            const liveCall = liveCalls.find((c) => c.id === block.id)!;
+            liveCall.status = "running";
+            emitLive();
             const executor = executors[block.name];
+            let liveImages: ToolImage[] | undefined;
             let output: string;
             let isError: boolean;
             let unknownTool = false;
@@ -351,6 +377,7 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
               isError = result.isError === true;
               if (result.images && result.images.length > 0) {
                 imagesByCallId[block.id] = result.images;
+                liveImages = result.images;
                 for (const img of result.images) {
                   pendingImages.push({ toolName: block.name, dataUrl: img.dataUrl, mediaType: img.mediaType });
                 }
@@ -368,13 +395,14 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
               ...(isError ? { isError: true } : {}),
             });
             stepToolResults.push({
-              toolCallId: block.id,
-              toolName: block.name,
-              input: block.input,
-              output,
-              failed: isError,
-              unknownTool,
+              toolCallId: block.id, toolName: block.name, input: block.input, output, failed: isError, unknownTool,
             });
+            // deriveAudit() turns a string output into the same string.
+            liveCall.status = "done";
+            liveCall.outcomeSummary = output;
+            liveCall.failed = isError;
+            if (liveImages) liveCall.images = liveImages;
+            emitLive();
           }
           stepNewMessages.push({ role: "tool", content: toolResultParts });
         }
@@ -388,6 +416,10 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
         const delta = accumulatedMessages.slice(prevMsgCount);
         prevMsgCount = accumulatedMessages.length;
         cm.recordStep(delta, deriveAudit({ toolResults: stepToolResults }), imagesByCallId);
+        // The saved lines replace the pills. Clear the live step with NO notify,
+        // in the same synchronous run as recordStep, so no state is ever built
+        // with both; onStep below is the one notify.
+        if (genResult.finishReason === "tool-calls") opts.onLive?.(undefined);
         // Live repaint seam: let the host repaint the transcript the moment
         // this step's messages are journaled, instead of waiting for turn end.
         opts.onStep?.();
