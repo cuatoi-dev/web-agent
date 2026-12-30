@@ -1,0 +1,60 @@
+{
+  "name": "@cuatoi/web-agent-whisper",
+  "version": "0.1.0",
+  "description": "In-browser voice dictation for the web-agent chat composer, with Whisper tiny.en on ONNX Runtime Web.",
+  "license": "Apache-2.0",
+  "keywords": ["web-agent", "ai-agent", "whisper", "speech-to-text", "dictation"],
+  "engines": { "node": ">=20" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cuatoi-dev/web-agent.git",
+    "directory": "packages/web-agent-whisper"
+  },
+  "homepage": "https://github.com/cuatoi-dev/web-agent/tree/main/packages/web-agent-whisper#readme",
+  "bugs": { "url": "https://github.com/cuatoi-dev/web-agent/issues" },
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "files": ["dist", "src", "bin/copy-assets.mjs", "docs", "NOTICE", "!**/*.test.*"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": { "web-agent-whisper": "./bin/copy-assets.mjs" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --project tsconfig.json",
+    "prepublishOnly": "node ../../scripts/assert-pnpm-publish.mjs && pnpm build",
+    "test": "vitest run && node --test bin/copy-assets.test.mjs",
+    "lint": "eslint .",
+    "harness:build": "pnpm build && webpack --config harness/webpack.config.cjs",
+    "harness:serve": "node harness/serve.mjs"
+  },
+  "dependencies": {
+    "@cuatoi/web-agent-core": "workspace:*",
+    "@huggingface/transformers": "3.8.1",
+    "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4"
+  },
+  "optionalDependencies": {
+    "@cuatoi/web-agent-whisper-models": "workspace:*"
+  },
+  "devDependencies": {
+    "@cuatoi/web-agent-lit": "workspace:*",
+    "@eslint/js": "10.0.1",
+    "@types/node": "20.19.40",
+    "eslint": "10.8.1",
+    "jsdom": "24.0.0",
+    "lit-html": "3.3.2",
+    "typescript": "^5.5",
+    "typescript-eslint": "8.67.0",
+    "vitest": "^1.6",
+    "webpack": "5.106.2",
+    "webpack-cli": "^5"
+  },
+  "sideEffects": false
+}

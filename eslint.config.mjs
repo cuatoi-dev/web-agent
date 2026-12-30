@@ -10,7 +10,7 @@ import wa from "./eslint-rules/index.mjs";
 // it is run in, which is why each unit keeps a plain `eslint .` lint script.
 //
 // Each unit needs its own `parserOptions.project`, so each gets one
-// `files`-scoped block. Nine units lint against their `tsconfig.lint.json`;
+// `files`-scoped block. Ten units lint against their `tsconfig.lint.json`;
 // `apps/docs-site` has none and lints against its own `tsconfig.json`.
 const UNITS = [
   ["packages/web-agent-browser", "tsconfig.lint.json"],
@@ -21,6 +21,7 @@ const UNITS = [
   ["packages/web-agent-mcp", "tsconfig.lint.json"],
   ["packages/web-agent-openapi", "tsconfig.lint.json"],
   ["packages/web-agent-vfs", "tsconfig.lint.json"],
+  ["packages/web-agent-whisper", "tsconfig.lint.json"],
   ["apps/cat-store", "tsconfig.lint.json"],
   ["apps/docs-site", "tsconfig.json"],
 ];
@@ -43,6 +44,7 @@ export default tseslint.config(
       "packages/web-agent-mcp/dist/**",
       "packages/web-agent-openapi/dist/**",
       "packages/web-agent-vfs/dist/**",
+      "packages/web-agent-whisper/dist/**",
       "apps/cat-store/dist/**",
       "apps/docs-site/dist/**",
       // Files each unit excluded when eslint was installed.
@@ -58,6 +60,9 @@ export default tseslint.config(
       "packages/web-agent-lit/bin/web-agent-theme-check.mjs",
       "packages/web-agent-whisper-models/bin/prepare.mjs",
       "packages/web-agent-whisper-models/test/prepare.test.mjs",
+      "packages/web-agent-whisper/bin/copy-assets.mjs",
+      "packages/web-agent-whisper/bin/copy-assets.test.mjs",
+      "packages/web-agent-whisper/harness/**",
       "packages/web-agent-browser/e2e/fixtures-server.mjs",
       // A plain fixture script served to the page, not part of the build.
       "packages/web-agent-browser/e2e/fixtures/dialog-csp.js",

@@ -1,0 +1,20 @@
+@cuatoi/web-agent-whisper
+=========================
+
+This package is licensed under the Apache License, Version 2.0.
+
+Third-party software used at run time (installed as npm dependencies, not
+bundled in this package):
+
+1. Transformers.js (@huggingface/transformers)
+   Source:  https://github.com/huggingface/transformers.js
+   License: Apache License, Version 2.0
+
+2. ONNX Runtime Web (onnxruntime-web)
+   Source:  https://github.com/microsoft/onnxruntime
+   License: MIT License
+   The copy-assets command copies ort-wasm-simd-threaded.wasm and
+   ort-wasm-simd-threaded.mjs from this package to the host's web server.
+
+The Whisper model files and their notices (MIT, OpenAI; Apache-2.0,
+onnx-community export) ship in @cuatoi/web-agent-whisper-models.

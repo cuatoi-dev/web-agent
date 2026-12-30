@@ -62,3 +62,17 @@ overrides:
   '@peculiar/asn1-ecc': 2.6.1
   '@peculiar/asn1-x509': 2.3.13
   '@peculiar/asn1-schema': 2.6.0
+  # web-agent-whisper: tested version set. transformers 3.8.1 pins this
+  # onnxruntime-web build; its web bundle imports onnxruntime-common directly,
+  # so it must be the same build (otherwise onnxruntime-node's 1.21.0 is
+  # hoisted).
+  onnxruntime-common: 1.22.0-dev.20250409-89f8206ba4
+  # Pinned to the version web-agent-whisper is tested with.
+  '@huggingface/jinja': 0.5.10
+  # protobufjs (via onnxruntime-web) asks for @types/node >=13.7.0. Scoped so
+  # the other units keep 20.19.40.
+  'protobufjs>@types/node': 26.6.11
+  # transformers 3.8.1 lists both; the web build never imports them, and
+  # onnxruntime-node's postinstall downloads binaries.
+  onnxruntime-node: '-'
+  sharp: '-'

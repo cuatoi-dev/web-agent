@@ -11,7 +11,8 @@
       "@cuatoi/web-agent-lit",
       "@cuatoi/web-agent-mcp",
       "@cuatoi/web-agent-openapi",
-      "@cuatoi/web-agent-vfs"
+      "@cuatoi/web-agent-vfs",
+      "@cuatoi/web-agent-whisper"
     ]
   ],
   "linked": [],
