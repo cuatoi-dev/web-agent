@@ -276,7 +276,9 @@ for (const theme of listThemes().map(({ id }) => id)) {
     });
     expect(facts.rows).toBe(204);
     expect(facts.buttons).toBe(1);
-    expect(facts.scrollTop).toBe(400);
+    // The tile asks for 400. Chrome's scroll anchoring can then move the list a
+    // few pixels when a row above settles to its final height.
+    expect(Math.abs(facts.scrollTop - 400)).toBeLessThanOrEqual(5);
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, `gallery-window-scrolled-${theme}.png`), fullPage: true });
   });
 

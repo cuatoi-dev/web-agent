@@ -65,6 +65,13 @@ for (const theme of listThemes().map(({ id }) => id)) {
       timeout: 30_000,
     });
     await page.locator("agent-chat-panel md-menu md-menu-item").first().waitFor();
+    // md-menu fades its items in. Measure the settled menu, not a frame of the
+    // opening animation.
+    await expect
+      .poll(() => page.locator("agent-chat-panel md-menu md-menu-item").evaluateAll(
+        (items) => items.every((item) => getComputedStyle(item).opacity === "1"),
+      ))
+      .toBe(true);
 
     const result = await page.evaluate<MenuProbeResult>(MENU_PROBE);
     expect(result).not.toBeNull();
