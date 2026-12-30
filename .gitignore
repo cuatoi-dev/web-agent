@@ -8,9 +8,11 @@ packages/core/docs-site/public/web-agent-embed.js.map
 apps/cat-store/e2e/artifacts/*.png
 apps/cat-store/e2e-screenshots/*.png
 apps/cat-store/test-results/
+apps/cat-store/playwright-report/
 apps/docs-site/e2e/artifacts/*.png
 apps/docs-site/e2e-screenshots/*.png
 apps/docs-site/test-results/
+apps/docs-site/playwright-report/
 packages/web-agent-browser/test-results/
 packages/web-agent-browser/dist-no-bridge/
 # The brand-agnostic webpack output scripts/build.cjs copies into dist/.
