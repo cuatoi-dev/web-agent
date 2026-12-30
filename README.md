@@ -22,9 +22,10 @@ your own model endpoint. It ships as the `@cuatoi/web-agent-*` npm packages.
 - **Skills.** The agent finds a skill with `search_skills` and loads its full
   text with `load_skill`. Until the model loads a skill, only the skill's name
   and description are in the prompt.
-- **Voice dictation.** `@cuatoi/web-agent-whisper` adds a microphone button to
-  the chat input. Whisper turns English speech into text in the browser, and no
-  audio leaves the page.
+- **Voice dictation and agent voice.** `@cuatoi/web-agent-whisper` adds a
+  microphone button (Whisper turns English speech into text in the browser, with
+  no audio leaving the page) and an optional `agentVoice()` speaker button with a
+  `say` tool using installed local browser voices.
 - **Your design system.** Every colour, font and spacing value is a `--wa-*`
   theme token, and the set of UI primitives is a build-time seam.
 - **A Chrome extension toolkit.** `@cuatoi/web-agent-browser` builds a brand
@@ -41,7 +42,7 @@ your own model endpoint. It ships as the `@cuatoi/web-agent-*` npm packages.
 | [`@cuatoi/web-agent-mcp`](packages/web-agent-mcp/README.md) | Tools from remote Model Context Protocol (MCP) servers, loaded through the `ToolProvider` seam. |
 | [`@cuatoi/web-agent-openapi`](packages/web-agent-openapi/README.md) | API-call tools generated from an OpenAPI 3.x document, limited to the operations you list. |
 | [`@cuatoi/web-agent-charting`](packages/web-agent-charting/README.md) | Chart.js tools, a chart skill and lit-html chart blocks. |
-| [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/README.md) | A microphone button for the chat input: speech to text in the browser with Whisper `tiny.en`. |
+| [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/README.md) | Voice dictation with Whisper `tiny.en` and `agentVoice()` (`say` tool and speaker button using local browser voices). |
 | [`@cuatoi/web-agent-whisper-models`](packages/web-agent-whisper-models/README.md) | The Whisper model files that `web-agent-whisper` uses. It has its own version number. |
 | [`@cuatoi/web-agent-browser`](packages/web-agent-browser/README.md) | A Chrome Manifest V3 extension toolkit: a brand folder becomes a loadable extension. |
 
@@ -122,7 +123,7 @@ Two sample host apps live in this repository:
 
 | App | What it is | Start |
 |---|---|---|
-| [`apps/cat-store`](apps/cat-store/README.md) | A full-stack pet store: Lit 3 single-page app, Express orders API and a remote MCP endpoint. It mounts the panel with the DOM, MCP, OpenAPI, charting and file tools, and voice dictation. | `pnpm --filter @web-agent/cat-store dev` |
+| [`apps/cat-store`](apps/cat-store/README.md) | A full-stack pet store: Lit 3 single-page app, Express orders API and a remote MCP endpoint. It mounts the panel with the DOM, MCP, OpenAPI, charting and file tools, voice dictation and agent voice. | `pnpm --filter @web-agent/cat-store dev` |
 | `apps/docs-site` | The documentation site and the component gallery. | `pnpm --filter @web-agent/docs-site dev` |
 
 cat-store serves `http://localhost:10030/` and docs-site serves
@@ -148,7 +149,7 @@ Every package ships its guides in `docs/`:
 - [`@cuatoi/web-agent-mcp`](packages/web-agent-mcp/docs/README.md) — server configuration, the lifecycle and failure handling.
 - [`@cuatoi/web-agent-openapi`](packages/web-agent-openapi/docs/README.md) — sources, operations and responses.
 - [`@cuatoi/web-agent-charting`](packages/web-agent-charting/docs/README.md) — charts, import paths and the data source.
-- [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/docs/README.md) — dictation setup, the model files, options and error codes.
+- [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/docs/README.md) — dictation setup, agent voice, the model files, options and error codes.
 - [`@cuatoi/web-agent-browser`](packages/web-agent-browser/docs/README.md) — the brand toolkit, the extension agents and the page tools.
 - `@cuatoi/web-agent-vfs` — [the package README](packages/web-agent-vfs/README.md) is the reference: the tools, the file tree, memory files and the backend interface. The package has no `docs/` folder.
 

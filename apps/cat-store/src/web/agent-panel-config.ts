@@ -19,7 +19,7 @@ import { mcpToolProviders } from "@cuatoi/web-agent-mcp";
 import { openApiToolProviders } from "@cuatoi/web-agent-openapi";
 import { memorySkills, vfsTools, type VfsBackend, type VfsEntry, type VfsFile } from "@cuatoi/web-agent-vfs";
 import { filesScreen } from "@cuatoi/web-agent-vfs/lit";
-import { whisperDictation } from "@cuatoi/web-agent-whisper";
+import { agentVoice, whisperDictation } from "@cuatoi/web-agent-whisper";
 
 const PROMO_CONTENT =
   "# Special Store Promotion\n\n" +
@@ -209,7 +209,10 @@ function buildPanelProps(
   panel.imageInput = true;
   // Relative path so assets resolve both at the site root (:10030, :20030,
   // :11030) and behind Caddy's /cat-store/ subpath (:28780/cat-store/).
-  panel.attachmentProviders = [whisperDictation({ baseUrl: "web-agent-whisper/" })];
+  // One voice instance per panel so the bubble and Agent page keep separate state.
+  // Leave `lang` unset so the document language decides.
+  const voice = agentVoice({ defaultOn: false });
+  panel.attachmentProviders = [whisperDictation({ baseUrl: "web-agent-whisper/" }), voice.toggle];
   panel.renderers = [...genuiRenderers, ...chartingRenderers];
   panel.suggestions = CAT_STORE_SUGGESTIONS;
   panel.sources = getCatSources(() => store.getState());
@@ -220,6 +223,7 @@ function buildPanelProps(
     addToCartTool,
     setThemeTool,
     getThemeTool,
+    voice.sayTool,
     ...(genui ? [createRenderAgentUiTool(genui)] : []),
   ];
   const schedulerEnabled = panel.config?.scheduler?.enabled !== false;

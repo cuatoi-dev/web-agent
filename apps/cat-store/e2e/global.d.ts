@@ -39,5 +39,13 @@ declare global {
     __SYSTEM_PROMPTS__?: string[];
     /** vfs-backend-search.demo.spec.ts: backend call counters for the /kb mount. */
     __kbCalls?: { search: number; get: number; list: number };
+    /** agent-voice.mock.spec.ts: fake Web Speech synthesis controller. */
+    __WA_FAKE_SPEECH__?: {
+      setVoices(voices: Array<{ name: string; lang: string; localService: boolean }>): void;
+      endCurrent(): void;
+      hasCurrent(): boolean;
+      spoken: Array<{ text: string; lang: string; rate: number; pitch: number; voiceName: string | null }>;
+      cancels: number;
+    };
   }
 }

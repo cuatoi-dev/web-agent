@@ -1,10 +1,13 @@
 # @cuatoi/web-agent-whisper
 
-Voice dictation for the web-agent chat composer. The user presses the microphone
-button, speaks, and presses it again. The browser turns the speech into text with
-Whisper `tiny.en`, and the text goes into the composer at the caret. Dictation
-never sends the message, and no audio leaves the page. The model understands
-English only.
+Voice dictation and agent speech for the web-agent chat composer.
+
+- **Dictation (`whisperDictation`)** — the user presses the microphone button,
+  speaks, and presses it again. Whisper `tiny.en` turns English speech into text
+  at the caret. Dictation never sends the message, and no audio leaves the page.
+- **Agent voice (`agentVoice`)** — adds a speaker button and a `say` tool that
+  speaks short updates with the browser's `speechSynthesis` engine and installed
+  local voices only.
 
 ## Install
 
@@ -31,6 +34,16 @@ import { whisperDictation } from "@cuatoi/web-agent-whisper";
 panel.attachmentProviders = [whisperDictation({ baseUrl: "/web-agent-whisper/" })];
 ```
 
+Add the agent voice (speaker button and `say` tool):
+
+```ts
+import { agentVoice } from "@cuatoi/web-agent-whisper";
+
+const voice = agentVoice({ defaultOn: false });
+panel.attachmentProviders = [whisperDictation({ baseUrl: "/web-agent-whisper/" }), voice.toggle];
+panel.tools = [voice.sayTool];
+```
+
 The page must use HTTPS or `localhost`. If it sends a Content Security Policy,
 `script-src` must allow `'wasm-unsafe-eval'`.
 
@@ -41,6 +54,8 @@ The page must use HTTPS or `localhost`. If it sends a Content Security Policy,
   problems.
 - [Dictation options and API](docs/dictation-options.md) — options, labels, error
   codes and exported names.
+- [Agent voice](docs/agent-voice.md) — the `say` tool, the speaker button,
+  options, errors, voice selection and browser limits.
 
 ## License
 

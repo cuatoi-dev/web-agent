@@ -464,6 +464,16 @@ describe("acme-registry style mappings (ACME_PANEL_MD_STYLES)", () => {
     expect(node.textContent).toBe("");
   });
 
+  it("iconNode returns distinct inline svgs for volume_up and volume_off", () => {
+    const up = iconNode("volume_up");
+    const off = iconNode("volume_off");
+    expect(up.localName).toBe("svg");
+    expect(off.localName).toBe("svg");
+    expect(up.textContent).toBe("");
+    expect(off.textContent).toBe("");
+    expect(up.outerHTML).not.toBe(off.outerHTML);
+  });
+
   it("ACME_PANEL_MD_STYLES styles the listening whisper button with error tokens", () => {
     const css = headCss();
     expect(css).toContain('wa-dictation-slot[data-state="listening"]');

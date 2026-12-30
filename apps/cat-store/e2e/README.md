@@ -13,6 +13,8 @@ fixtures, and config live in this folder (`helpers.ts`, `fixtures/`, `../playwri
   microphone and `fixtures/voice-jfk.wav`. The model files come
   from the published `@cuatoi/web-agent-whisper-models` package. Copy them with
   `pnpm --filter @web-agent/cat-store copy-whisper-assets` (or `build`).
+- `agent-voice.mock.spec.ts` — agent voice wiring, speaker toggle states, and the
+  six `say` scenarios using a fake `speechSynthesis` installed before page scripts run.
 - Additional `*.mock.spec.ts` files cover sessions, themes, charts, MCP/OpenAPI tools, and layout.
 
 ## Running

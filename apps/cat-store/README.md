@@ -31,6 +31,13 @@ pnpm --filter @web-agent/cat-store copy-whisper-assets
 
 See the [dictation guide](../../packages/web-agent-whisper/docs/dictation-setup.md).
 
+## Agent voice
+
+Both the chat bubble and the Agent page also add `agentVoice({ defaultOn: false })`
+from `@cuatoi/web-agent-whisper`. The speaker button starts off in each chat and
+turns the `say` tool on or off for that chat. See the
+[agent voice guide](../../packages/web-agent-whisper/docs/agent-voice.md).
+
 ## Architecture
 
 - **SPA**: Lit 3 web components (`src/web`)

@@ -139,4 +139,5 @@ panel.hooks = {
 - [Session Backend](../../../../packages/web-agent-core/docs/session-backend.md) — session persistence
 - [Image Support](../../../../packages/web-agent-core/docs/image-support.md) — `imageInput` and `images` config
 - [Voice dictation](../../../../packages/web-agent-whisper/docs/dictation-setup.md) — a microphone button for the chat input
+- [Agent voice](../../../../packages/web-agent-whisper/docs/agent-voice.md) — the `say` tool and speaker button
 - [Theming](./theming.md) — CSS custom properties

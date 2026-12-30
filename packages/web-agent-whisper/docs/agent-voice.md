@@ -10,7 +10,9 @@ or off with a speaker button in the composer.
 
 The speech engine is the browser's `speechSynthesis`. No model is loaded and no
 request leaves the page. Only installed voices are used. A voice whose
-`localService` is `false` is never chosen.
+`localService` is `false` is never chosen. When `voice` is unset (or not found),
+it picks an exact match for `lang` (or the document language, or `"en-US"`), then
+falls back to the same base language (for example, `"en-GB"` for `"en-US"`).
 
 ## Add the voice to a chat panel
 
@@ -67,7 +69,7 @@ same time speak one after the other.
 
 | Result | Meaning |
 |---|---|
-| `Text must be 1-500 characters.` | The text was empty or longer than `maxChars`. Nothing was spoken. |
+| `Text must be 1-500 characters.` | The text was empty or longer than `maxChars` (default `500`). Nothing was spoken. |
 | `Speech is not available on this computer.` | No installed voice matches the language. |
 | `The user turned the agent voice off. Reply in text.` | The voice is off for this chat. |
 | `Speech failed: <error>.` | The engine fired an `error` event. `onError` receives `code: "speech-failed"`. |
@@ -85,6 +87,18 @@ instruction "Reply in text.". Other failures show their result text.
 After the user presses Stop, core replaces the tool result with
 `Tool execution aborted.`, so the model does not see `Stopped.`. The speech
 still stops at once.
+
+## Browser limits
+
+- **Linux Chrome needs a flag.** Launch Chrome with `--enable-speech-dispatcher`
+  and install `speech-dispatcher` with a local synthesizer such as `espeak-ng`.
+  Without that flag, `getVoices()` returns no local voices.
+- **One user action is required before speech.** Browsers block programmatic
+  `speechSynthesis.speak()` until the user clicks, taps, or presses a key on the
+  page.
+- **Turning the voice off cancels all page speech.** The toggle calls
+  `speechSynthesis.cancel()`, which also stops speech that the host started
+  outside `agentVoice()`.
 
 ## Exported names
 

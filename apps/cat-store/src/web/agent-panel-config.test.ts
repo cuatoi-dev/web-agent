@@ -111,6 +111,23 @@ describe("panelProps", () => {
     expect(pageMic).not.toBe(bubbleMic);
   });
 
+  it("wires agent-voice after whisper-dictation and registers say in both domAccess modes as separate instances", () => {
+    const pageProps = panelProps({ domAccess: false });
+    const bubbleProps = panelProps({ domAccess: true });
+    expect(pageProps.attachmentProviders.map((p) => p.id)).toEqual(["whisper-dictation", "agent-voice"]);
+    expect(bubbleProps.attachmentProviders.map((p) => p.id)).toEqual(["whisper-dictation", "agent-voice"]);
+    const pageVoice = pageProps.attachmentProviders.find((p) => p.id === "agent-voice")!;
+    const bubbleVoice = bubbleProps.attachmentProviders.find((p) => p.id === "agent-voice")!;
+    expect(pageVoice).not.toBe(bubbleVoice);
+    expect(pageVoice.view?.().icon).toBe("volume_off");
+    expect(bubbleVoice.view?.().icon).toBe("volume_off");
+    expect(pageProps.tools.map((t) => t.name)).toContain("say");
+    expect(bubbleProps.tools.map((t) => t.name)).toContain("say");
+    const pageSay = pageProps.tools.find((t) => t.name === "say")!;
+    const bubbleSay = bubbleProps.tools.find((t) => t.name === "say")!;
+    expect(pageSay).not.toBe(bubbleSay);
+  });
+
   it("includes the DOM provider and cues with DOM access", () => {
     const props = panelProps({ domAccess: true });
     expect(props.toolProviders.map((provider) => provider.name)).toContain("dom");

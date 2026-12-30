@@ -433,6 +433,8 @@ the page picker from `@cuatoi/web-agent-dom` uses `ads_click`
 directly. Cover those two as well. If you use `@cuatoi/web-agent-whisper`, also
 cover `mic`. Its button uses `mic` and `stop`
 ([provider.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-whisper/src/provider.ts)).
+If you also use `agentVoice()`, cover `volume_up` and `volume_off`
+([voice.ts](https://github.com/cuatoi-dev/web-agent/blob/main/packages/web-agent-whisper/src/voice.ts)).
 
 If your icon set misses a requested name, `<wa-icon-button>`/`<wa-icon>` fall
 back to the raw name in a text element and the click handler still fires

@@ -13,6 +13,7 @@ tools it can call, and change how it looks.
 - **An embeddable chat UI**: a floating bubble interface built with Material Design concepts through Beer CSS.
 - **A framework-independent core**: the bundled widget does not include Lit. It renders `<wa-*>` custom element tags that a host can swap for its own components at build time.
 - **Voice dictation**: an optional microphone button turns English speech into text in the browser.
+- **Agent voice**: an optional speaker button and `say` tool speak short updates using installed local browser voices.
 - **Separated packages**: the agent loop, the framework bindings and each capability live in their own package, communicate by message passing, and read their colours from theme settings you can override.
 
 ## Docs covered here
@@ -26,5 +27,6 @@ tools it can call, and change how it looks.
 7. **[Troubleshooting](./troubleshooting.md)**: Common issues and fixes.
 8. **[Lit-HTML Host Binding](../../../../packages/web-agent-lit/docs/lit-html-binding.md)**: How to wire the agent embed to lit-html 1.x or 3.x using a build-time alias; the docs-site itself is the worked Lit 1 reference.
 9. **[Voice dictation](../../../../packages/web-agent-whisper/docs/dictation-setup.md)**: Add a microphone button to the chat input.
+10. **[Agent voice](../../../../packages/web-agent-whisper/docs/agent-voice.md)**: Let the agent speak short updates with the `say` tool and a speaker button.
 
 Use the sidebar navigation to explore these sections.
