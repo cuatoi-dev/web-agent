@@ -3,6 +3,7 @@ import { html, nothing } from "../ui/template.js";
 import type { WaSelectDetail } from "../ui/types.js";
 import {
   type AttachmentProvider,
+  type ComposerApi,
   imageAttachmentProvider,
 } from "@cuatoi/web-agent-core";
 import { ChatPanelState } from "./chat-panel-state.js";
@@ -87,13 +88,29 @@ export abstract class ChatPanelElements extends ChatPanelState {
    *  field to the provider's static `icon`/`label`, not disabled, no
    *  tooltip) as a `<wa-icon-button>` template — the element persists across
    *  renders on its own (lit-html reuses the host node at this template
-   *  position), so no cached-element bookkeeping is needed here. */
+   *  position), so no cached-element bookkeeping is needed here. When `view()`
+   *  returns an `element`, that SAME node is rendered in its place (lit-html
+   *  inserts it once and keeps it while `view()` returns the same node), with
+   *  the resolved label, tooltip and disabled state applied to its host and
+   *  NO binding event handler — the provider owns the element's keyboard and
+   *  click behaviour. */
   protected _providerButton(p: AttachmentProvider): unknown {
     const v = p.view?.() ?? {};
-    const icon = v.icon ?? p.icon;
     const label = v.label ?? p.label;
     const disabled = v.disabled ?? false;
     const tooltip = v.tooltip;
+    if (v.element) {
+      const el = v.element;
+      el.id = `${this._attachAnchorPrefix}-${p.id}`;
+      el.setAttribute("data-attachment-provider", p.id);
+      el.setAttribute("aria-label", label);
+      if (tooltip !== undefined) el.setAttribute("title", tooltip);
+      else el.removeAttribute("title");
+      if ("disabled" in el) (el as HTMLButtonElement).disabled = disabled;
+      else el.toggleAttribute("disabled", disabled);
+      return html`${el}`;
+    }
+    const icon = v.icon ?? p.icon;
     return html`<wa-icon-button
       id=${`${this._attachAnchorPrefix}-${p.id}`}
       data-attachment-provider=${p.id}
@@ -166,6 +183,12 @@ export abstract class ChatPanelElements extends ChatPanelState {
       return;
     }
     this._subscribedProviders = [...providers];
+    for (const p of providers) {
+      if (!this._composerAttachedProviders.has(p) && p.attachComposer) {
+        this._composerAttachedProviders.add(p);
+        p.attachComposer(this._attachComposerApi());
+      }
+    }
     for (const un of this._attachmentUnsubs) un();
     this._attachmentUnsubs = providers.flatMap((p) => {
       const un = p.subscribe?.(() => {
@@ -173,6 +196,14 @@ export abstract class ChatPanelElements extends ChatPanelState {
         this.requestUpdate();
       });
       return un ? [un] : [];
+    });
+  }
+
+  /** The one `ComposerApi` handed to every provider's `attachComposer()`.
+   *  The same object is reused, so every provider writes into the same composer. */
+  protected _attachComposerApi(): ComposerApi {
+    return (this._composerApiObj ??= {
+      insertText: (text: string) => this._insertComposerText(text),
     });
   }
 

@@ -31,6 +31,41 @@ export abstract class ChatPanelComposer extends ChatPanelScreens {
       ?? this;
   }
 
+  /** The native field that owns the composer caret: the `<textarea>`/`<input>`
+   *  `_slashComposerHost()` finds, or one shadow root down for a registry whose
+   *  field keeps it in shadow DOM (cat-store's Material field). Falls back to
+   *  the host, whose `focus()`/`setSelectionRange()` still work when present. */
+  protected _composerCaretBox(): HTMLElement & {
+    value?: string;
+    selectionStart?: number | null;
+    selectionEnd?: number | null;
+    setSelectionRange?: (start: number, end: number) => void;
+  } {
+    const host = this._slashComposerHost();
+    return (host.shadowRoot?.querySelector("textarea, input") as HTMLElement | null) ?? host;
+  }
+
+  /** `ComposerApi.insertText`: insert `text` at the caret (or replace the
+   *  current selection), with one separating space only when the character
+   *  before the caret is non-space, then focus the box with the caret after
+   *  the inserted text. Mirrors `_pickSlashEntry`'s field write + caret move. */
+  protected _insertComposerText(text: string): void {
+    const input: (HTMLElement & { value?: string }) | null = this.querySelector("#input");
+    const box = this._composerCaretBox();
+    const v = typeof box.value === "string" ? box.value : (this._composerValue || "");
+    const s = box.selectionStart ?? v.length;
+    const e = box.selectionEnd ?? v.length;
+    const before = v.slice(0, s);
+    const after = v.slice(e);
+    const sep = before.length > 0 && !/\s$/.test(before) ? " " : "";
+    const next = before + sep + text + after;
+    this.composerText = next;
+    if (input) input.value = next;
+    const caret = (before + sep + text).length;
+    box.focus?.();
+    box.setSelectionRange?.(caret, caret);
+  }
+
   /** P10 `onComposerInput` — recompute the menu from what is in the composer
    *  right now. Opens only when `/` is the FIRST character and nothing after it
    *  is whitespace; a space means the user has moved on to the argument. */

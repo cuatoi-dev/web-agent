@@ -106,6 +106,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `CompactionRowStatus` | type |
 | `CompactionStats` | type |
 | `compactionTools` | function |
+| `ComposerApi` | type |
 | `Condition` | type |
 | `ConfirmInteractionDetail` | type |
 | `ContextConfig` | type |

@@ -6,7 +6,7 @@
 // `chat-panel-elements.ts`, not the whole panel.
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { AgentChatPanel } from "../../src/chat-ui/chat-panel.js";
-import type { AgentSession, AttachmentProvider, AttachmentProviderView, SessionState } from "@cuatoi/web-agent-core";
+import type { AgentSession, AttachmentProvider, AttachmentProviderView, ComposerApi, SessionState } from "@cuatoi/web-agent-core";
 
 if (!customElements.get("agent-chat-panel")) {
   customElements.define("agent-chat-panel", AgentChatPanel);
@@ -66,6 +66,103 @@ function makeDynamicProvider(id: string, view: () => AttachmentProviderView): {
       for (const l of listeners) l();
     },
   };
+}
+
+/** A provider that draws its own element (the seam's second half). The element
+ *  is a span[role=button] with its own Enter/Space/click handling, mirroring a
+ *  real plugin-owned control: the binding must not add a second handler. */
+function makeElementProvider(id: string): {
+  provider: AttachmentProvider;
+  el: HTMLElement;
+  picks: () => number;
+  setView: (v: Partial<AttachmentProviderView>, includeElement?: boolean) => void;
+  fireChange: () => void;
+} {
+  const listeners = new Set<() => void>();
+  let view: AttachmentProviderView = { label: "Custom control", tooltip: "Custom tooltip" };
+  let includeEl = true;
+  let picked = 0;
+  const el = document.createElement("span");
+  el.setAttribute("role", "button");
+  el.setAttribute("tabindex", "0");
+  el.textContent = "PROBE";
+  el.style.cssText =
+    "display:inline-flex;align-items:center;justify-content:center;" +
+    "height:var(--wa-component-size-m, 26px);padding:0 var(--wa-padding-m, 8px);" +
+    "border-radius:var(--wa-border-radius-xl, 16px);" +
+    "background:var(--wa-action-color-info, #0b57d0);" +
+    "color:var(--wa-action-text-color-info, #fff);" +
+    "font-family:var(--wa-font-family, sans-serif);font-size:var(--wa-font-size-xs, 0.75rem);" +
+    "cursor:pointer;";
+  const provider: AttachmentProvider = {
+    id,
+    label: "Static label",
+    icon: "attach_file",
+    view: () => (includeEl ? { ...view, element: el } : { ...view }),
+    pick: () => {
+      if (el.hasAttribute("disabled")) return;
+      picked += 1;
+      el.textContent = `PROBE ${picked}`;
+      for (const l of listeners) l();
+    },
+    hasPending: () => false,
+    onUserPrompt: () => undefined,
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+  el.addEventListener("click", () => void provider.pick());
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      void provider.pick();
+    }
+  });
+  return {
+    provider,
+    el,
+    picks: () => picked,
+    setView: (v, withElement = true) => {
+      view = v;
+      includeEl = withElement;
+      for (const l of listeners) l();
+    },
+    fireChange: () => {
+      for (const l of listeners) l();
+    },
+  };
+}
+
+/** A provider that only wants the composer api, to exercise insertText. */
+function makeComposerProvider(id: string): {
+  provider: AttachmentProvider;
+  api: () => ComposerApi | undefined;
+  calls: () => number;
+  listeners: Set<() => void>;
+} {
+  const listeners = new Set<() => void>();
+  let api: ComposerApi | undefined;
+  let calls = 0;
+  const provider: AttachmentProvider = {
+    id,
+    label: "Insert test text",
+    icon: "attach_file",
+    attachComposer: (a) => {
+      calls += 1;
+      api = a;
+    },
+    pick: () => {
+      api?.insertText("customer 1042");
+    },
+    hasPending: () => false,
+    onUserPrompt: () => undefined,
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+  return { provider, api: () => api, calls: () => calls, listeners };
 }
 
 describe("AgentChatPanel — attachment provider view()", () => {
@@ -339,5 +436,257 @@ describe("AgentChatPanel — attachment provider choices menu", () => {
     } finally {
       second.remove();
     }
+  });
+});
+
+describe("AgentChatPanel — attachment provider custom element", () => {
+  let element: AgentChatPanel;
+
+  beforeEach(() => {
+    element = document.createElement("agent-chat-panel");
+    element.session = makeMockSession();
+    element.imageInput = false;
+    document.body.appendChild(element);
+  });
+
+  afterEach(() => {
+    element.remove();
+  });
+
+  it("a provider whose view() returns an element renders it in the composer row with no wa-icon-button for it", async () => {
+    const prov = makeElementProvider("custom");
+    element.attachmentProviders = [prov.provider];
+    await element.updateComplete;
+
+    expect(element.querySelector('.composer-controls [data-attachment-provider="custom"]')).toBe(prov.el);
+    expect(element.querySelector('wa-icon-button[data-attachment-provider="custom"]')).toBeNull();
+    expect(prov.el.getAttribute("aria-label")).toBe("Custom control");
+    expect(prov.el.getAttribute("title")).toBe("Custom tooltip");
+    expect(prov.el.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("the same element node survives a subscribe-driven re-render and keeps focus", async () => {
+    const prov = makeElementProvider("custom");
+    element.attachmentProviders = [prov.provider];
+    await element.updateComplete;
+
+    const before = prov.el;
+    before.focus();
+    expect(document.activeElement).toBe(before);
+
+    prov.fireChange();
+    await element.updateComplete;
+
+    expect(element.querySelector('[data-attachment-provider="custom"]')).toBe(before);
+    expect(document.activeElement).toBe(before);
+  });
+
+  it("Enter, Space and click on the element each call pick() exactly once", async () => {
+    const prov = makeElementProvider("custom");
+    element.attachmentProviders = [prov.provider];
+    await element.updateComplete;
+
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    prov.el.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(prov.picks()).toBe(1);
+
+    const space = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    prov.el.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(true);
+    expect(prov.picks()).toBe(2);
+
+    prov.el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(prov.picks()).toBe(3);
+  });
+
+  it("view() label, tooltip and disabled are applied to the element host and update on re-render", async () => {
+    const prov = makeElementProvider("custom");
+    element.attachmentProviders = [prov.provider];
+    await element.updateComplete;
+
+    prov.setView({ label: "Stop recording", tooltip: "Unavailable", disabled: true });
+    await element.updateComplete;
+
+    expect(prov.el.getAttribute("aria-label")).toBe("Stop recording");
+    expect(prov.el.getAttribute("title")).toBe("Unavailable");
+    expect(prov.el.hasAttribute("disabled")).toBe(true);
+
+    prov.el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(prov.picks()).toBe(0);
+
+    prov.setView({ label: "Idle", disabled: false });
+    await element.updateComplete;
+
+    expect(prov.el.hasAttribute("title")).toBe(false);
+    expect(prov.el.hasAttribute("disabled")).toBe(false);
+    prov.el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(prov.picks()).toBe(1);
+  });
+
+  it("a view() that drops element falls back to the wa-icon-button", async () => {
+    const prov = makeElementProvider("toggle");
+    element.attachmentProviders = [prov.provider];
+    await element.updateComplete;
+
+    expect(element.querySelector('wa-icon-button[data-attachment-provider="toggle"]')).toBeNull();
+
+    prov.setView({ icon: "mic", label: "Back to icon" }, false);
+    await element.updateComplete;
+
+    expect(prov.el.isConnected).toBe(false);
+    expect(element.querySelector('wa-icon-button[data-attachment-provider="toggle"]')).not.toBeNull();
+  });
+});
+
+describe("AgentChatPanel — attachment provider composer insert seam", () => {
+  let element: AgentChatPanel;
+
+  beforeEach(() => {
+    element = document.createElement("agent-chat-panel");
+    element.session = makeMockSession();
+    element.imageInput = false;
+    document.body.appendChild(element);
+  });
+
+  afterEach(() => {
+    element.remove();
+  });
+
+  function composerTextarea(): HTMLTextAreaElement {
+    const box = element.querySelector("#input textarea");
+    expect(box).not.toBeNull();
+    return box as HTMLTextAreaElement;
+  }
+
+  it("attachComposer is called once at mount and not again on a subscribe re-render", async () => {
+    const ins = makeComposerProvider("ins");
+    const other = makeComposerProvider("other");
+    const plain = makeDynamicProvider("plain", () => ({}));
+    element.attachmentProviders = [ins.provider, plain.provider];
+    await element.updateComplete;
+
+    expect(ins.calls()).toBe(1);
+    expect(ins.api()).toBeDefined();
+
+    for (const l of ins.listeners) l();
+    await element.updateComplete;
+    expect(ins.calls()).toBe(1);
+
+    element.attachmentProviders = [ins.provider, plain.provider, other.provider];
+    await element.updateComplete;
+    await Promise.resolve();
+    await element.updateComplete;
+
+    expect(ins.calls()).toBe(1);
+    expect(other.calls()).toBe(1);
+  });
+
+  it("insertText on an empty composer sets the value, focuses the box and puts the caret at the end", async () => {
+    const ins = makeComposerProvider("ins");
+    element.attachmentProviders = [ins.provider];
+    await element.updateComplete;
+
+    ins.api()!.insertText("hello world");
+    await element.updateComplete;
+
+    const box = composerTextarea();
+    expect(box.value).toBe("hello world");
+    expect(box.selectionStart).toBe(11);
+    expect(box.selectionEnd).toBe(11);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("insertText adds no second space after a trailing space and no trailing space", async () => {
+    const ins = makeComposerProvider("ins");
+    element.attachmentProviders = [ins.provider];
+    await element.updateComplete;
+
+    element.composerText = "Check the order status for ";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(27, 27);
+
+    ins.api()!.insertText("customer 1042");
+    await element.updateComplete;
+
+    expect(box.value).toBe("Check the order status for customer 1042");
+    expect(box.value.length).toBe(40);
+    expect(box.selectionStart).toBe(40);
+    expect(box.selectionEnd).toBe(40);
+    expect(box.value.includes("  ")).toBe(false);
+  });
+
+  it("insertText adds exactly one separating space after text without a trailing space", async () => {
+    const ins = makeComposerProvider("ins");
+    element.attachmentProviders = [ins.provider];
+    await element.updateComplete;
+
+    element.composerText = "Check the order status for";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(26, 26);
+
+    ins.api()!.insertText("customer 1042");
+    await element.updateComplete;
+
+    expect(box.value).toBe("Check the order status for customer 1042");
+    expect(box.selectionStart).toBe(40);
+    expect(box.selectionEnd).toBe(40);
+  });
+
+  it("insertText mid-text lands at the caret, moves the caret after it and leaves surrounding text intact", async () => {
+    const ins = makeComposerProvider("ins");
+    element.attachmentProviders = [ins.provider];
+    await element.updateComplete;
+
+    element.composerText = "Check status now";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(5, 5);
+
+    ins.api()!.insertText("the");
+    await element.updateComplete;
+
+    expect(box.value).toBe("Check the status now");
+    expect(box.selectionStart).toBe(9);
+    expect(box.selectionEnd).toBe(9);
+  });
+
+  it("insertText replaces a non-empty selection", async () => {
+    const ins = makeComposerProvider("ins");
+    element.attachmentProviders = [ins.provider];
+    await element.updateComplete;
+
+    element.composerText = "Hello world";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(6, 11);
+
+    ins.api()!.insertText("there");
+    await element.updateComplete;
+
+    expect(box.value).toBe("Hello there");
+    expect(box.selectionStart).toBe(11);
+    expect(box.selectionEnd).toBe(11);
+  });
+
+  it("insertText enables the Send button when the composer was empty", async () => {
+    const ins = makeComposerProvider("ins");
+    element.attachmentProviders = [ins.provider];
+    await element.updateComplete;
+
+    const sendBefore = element.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
+    expect(sendBefore.disabled).toBe(true);
+
+    ins.api()!.insertText("hi");
+    await element.updateComplete;
+
+    const sendAfter = element.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
+    expect(sendAfter.disabled).toBe(false);
   });
 });

@@ -30,6 +30,15 @@ export function readAttachmentChips(meta: Record<string, unknown> | undefined): 
   );
 }
 
+/** The composer operations the binding hands a provider at mount. */
+export interface ComposerApi {
+  /** Insert `text` at the composer caret (replacing any selection). One space
+   *  is inserted first when the text before the caret does not end in
+   *  whitespace; the caret lands after the inserted text and the box is
+   *  focused. */
+  insertText(text: string): void;
+}
+
 /**
  * A provider's dynamic button presentation, evaluated on mount and whenever
  * the provider notifies a change. Every field falls back to the provider's own
@@ -45,6 +54,10 @@ export interface AttachmentProviderView {
   disabled?: boolean;
   /** Sets the button's `title` attribute. Undefined removes it. */
   tooltip?: string;
+  /** When set, mounted in the provider's slot in the composer row instead of
+   *  the `<wa-icon-button>`. Same element on every call; the provider owns its
+   *  look and its keyboard handling. */
+  element?: HTMLElement;
 }
 
 /**
@@ -61,6 +74,9 @@ export interface AttachmentProvider {
   icon: string;
   /** Dynamic button presentation, re-evaluated on mount and on `subscribe` notifications. */
   view?(): AttachmentProviderView;
+  /** Called once when the binding mounts this provider, with the composer
+   *  operations it can call. Optional. */
+  attachComposer?(api: ComposerApi): void;
   /**
    * When present and non-empty, a press of the icon opens a menu of these
    * entries instead of calling `pick()`. The chosen entry's `id` is passed to

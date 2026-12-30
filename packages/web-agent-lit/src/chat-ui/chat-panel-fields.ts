@@ -6,6 +6,7 @@ import type {
   SessionEvent,
   SessionConfig,
   AttachmentProvider,
+  ComposerApi,
   AgentHooks,
   CuesConfig,
   SourceEntry,
@@ -113,6 +114,11 @@ export abstract class ChatPanelFields extends Component {
   protected _imageProvider?: AttachmentProvider;
   /** Unsubscribe callbacks from every provider's `subscribe()`. */
   protected _attachmentUnsubs: Array<() => void> = [];
+  /** Providers already given `attachComposer(api)` — keyed on identity so a
+   *  re-sync over the same list attaches nothing a second time. */
+  protected _composerAttachedProviders = new WeakSet<AttachmentProvider>();
+  /** The single `ComposerApi` shared by every provider. */
+  protected _composerApiObj?: ComposerApi;
   /** The provider list the current subscriptions were made from, so re-syncing
    *  an unchanged list does not tear down and rebuild them. */
   protected _subscribedProviders: AttachmentProvider[] | null = null;
@@ -268,6 +274,7 @@ export abstract class ChatPanelFields extends Component {
   protected abstract _handleTitleEditCancel(): void;
   protected abstract _handleTitleEditConfirm(): void;
   protected abstract _handleTitleEditOpen(): void;
+  protected abstract _insertComposerText(text: string): void;
   protected abstract _recomputeWindow(): void;
   protected abstract _resolveProviders(): AttachmentProvider[];
   /** The command name that was handled, or null when the text is not a command
