@@ -9,6 +9,10 @@ fixtures, and config live in this folder (`helpers.ts`, `fixtures/`, `../playwri
   query_data/state, UI blocks + chart, add-to-cart + cart badge, mobile viewport.
 - `image-ui.mock.spec.ts` and `image-interaction.mock.spec.ts` — attach/paste/drag,
   downscale-hint toast, transcript thumbnail, panel image overlay, and image turns.
+- `voice-dictation.mock.spec.ts` — offline Whisper dictation using Chrome's fake
+  microphone and `fixtures/voice-jfk.wav`. Requires prepared model assets:
+  run `node bin/prepare.mjs` in `packages/web-agent-whisper-models`, then
+  `pnpm --filter @web-agent/cat-store copy-whisper-assets` (or `build`).
 - Additional `*.mock.spec.ts` files cover sessions, themes, charts, MCP/OpenAPI tools, and layout.
 
 ## Running

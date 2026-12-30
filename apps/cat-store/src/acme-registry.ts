@@ -47,6 +47,17 @@ export const ACME_PANEL_MD_STYLES = `
       --md-icon-button-focus-icon-color: var(--wa-action-text-color-info, #ffffff);
       --md-icon-button-pressed-icon-color: var(--wa-action-text-color-info, #ffffff);
     }
+    /* Dictation listening state: web-agent-whisper targets .wa-icon-btn,
+       which only the default registry renders. cat-store renders
+       md-icon-button directly, so map the same error tokens here. */
+    agent-chat-panel:has(.wa-dictation-slot[data-state="listening"]) wa-icon-button[data-attachment-provider="whisper-dictation"] > md-icon-button {
+      background: var(--wa-action-color-error, #c4122f);
+      border-radius: 50%;
+      --md-icon-button-icon-color: var(--wa-action-text-color-error, #ffffff);
+      --md-icon-button-hover-icon-color: var(--wa-action-text-color-error, #ffffff);
+      --md-icon-button-focus-icon-color: var(--wa-action-text-color-error, #ffffff);
+      --md-icon-button-pressed-icon-color: var(--wa-action-text-color-error, #ffffff);
+    }
     agent-chat-panel md-outlined-text-field {
       --md-outlined-text-field-input-text-color: var(--wa-input-text-color, var(--wa-text-color, #ffffff));
       --md-outlined-text-field-focus-input-text-color: var(--wa-input-text-color, var(--wa-text-color, #ffffff));

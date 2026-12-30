@@ -6,6 +6,7 @@ import type { GenuiConfig } from "./genui/genui-config";
 import type { AgentChatPanel, BlockRenderer, ChatSuggestion, PanelScreen } from "@cuatoi/web-agent-lit";
 import type {
   AgentHooks,
+  AttachmentProvider,
   CuesConfig,
   CustomToolDef,
   ModelOption,
@@ -69,6 +70,7 @@ export interface PanelProps {
   model: string;
   models: ModelOption[];
   imageInput: boolean | undefined;
+  attachmentProviders: AttachmentProvider[];
   renderers: BlockRenderer[];
   sources: SourceEntry[];
   tools: CustomToolDef[];

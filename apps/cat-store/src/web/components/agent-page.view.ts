@@ -298,6 +298,7 @@ export function renderAgentPage(v: AgentPageView) {
           .agentAvatar=${v.props.agentAvatar}
           .models=${v.props.models}
           .imageInput=${v.props.imageInput}
+          .attachmentProviders=${v.props.attachmentProviders}
           .renderers=${v.props.renderers}
           .sources=${v.props.sources}
           .tools=${v.props.tools}

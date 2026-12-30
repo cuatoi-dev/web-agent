@@ -5,7 +5,8 @@
   "license": "Apache-2.0",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
-    "build": "pnpm typecheck && webpack --mode production && webpack --config webpack.genui.config.js --mode production && pnpm build:server",
+    "copy-whisper-assets": "web-agent-whisper copy-assets dist/web/web-agent-whisper",
+    "build": "pnpm typecheck && webpack --mode production && webpack --config webpack.genui.config.js --mode production && pnpm build:server && pnpm copy-whisper-assets",
     "build:server": "node scripts/emit-cjs-marker.mjs && tsc -p tsconfig.server.json",
     "start:server": "node dist/node/server/index.js",
     "dev": "webpack serve --mode development",
@@ -28,6 +29,7 @@
     "@cuatoi/web-agent-mcp": "workspace:*",
     "@cuatoi/web-agent-openapi": "workspace:*",
     "@cuatoi/web-agent-vfs": "workspace:*",
+    "@cuatoi/web-agent-whisper": "workspace:*",
     "@material/web": "^2",
     "@modelcontextprotocol/sdk": "^1.27.0",
     "@reduxjs/toolkit": "2.11.2",

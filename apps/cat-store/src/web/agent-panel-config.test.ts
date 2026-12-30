@@ -65,6 +65,7 @@ describe("panelProps", () => {
       "model",
       "models",
       "imageInput",
+      "attachmentProviders",
       "renderers",
       "sources",
       "tools",
@@ -82,6 +83,7 @@ describe("panelProps", () => {
     expect(props.path).toBe(entry.path);
     expect(props.model).toBe(entry.model);
     expect(props.toolProviders.map((provider) => provider.name)).toContain("demomcp");
+    expect(props.attachmentProviders.map((provider) => provider.id)).toContain("whisper-dictation");
     expect(props.tools.map((tool) => tool.name)).toContain("add_to_cart");
     expect(typeof props.fetch).toBe("function");
     expect(typeof props.notify).toBe("function");
@@ -97,6 +99,16 @@ describe("panelProps", () => {
     const props = panelProps({ domAccess: false });
     expect(props.toolProviders.map((provider) => provider.name)).not.toContain("dom");
     expect(props.skills.map((skill) => skill.name)).not.toContain("multi_step_ui");
+  });
+
+  it("includes whisper-dictation in both domAccess modes as separate instances", () => {
+    const pageProps = panelProps({ domAccess: false });
+    const bubbleProps = panelProps({ domAccess: true });
+    const pageMic = pageProps.attachmentProviders.find((p) => p.id === "whisper-dictation");
+    const bubbleMic = bubbleProps.attachmentProviders.find((p) => p.id === "whisper-dictation");
+    expect(pageMic).toBeDefined();
+    expect(bubbleMic).toBeDefined();
+    expect(pageMic).not.toBe(bubbleMic);
   });
 
   it("includes the DOM provider and cues with DOM access", () => {

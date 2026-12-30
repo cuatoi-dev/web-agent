@@ -36,6 +36,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineUiElements } from "./acme-registry";
 import { AcmeButton, AcmeCheckbox, AcmeWorkingDots } from "./acme-elements";
 import { AcmeMenu, AcmeTextArea, AcmeTextInput } from "./acme-fields";
+import { iconNode } from "./acme-icon-svgs";
 import type { MaterialField } from "./acme-fields.types";
 
 defineUiElements();
@@ -455,5 +456,19 @@ describe("acme-registry style mappings (ACME_PANEL_MD_STYLES)", () => {
     const css = headCss();
     expect(css).toContain('--md-ref-typeface-plain: "Public Sans"');
     expect(css).toContain('--md-ref-typeface-brand: "Public Sans"');
+  });
+
+  it("iconNode('mic') returns an inline svg", () => {
+    const node = iconNode("mic");
+    expect(node.localName).toBe("svg");
+    expect(node.textContent).toBe("");
+  });
+
+  it("ACME_PANEL_MD_STYLES styles the listening whisper button with error tokens", () => {
+    const css = headCss();
+    expect(css).toContain('wa-dictation-slot[data-state="listening"]');
+    expect(css).toContain('data-attachment-provider="whisper-dictation"');
+    expect(css).toContain("--wa-action-color-error");
+    expect(css).toContain("--wa-action-text-color-error");
   });
 });

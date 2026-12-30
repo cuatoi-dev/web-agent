@@ -44,6 +44,7 @@ module.exports = {
   },
   resolve: {
     extensions: [".ts", ".js"],
+    conditionNames: ["onnxruntime-web-use-extern-wasm", "import", "module", "browser", "default"],
   },
   module: {
     rules: [
@@ -113,7 +114,13 @@ module.exports = {
     }),
   ],
   devServer: {
-    static: path.resolve(__dirname, "dist"),
+    static: [
+      { directory: path.resolve(__dirname, "dist") },
+      {
+        directory: path.resolve(__dirname, "dist/web/web-agent-whisper"),
+        publicPath: "/web-agent-whisper",
+      },
+    ],
     port: 10030,
     open: false,
     // /api/orders, /api/es-orders, /mcp and /genui go to the local Express

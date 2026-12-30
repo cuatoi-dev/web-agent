@@ -11,7 +11,7 @@ import "../chat-ui/todo-indicator.js";
 import "../ui-blocks/renderer/form-block.js";
 import "../ui-blocks/renderer/buttons-block.js";
 import type {
-  CuesConfig, AgentHooks, CustomToolDef, SkillDef, SourceEntry,
+  AttachmentProvider, CuesConfig, AgentHooks, CustomToolDef, SkillDef, SourceEntry,
   SessionConfig, SessionMessage,
 } from "@cuatoi/web-agent-core";
 import type { AgentChatPanel, HostStore, PanelAppContext } from "../chat-ui/chat-panel.js";
@@ -43,6 +43,7 @@ export class WebAgentBubble extends HTMLElement {
   private containerEl!: HTMLDivElement;
   private panelEl: AgentChatPanel | null = null;
   private _imageInput?: boolean;
+  private _attachmentProviders?: AttachmentProvider[];
   private _model?: string;
   private _models?: import("@cuatoi/web-agent-core").ModelOption[];
   private _selectedModel?: string;
@@ -77,6 +78,17 @@ export class WebAgentBubble extends HTMLElement {
     this._imageInput = val;
     if (this.panelEl) {
       this.panelEl.imageInput = val;
+    }
+  }
+
+  get attachmentProviders() {
+    return this._attachmentProviders;
+  }
+
+  set attachmentProviders(val: AttachmentProvider[] | undefined) {
+    this._attachmentProviders = val;
+    if (this.panelEl) {
+      this.panelEl.attachmentProviders = val;
     }
   }
 
@@ -406,6 +418,7 @@ export class WebAgentBubble extends HTMLElement {
         this.panelEl.selectedModel = this._selectedModel;
         this.panelEl.type = this._type ?? BACKEND.type;
         this.panelEl.imageInput = this._imageInput;
+        if (this._attachmentProviders) this.panelEl.attachmentProviders = this._attachmentProviders;
         this.panelEl.renderers = this._renderers ?? defaultRenderers;
         if (this._cues) this.panelEl.cues = this._cues;
         if (this._suggestions) this.panelEl.suggestions = this._suggestions;

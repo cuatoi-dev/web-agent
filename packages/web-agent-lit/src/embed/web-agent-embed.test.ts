@@ -201,6 +201,28 @@ describe("WebAgentBubble property forwarding", () => {
     expect(panel.suggestions).toBe(second);
   });
 
+  it("forwards attachmentProviders set before toggle()", () => {
+    const stub = [{
+      id: "stub", icon: "mic", label: "Stub",
+      pick: () => {}, hasPending: () => false, onUserPrompt: () => undefined,
+    }];
+    el.attachmentProviders = stub;
+    el.toggle();
+    const panel = el.shadowRoot!.querySelector("agent-chat-panel")!;
+    expect(panel.attachmentProviders).toBe(stub);
+  });
+
+  it("forwards attachmentProviders set after toggle()", () => {
+    el.toggle();
+    const panel = el.shadowRoot!.querySelector("agent-chat-panel")!;
+    const stub2 = [{
+      id: "stub2", icon: "mic", label: "Stub 2",
+      pick: () => {}, hasPending: () => false, onUserPrompt: () => undefined,
+    }];
+    el.attachmentProviders = stub2;
+    expect(panel.attachmentProviders).toBe(stub2);
+  });
+
   it("forwards a property set after the panel already exists", () => {
     el.toggle();
     const panel = el.shadowRoot!.querySelector("agent-chat-panel")!;

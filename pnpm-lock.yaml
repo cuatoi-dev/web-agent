@@ -88,6 +88,9 @@ importers:
       '@cuatoi/web-agent-vfs':
         specifier: workspace:*
         version: link:../../packages/web-agent-vfs
+      '@cuatoi/web-agent-whisper':
+        specifier: workspace:*
+        version: link:../../packages/web-agent-whisper
       '@material/web':
         specifier: ^2
         version: 2.4.1
