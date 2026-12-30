@@ -12,7 +12,6 @@ const coreSrc  = path.resolve(__dirname, "../../packages/web-agent-core/src");
 const litNM    = path.resolve(__dirname, "../../packages/web-agent-lit/node_modules");
 const coreNM   = path.resolve(__dirname, "../../packages/web-agent-core/node_modules");
 const litHtmlV1 = path.resolve(__dirname, "../../packages/web-agent-lit/node_modules/lit-html-v1");
-const appEntry  = path.resolve(__dirname, "src/engine/app.ts");
 
 module.exports = {
   cache: { type: "filesystem", buildDependencies: { config: [__filename] } },
@@ -54,14 +53,17 @@ module.exports = {
     // a dependency no package here has any more.
     parser: { javascript: { dynamicImportMode: "eager" } },
     rules: [
-      // Pin `lit-html` to v1 ONLY for the modules that were already written
-      // against its v1 API (web-agent-lit's own templates, and docs-site's own
-      // app.ts) — scoped by issuer, not global, so it does not also rewrite the
-      // `lit` package's (v3) internal `lit-html` import. `docs-agent-widget.ts`
+      // Pin `lit-html` to v1 ONLY for web-agent-lit's own templates. The rule is
+      // scoped by issuer, not global, so it does not also rewrite the `lit`
+      // package's (v3) internal `lit-html` import. `docs-agent-widget.ts`
       // imports the real "lit" package, whose LitElement needs lit-html v3
-      // (specifically `lit-html/is-server.js`, absent from v1) — a global
-      // non-exact alias broke that with "Module not found".
-      { issuer: (value) => !!value && (value.startsWith(litSrc) || value === appEntry),
+      // (specifically `lit-html/is-server.js`, absent from v1).
+      //
+      // app.ts is NOT pinned here. It must use the same lit-html copy as
+      // `lit-element` v2, which renders its templates: this app's own 1.4.1. A
+      // second v1 copy fails lit-html's `instanceof TemplateResult` check, and
+      // every page renders as "[object Object]".
+      { issuer: (value) => !!value && value.startsWith(litSrc),
         resolve: { alias: { "lit-html": litHtmlV1 } } },
       { test: /\.ts$/, exclude: /node_modules/, use: { loader: "ts-loader",
         options: { transpileOnly: true, configFile: path.resolve(__dirname, "tsconfig.json") } } },

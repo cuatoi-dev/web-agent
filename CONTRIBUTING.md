@@ -62,15 +62,15 @@ Each package has build and test notes that live here instead of in its shipped d
 
 The package has a lit-html 1.x reference suite. `pnpm --filter
 @cuatoi/web-agent-lit test:lit1` runs `vitest.config.lit1.ts`, which aliases
-`lit-html` to `lit-html-v1` (`npm:lit-html@1.4.1`) and executes
+`lit-html` to `lit-html-v1` (`npm:lit-html@1.0.0`) and executes
 `test-dom/**/*.lit1-compat.test.ts`.
 
-The docs-site app declares `"lit-html": "^1.4.1"` as a dependency and pins the
-alias in `apps/docs-site/webpack.config.cjs`:
-`"lit-html": <packages/web-agent-lit/node_modules/lit-html-v1>`. The comment
-there notes the alias is non-exact on purpose, so it also rewrites
-`lit-html/directives/*`. The docs-site also scopes the `lit-html` alias by
-issuer in the same file.
+The docs-site app uses two lit-html 1.x copies. `apps/docs-site/webpack.config.cjs`
+points `lit-html` at `lit-html-v1` for the `web-agent-lit` source only. The alias
+is non-exact on purpose, so it also rewrites `lit-html/directives/*`.
+`src/engine/app.ts` uses the app's own `lit-html` 1.4.1, because `lit-element` v2
+renders its templates with that copy. Do not point `app.ts` at `lit-html-v1`: the
+pages then render as `[object Object]`.
 
 The vendor-free checks for this package:
 
