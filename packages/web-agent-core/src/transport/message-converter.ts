@@ -6,7 +6,7 @@ import type {
 } from "./wire.types.js";
 import { assertImagePayload } from "../utils/image.js";
 import { imageReachesModel } from "./vision.js";
-import { dropEmptyAssistantMessages } from "./message-filters.js";
+import { dropEmptyAssistantMessages, dropRejectedThinking } from "./message-filters.js";
 
 // ---------------------------------------------------------------------------
 // ours → Anthropic
@@ -19,6 +19,7 @@ export function toAnthropicMessages(
     modelId?: string;
     imageInputEnabled?: boolean;
     modelSupportsVision?: boolean;
+    droppedThinking?: ReadonlySet<string>;
   }
 ): {
   system?: string;
@@ -27,9 +28,9 @@ export function toAnthropicMessages(
   let system: string | undefined;
   const result: MessageParam[] = [];
 
-  const { imageInputEnabled, modelSupportsVision } = options || {};
+  const { imageInputEnabled, modelSupportsVision, droppedThinking } = options || {};
 
-  for (const msg of dropEmptyAssistantMessages(messages)) {
+  for (const msg of dropEmptyAssistantMessages(dropRejectedThinking(messages, droppedThinking))) {
     switch (msg.role) {
       case "system":
         system = contentToString(msg.content);

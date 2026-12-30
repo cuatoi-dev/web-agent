@@ -4,11 +4,34 @@ import { toAnthropicMessages } from "./message-converter.js";
 import type {
   LanguageModel, ProviderCallOptions, ProviderResult, ProviderWarning,
 } from "./provider.types.js";
-import type { TextBlockParam, Message } from "./wire.types.js";
-import { requestJson } from "./anthropic-request.js";
+import type { TextBlockParam, Message, MessageParam } from "./wire.types.js";
+import { AnthropicHttpError, requestJson } from "./anthropic-request.js";
+import { thinkingBlockKey } from "./message-filters.js";
 import { modelSupportsVision } from "./vision.js";
 import { applyRollingCacheBreakpoint } from "./anthropic-cache.js";
 import { mapToolChoice, fromAnthropicMessage } from "./anthropic-mapping.js";
+
+/** The exact Anthropic 400 message that means a thinking block failed the
+ *  prefix check. Matched as one substring of the whole response body; any
+ *  other 400 is not retried. */
+const THINKING_SIGNATURE_ERROR_TEXT = "Invalid `signature` in `thinking` block";
+
+/** Keys of every thinking and redacted_thinking block present in a built
+ *  request body. */
+function thinkingKeysInRequest(params: Record<string, unknown>): string[] {
+  const messages = params.messages as MessageParam[] | undefined;
+  if (!Array.isArray(messages)) return [];
+  const keys: string[] = [];
+  for (const msg of messages) {
+    if (!Array.isArray(msg.content)) continue;
+    for (const block of msg.content) {
+      if (block.type === "thinking" || block.type === "redacted_thinking") {
+        keys.push(thinkingBlockKey(block));
+      }
+    }
+  }
+  return keys;
+}
 
 export class AnthropicLanguageModel implements LanguageModel {
   readonly provider = "anthropic";
@@ -52,6 +75,7 @@ export class AnthropicLanguageModel implements LanguageModel {
         modelId: opts.model,
         imageInputEnabled: this._cfg.imageInput,
         modelSupportsVision: modelSupportsVision("anthropic", opts.model),
+        droppedThinking: opts.droppedThinking,
       });
     // Rolling history cache: one breakpoint on the last block of the last
     // message so a turn's tool-loop steps re-read prior history from cache.
@@ -111,21 +135,53 @@ export class AnthropicLanguageModel implements LanguageModel {
     // retries to exhaustion and shows the red error. One explicit field costs
     // nothing upstream and makes the request unambiguous to anything between.
     const params = { ...this.buildParams(opts, warnings), stream: false as const };
-    const anthropicResp: Message = this._client
-      ? (await this._client.messages.create(params, { signal: opts.abortSignal })) as Message
-      : await requestJson<Message>({
-          baseURL: this.requestBaseURL(),
-          path: "/v1/messages",
-          headers: { "Content-Type": "application/json" },
-          body: params,
-          fetch: this._fetch,
-          signal: opts.abortSignal,
-        });
+    let anthropicResp: Message;
+    let resultWarnings = warnings;
+    try {
+      anthropicResp = await this.sendRequest(params, opts.abortSignal);
+    } catch (err) {
+      const keys = thinkingKeysInRequest(params);
+      const droppedThinking = opts.droppedThinking;
+      if (
+        !(err instanceof AnthropicHttpError) ||
+        err.status !== 400 ||
+        !err.body.includes(THINKING_SIGNATURE_ERROR_TEXT) ||
+        !droppedThinking ||
+        keys.length === 0
+      ) {
+        throw err;
+      }
+      if (opts.abortSignal?.aborted) {
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }
+      for (const key of keys) droppedThinking.add(key);
+      console.warn(
+        `[web-agent] Anthropic rejected ${keys.length} thinking block(s) (HTTP 400: ${THINKING_SIGNATURE_ERROR_TEXT}); dropping them and retrying once.`,
+      );
+      const retryWarnings: ProviderWarning[] = [];
+      const retryParams = { ...this.buildParams(opts, retryWarnings), stream: false as const };
+      anthropicResp = await this.sendRequest(retryParams, opts.abortSignal);
+      resultWarnings = retryWarnings;
+    }
     const result = fromAnthropicMessage(anthropicResp);
-    if (warnings.length > 0) {
-      result.warnings = [...(result.warnings || []), ...warnings];
+    if (resultWarnings.length > 0) {
+      result.warnings = [...(result.warnings || []), ...resultWarnings];
     }
     return result;
+  }
+
+  private async sendRequest(params: Record<string, unknown>, signal?: AbortSignal): Promise<Message> {
+    if (this._client) {
+      return (await this._client.messages.create(params, { signal })) as Message;
+    }
+    return requestJson<Message>({
+      baseURL: this.requestBaseURL(),
+      path: "/v1/messages",
+      headers: { "Content-Type": "application/json" },
+      body: params,
+      fetch: this._fetch,
+      signal,
+    });
   }
 
   // Normalizes a trailing "/v1" or "/v1/" off cfg.baseURL so a request always

@@ -5,12 +5,7 @@ import type { AuditEntry, JournalEntry, ToolTtlPolicy } from "./types.js";
 export type { AuditEntry, JournalEntry, PartKind, ToolTtlPolicy } from "./types.js";
 import { isDev, extractMeta, cloneJournal, unjournaled } from "./context-helpers.js";
 export { classifyParts } from "./context-helpers.js";
-import {
-  assembleContext,
-  currentUserTurn,
-  lastTombstoneIndex,
-  startOfNthTurnBefore,
-} from "./context-assembly.js";
+import { assembleContext, currentUserTurn, lastTombstoneIndex, startOfNthTurnBefore } from "./context-assembly.js";
 import { redactExpiredResultsInJournal } from "./context-redact.js";
 import { validateContextInvariants } from "./context-validate.js";
 
@@ -29,6 +24,9 @@ export class ContextManager {
   #version: number = 0;
   #cachedUsage: { tokens: number; max: number; percent: number } | null = null;
   #cachedUsageVersion: number = -1;
+
+  /** In-memory keys of rejected thinking blocks for this chat (`thinkingBlockKey`). Cleared on reset; survives `updateConfig()`. */
+  readonly droppedThinking = new Set<string>();
 
   constructor(cfg: ContextConfig = DEFAULT_CONTEXT_CONFIG) {
     this.#cfg = cfg;
@@ -230,6 +228,7 @@ export class ContextManager {
     this.#needsCompaction = false;
     this.#lastKnownInputTokens = null;
     this.#lastKnownJournalLength = 0;
+    this.droppedThinking.clear();
     this.#version++;
   }
 

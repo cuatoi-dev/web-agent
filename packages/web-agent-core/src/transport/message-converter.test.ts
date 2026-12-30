@@ -436,6 +436,70 @@ describe("thinking and redacted_thinking round-trip", () => {
     expect(assistantBlocks[1]).toEqual({ type: "redacted_thinking", data: "redacted_xyz" });
     expect(assistantBlocks[2]).toEqual({ type: "text", text: "Solved!" });
   });
+
+  it("toAnthropicMessages drops matching thinking blocks without mutating input", () => {
+    const msgs: ModelMessage[] = [
+      { role: "user", content: "Solve this" },
+      {
+        role: "assistant",
+        content: [
+          { type: "thinking", thinking: "Step 1...", signature: "sig-1" },
+          { type: "text", text: "Solved!" },
+        ],
+      },
+    ];
+    const before = structuredClone(msgs);
+    const { messages } = toAnthropicMessages(msgs, [], {
+      droppedThinking: new Set(["thinking:sig-1"]),
+    });
+    expect(messages).toHaveLength(2);
+    expect(messages[1].content).toEqual([{ type: "text", text: "Solved!" }]);
+    expect(msgs).toEqual(before);
+  });
+
+  it("toAnthropicMessages removes a thinking-only assistant message when dropped", () => {
+    const msgs: ModelMessage[] = [
+      { role: "user", content: "First" },
+      {
+        role: "assistant",
+        content: [{ type: "thinking", thinking: "Only thinking", signature: "sig-1" }],
+      },
+      { role: "user", content: "Second" },
+    ];
+    const { messages } = toAnthropicMessages(msgs, [], {
+      droppedThinking: new Set(["thinking:sig-1"]),
+    });
+    expect(messages).toHaveLength(2);
+    expect(messages.every((m) => m.role === "user")).toBe(true);
+  });
+
+  it("toAnthropicMessages keeps tool_use and tool_result paired when thinking is dropped", () => {
+    const msgs: ModelMessage[] = [
+      { role: "user", content: "Call it" },
+      {
+        role: "assistant",
+        content: [
+          { type: "thinking", thinking: "Think", signature: "sig-1" },
+          { type: "tool-call", toolCallId: "call_1", toolName: "probe", input: {} },
+        ],
+      },
+      {
+        role: "tool",
+        content: [{ type: "tool-result", toolCallId: "call_1", toolName: "probe", output: { type: "text", value: "ok" } }],
+      },
+    ];
+    const { messages } = toAnthropicMessages(msgs, [], {
+      droppedThinking: new Set(["thinking:sig-1"]),
+    });
+    expect(messages).toHaveLength(3);
+    expect(messages[1].content).toEqual([
+      { type: "tool_use", id: "call_1", name: "probe", input: {} },
+    ]);
+    expect(messages[2].role).toBe("user");
+    expect(messages[2].content).toEqual([
+      { type: "tool_result", tool_use_id: "call_1", content: "ok" },
+    ]);
+  });
 });
 
 import type { ProviderWarning } from "./provider.types.js";

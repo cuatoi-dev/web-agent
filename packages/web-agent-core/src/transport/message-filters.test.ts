@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dropEmptyAssistantMessages } from "./message-filters.js";
+import { dropEmptyAssistantMessages, dropRejectedThinking, thinkingBlockKey } from "./message-filters.js";
 import type { ModelMessage } from "../types.js";
 
 const user = (text: string): ModelMessage => ({ role: "user", content: text });
@@ -53,5 +53,78 @@ describe("dropEmptyAssistantMessages", () => {
       "three",
       "four",
     ]);
+  });
+});
+
+describe("thinkingBlockKey", () => {
+  it("builds stable keys for thinking and redacted_thinking blocks", () => {
+    expect(thinkingBlockKey({ type: "thinking", signature: "sig-1" })).toBe("thinking:sig-1");
+    expect(thinkingBlockKey({ type: "thinking" })).toBe("thinking:");
+    expect(thinkingBlockKey({ type: "redacted_thinking", data: "enc-1" })).toBe("redacted_thinking:enc-1");
+  });
+});
+
+describe("dropRejectedThinking", () => {
+  it("returns the input unchanged when droppedThinking is undefined or empty", () => {
+    const msgs: ModelMessage[] = [
+      user("hi"),
+      {
+        role: "assistant",
+        content: [
+          { type: "thinking", thinking: "hmm", signature: "sig-1" },
+          { type: "text", text: "ok" },
+        ],
+      },
+    ];
+    expect(dropRejectedThinking(msgs, undefined)).toBe(msgs);
+    expect(dropRejectedThinking(msgs, new Set())).toBe(msgs);
+  });
+
+  it("drops matching thinking and redacted_thinking blocks and keeps all other parts", () => {
+    const msgs: ModelMessage[] = [
+      {
+        role: "assistant",
+        content: [
+          { type: "thinking", thinking: "drop me", signature: "sig-1" },
+          { type: "redacted_thinking", data: "enc-1" },
+          { type: "thinking", thinking: "keep me", signature: "sig-2" },
+          { type: "text", text: "keep" },
+          { type: "tool-call", toolCallId: "t1", toolName: "probe", input: {} },
+        ],
+      },
+    ];
+    const dropped = new Set(["thinking:sig-1", "redacted_thinking:enc-1"]);
+    const out = dropRejectedThinking(msgs, dropped);
+    expect(out[0]).toEqual({
+      role: "assistant",
+      content: [
+        { type: "thinking", thinking: "keep me", signature: "sig-2" },
+        { type: "text", text: "keep" },
+        { type: "tool-call", toolCallId: "t1", toolName: "probe", input: {} },
+      ],
+    });
+    expect(msgs[0].content).toHaveLength(5);
+  });
+
+  it("returns an assistant message with an empty array when all its parts are dropped", () => {
+    const msgs: ModelMessage[] = [
+      {
+        role: "assistant",
+        content: [{ type: "thinking", thinking: "only", signature: "sig-1" }],
+      },
+    ];
+    const out = dropRejectedThinking(msgs, new Set(["thinking:sig-1"]));
+    expect(out).toEqual([{ role: "assistant", content: [] }]);
+  });
+
+  it("passes string-content, user, and tool messages through unchanged", () => {
+    const userMsg: ModelMessage = { role: "user", content: [{ type: "text", text: "u" }] };
+    const toolMsg: ModelMessage = { role: "tool", content: [] };
+    const strMsg: ModelMessage = { role: "assistant", content: "plain" };
+    const msgs: ModelMessage[] = [userMsg, strMsg, toolMsg];
+    const out = dropRejectedThinking(msgs, new Set(["thinking:sig-1"]));
+    expect(out[0]).toBe(userMsg);
+    expect(out[1]).toBe(strMsg);
+    expect(out[2]).toBe(toolMsg);
   });
 });

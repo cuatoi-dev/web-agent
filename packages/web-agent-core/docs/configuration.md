@@ -51,7 +51,7 @@ const session = createAgentSession({
 | `attachmentProviders` | `AttachmentProvider[]` | none | Attachment sources for the chat composer, in order. See [Composer buttons](./attachment-providers.md). |
 | `hooks` | `AgentHooks` | none | Lifecycle hooks. See [Lifecycle hooks](./hooks.md). |
 | `requestTimeoutMs` | `number` | `900000` | The hard deadline of one request attempt, in milliseconds. |
-| `maxRetries` | `number` | `5` | Transport retries for one request. Client errors 400, 401 and 403 and user aborts are never retried. |
+| `maxRetries` | `number` | `5` | Transport retries for one request. Client errors 400, 401 and 403 and user aborts are never retried. The Anthropic provider makes one extra request without the rejected thinking blocks when a 400 names an invalid thinking signature; see [Rejected thinking blocks](./providers.md#rejected-thinking-blocks). |
 | `onRetryAttempt` | `(attempt: number, maxRetries: number, error: unknown) => void` | set by core | `createAgentSession` replaces the value you pass. To see retries, use `session.subscribeEvents()` and the `auto-retry:attempt` event. |
 | `onProviderFallback` | `(notice: ProviderFallbackNotice) => void` | set by core | `createAgentSession` replaces the value you pass. Use the `provider:fallback` event instead. |
 | `sessionStore` | `SessionStore` | none | A custom session store, used when `persist` is `true`. Without it core uses `IdbSessionStore`. See [Session backend](./session-backend.md). |

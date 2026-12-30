@@ -193,6 +193,7 @@ export function createPageAgent(cfg: AgentConfig, ctx: ToolContext, cm: ContextM
         : { temperature: settings.temperature, topP: settings.topP, topK: settings.topK }),
       stopSequences: settings.stopSequences,
       abortSignal: overrides?.abortSignal,
+      droppedThinking: cm.droppedThinking,
     };
   }
 

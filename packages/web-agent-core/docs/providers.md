@@ -73,6 +73,27 @@ that core cannot read.
 The Gemini provider calls the `generateContent` endpoint, which always returns
 one complete response.
 
+### Rejected thinking blocks
+
+Anthropic binds a thinking block to the system prompt, tools and earlier messages of the request
+that produced it. When one of those changes, the API can reject the request with HTTP 400 and a
+message that contains ``Invalid `signature` in `thinking` block``.
+
+The Anthropic provider handles that one error in `src/transport/anthropic-provider.ts`:
+
+- It catches the 400 and makes one more request with every `thinking` and `redacted_thinking`
+  block left out. The successful reply is returned as a normal reply.
+- It adds every block from the rejected request to the chat's in-memory `droppedThinking` set, so
+  later requests in the same chat leave those blocks out before they are sent.
+- The set is one per chat session (it lives on `ContextManager`). A new chat, a session switch or
+  a page reload starts with an empty set, so the first request can fail once and then recover.
+- The journal and the saved chat are unchanged. Only the request leaves the blocks out.
+- It logs one `console.warn`. The retry is not an `auto-retry:attempt` event and sets no session
+  error.
+- If the retry also fails, or the 400 has any other message, the error is reported as before.
+  `maxRetries` does not retry a 400; the provider makes at most one extra request.
+- Compaction requests use the same builder (`buildCallOptions`), so they follow the same rule.
+
 ## Choosing `path` / `baseURL`
 
 Core builds each request URL itself, as `baseURL + path`

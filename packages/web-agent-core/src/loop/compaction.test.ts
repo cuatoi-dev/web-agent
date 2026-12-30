@@ -629,6 +629,88 @@ describe("summariseInCachedConversation", () => {
     expect(captured.maxOutputTokens).toBe(16000);
   });
 
+  it("recovers when the API rejects a thinking block during summarisation", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      cm.appendUser({ role: "user", content: "first" });
+      cm.recordStep([
+        {
+          role: "assistant",
+          content: [
+            { type: "thinking", thinking: "hmm", signature: "sig-c" },
+            { type: "text", text: "reply" },
+          ],
+        },
+      ]);
+      cm.commitTurn();
+      cm.appendUser({ role: "user", content: "second" });
+      cm.recordStep([{ role: "assistant", content: "reply 2" }]);
+      cm.commitTurn();
+      cm.appendUser({ role: "user", content: "third" });
+      cm.recordStep([{ role: "assistant", content: "reply 3" }]);
+      cm.commitTurn();
+
+      const bodies: Array<Record<string, unknown>> = [];
+      const stubFetch = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+        const raw = typeof init?.body === "string" ? init.body : "{}";
+        bodies.push(JSON.parse(raw) as Record<string, unknown>);
+        if (bodies.length === 1) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                type: "error",
+                error: {
+                  type: "invalid_request_error",
+                  message: "messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation.",
+                },
+              }),
+              { status: 400, headers: { "Content-Type": "application/json" } },
+            ),
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "msg_sum",
+              type: "message",
+              role: "assistant",
+              model: "test-model",
+              content: [{ type: "text", text: "SUMMARY" }],
+              stop_reason: "end_turn",
+              stop_sequence: null,
+              usage: { input_tokens: 10, output_tokens: 5 },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      });
+
+      const cfg: AgentConfig = {
+        ...TEST_AGENT_CFG,
+        endpointType: "anthropic",
+        baseURL: "http://localhost:8080/api/anthropic",
+        maxRetries: 0,
+        fetch: stubFetch,
+      };
+      const agent = createPageAgent(cfg, { app: {}, signal: new AbortController().signal }, cm);
+      const summary = await summariseInCachedConversation(cm, agent, cfg);
+
+      expect(summary).toBe("SUMMARY");
+      expect(stubFetch).toHaveBeenCalledTimes(2);
+      const msgs0 = bodies[0].messages as Array<{ content: unknown }>;
+      const msgs1 = bodies[1].messages as Array<{ content: unknown }>;
+      expect(JSON.stringify(msgs0[msgs0.length - 1])).toContain(SUMMARY_INSTRUCTION);
+      expect(JSON.stringify(msgs0[1])).toContain('"type":"thinking"');
+      expect(JSON.stringify(msgs1[1])).not.toContain('"type":"thinking"');
+      expect(JSON.stringify(msgs1[msgs1.length - 1])).toContain(SUMMARY_INSTRUCTION);
+      expect(bodies[1].system).toEqual(bodies[0].system);
+      expect(bodies[1].tools).toEqual(bodies[0].tools);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
   it("throws CompactionError when messages are empty", async () => {
     await expect(summariseInCachedConversation(cm, AGENT, TEST_AGENT_CFG)).rejects.toMatchObject({
       name: "CompactionError",

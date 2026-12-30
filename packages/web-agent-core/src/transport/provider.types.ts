@@ -46,6 +46,10 @@ export interface ProviderCallOptions {
   stopSequences?: string[];
   seed?: number;
   abortSignal?: AbortSignal;
+  /** Keys of thinking blocks the Anthropic API rejected in this chat (see
+   *  `thinkingBlockKey`). The Anthropic transport leaves them out of the
+   *  request and adds every block it sends when the API rejects a signature. */
+  droppedThinking?: Set<string>;
   /** Provider-specific escape hatch. e.g. `{ anthropic: { thinking: { type:"enabled", budget_tokens:1024 } } }` */
   providerOptions?: ProviderOptions;
 }

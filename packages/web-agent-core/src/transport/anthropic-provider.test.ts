@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Mock } from "vitest";
 import { AnthropicLanguageModel } from "./anthropic-provider.js";
+import { AnthropicHttpError } from "./anthropic-request.js";
 import type { AgentConfig } from "../config.js";
 import type { Message, MessageCreateParams, StopReason, ContentBlockParam } from "./wire.types.js";
 
@@ -622,5 +623,249 @@ describe("AnthropicLanguageModel — raw fetch transport", () => {
     expect(body.system).toEqual([{ type: "text", text: "S", cache_control: { type: "ephemeral" } }]);
     expect(result.usage.cachedInputTokens).toBe(50);
     expect(result.usage.cacheCreationTokens).toBe(30);
+  });
+
+  const thinkingMessages = [
+    { role: "user" as const, content: "hello" },
+    {
+      role: "assistant" as const,
+      content: [
+        { type: "thinking" as const, thinking: "hmm", signature: "sig-1" },
+        { type: "redacted_thinking" as const, data: "enc-1" },
+        { type: "text" as const, text: "first reply" },
+      ],
+    },
+    { role: "user" as const, content: "again" },
+  ];
+
+  const thinkingErrorResponse = (prefix = "messages.1.content.0: ") =>
+    new Response(
+      JSON.stringify({
+        type: "error",
+        error: {
+          type: "invalid_request_error",
+          message: `${prefix}Invalid \`signature\` in \`thinking\` block. The block is bound to a different conversation.`,
+        },
+      }),
+      { status: 400, headers: { "Content-Type": "application/json" } },
+    );
+
+  it("retries once without thinking and redacted_thinking blocks on rejected signature 400", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const stubFetch = vi
+        .fn<Parameters<typeof globalThis.fetch>, ReturnType<typeof globalThis.fetch>>()
+        .mockResolvedValueOnce(thinkingErrorResponse())
+        .mockResolvedValueOnce(jsonResponse(makeMockMessage({ content: [{ type: "text", text: "recovered" }] })));
+      const model = new AnthropicLanguageModel(anthropicCfg, { fetch: stubFetch });
+      const droppedThinking = new Set<string>();
+
+      const result = await model.generate({
+        model: "test-model",
+        systemPrompt: "be terse",
+        droppedThinking,
+        messages: thinkingMessages,
+      });
+
+      expect(stubFetch).toHaveBeenCalledTimes(2);
+      const firstBody = JSON.parse(stubFetch.mock.calls[0][1]!.body as string);
+      const secondBody = JSON.parse(stubFetch.mock.calls[1][1]!.body as string);
+
+      expect(firstBody).toEqual({
+        model: "test-model",
+        max_tokens: 4096,
+        system: "be terse",
+        messages: [
+          { role: "user", content: [{ type: "text", text: "hello" }] },
+          {
+            role: "assistant",
+            content: [
+              { type: "thinking", thinking: "hmm", signature: "sig-1" },
+              { type: "redacted_thinking", data: "enc-1" },
+              { type: "text", text: "first reply" },
+            ],
+          },
+          { role: "user", content: [{ type: "text", text: "again", cache_control: { type: "ephemeral" } }] },
+        ],
+        stream: false,
+      });
+      expect(secondBody).toEqual({
+        ...firstBody,
+        messages: [
+          firstBody.messages[0],
+          { role: "assistant", content: [{ type: "text", text: "first reply" }] },
+          firstBody.messages[2],
+        ],
+      });
+      expect(droppedThinking).toEqual(new Set(["thinking:sig-1", "redacted_thinking:enc-1"]));
+      expect(result.content).toEqual([{ type: "text", text: "recovered" }]);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0][0]).toContain("Anthropic rejected 2 thinking block(s)");
+      expect(warnSpy.mock.calls[0][0]).toContain("Invalid `signature` in `thinking` block");
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("retries when the thinking signature error is wrapped by a gateway message", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const stubFetch = vi
+        .fn<Parameters<typeof globalThis.fetch>, ReturnType<typeof globalThis.fetch>>()
+        .mockResolvedValueOnce(thinkingErrorResponse("gateway: "))
+        .mockResolvedValueOnce(jsonResponse(makeMockMessage({ content: [{ type: "text", text: "ok" }] })));
+      const model = new AnthropicLanguageModel(anthropicCfg, { fetch: stubFetch });
+
+      const result = await model.generate({
+        model: "test-model",
+        droppedThinking: new Set<string>(),
+        messages: thinkingMessages,
+      });
+
+      expect(stubFetch).toHaveBeenCalledTimes(2);
+      expect(result.content).toEqual([{ type: "text", text: "ok" }]);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("does not retry a 400 with another message", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const stubFetch = vi
+        .fn<Parameters<typeof globalThis.fetch>, ReturnType<typeof globalThis.fetch>>()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: { message: "Invalid request: temperature" } }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      const model = new AnthropicLanguageModel(anthropicCfg, { fetch: stubFetch });
+      const droppedThinking = new Set<string>();
+
+      await expect(
+        model.generate({ model: "test-model", droppedThinking, messages: thinkingMessages }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(stubFetch).toHaveBeenCalledTimes(1);
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(droppedThinking.size).toBe(0);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("does not retry a thinking signature 400 when the request has no thinking blocks", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const stubFetch = vi
+        .fn<Parameters<typeof globalThis.fetch>, ReturnType<typeof globalThis.fetch>>()
+        .mockResolvedValueOnce(thinkingErrorResponse());
+      const model = new AnthropicLanguageModel(anthropicCfg, { fetch: stubFetch });
+
+      await expect(
+        model.generate({
+          model: "test-model",
+          droppedThinking: new Set<string>(),
+          messages: [{ role: "user", content: "hi" }],
+        }),
+      ).rejects.toBeInstanceOf(AnthropicHttpError);
+      expect(stubFetch).toHaveBeenCalledTimes(1);
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("does not retry when droppedThinking is undefined", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const stubFetch = vi
+        .fn<Parameters<typeof globalThis.fetch>, ReturnType<typeof globalThis.fetch>>()
+        .mockResolvedValueOnce(thinkingErrorResponse());
+      const model = new AnthropicLanguageModel(anthropicCfg, { fetch: stubFetch });
+
+      await expect(
+        model.generate({ model: "test-model", messages: thinkingMessages }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(stubFetch).toHaveBeenCalledTimes(1);
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("retries at most once when the retry also returns 400", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const stubFetch = vi
+        .fn<Parameters<typeof globalThis.fetch>, ReturnType<typeof globalThis.fetch>>()
+        .mockResolvedValueOnce(thinkingErrorResponse())
+        .mockResolvedValueOnce(thinkingErrorResponse());
+      const model = new AnthropicLanguageModel(anthropicCfg, { fetch: stubFetch });
+
+      await expect(
+        model.generate({
+          model: "test-model",
+          droppedThinking: new Set<string>(),
+          messages: thinkingMessages,
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(stubFetch).toHaveBeenCalledTimes(2);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("aborts before sending the retry when abortSignal is already aborted", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const controller = new AbortController();
+      const stubFetch = vi
+        .fn<Parameters<typeof globalThis.fetch>, ReturnType<typeof globalThis.fetch>>()
+        .mockImplementationOnce(() => {
+          controller.abort();
+          return Promise.resolve(thinkingErrorResponse());
+        });
+      const model = new AnthropicLanguageModel(anthropicCfg, { fetch: stubFetch });
+
+      await expect(
+        model.generate({
+          model: "test-model",
+          droppedThinking: new Set<string>(),
+          messages: thinkingMessages,
+          abortSignal: controller.signal,
+        }),
+      ).rejects.toMatchObject({ name: "AbortError" });
+      expect(stubFetch).toHaveBeenCalledTimes(1);
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("leaves request unchanged when there is no 400", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const stubFetch = vi
+        .fn<Parameters<typeof globalThis.fetch>, ReturnType<typeof globalThis.fetch>>()
+        .mockResolvedValueOnce(jsonResponse(makeMockMessage()));
+      const model = new AnthropicLanguageModel(anthropicCfg, { fetch: stubFetch });
+      const droppedThinking = new Set<string>();
+
+      await model.generate({ model: "test-model", droppedThinking, messages: thinkingMessages });
+
+      expect(stubFetch).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(stubFetch.mock.calls[0][1]!.body as string);
+      expect(body.messages[1].content).toEqual([
+        { type: "thinking", thinking: "hmm", signature: "sig-1" },
+        { type: "redacted_thinking", data: "enc-1" },
+        { type: "text", text: "first reply" },
+      ]);
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(droppedThinking.size).toBe(0);
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });
