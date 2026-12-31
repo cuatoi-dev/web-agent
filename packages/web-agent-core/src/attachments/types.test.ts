@@ -157,6 +157,12 @@ describe("stripHiddenPromptText", () => {
   it("does not corrupt user text that contains the hidden text as a substring", () => {
     expect(stripHiddenPromptText("say H please\nH", ["H"])).toBe("say H please");
   });
+
+  it("removes the trailing hidden line first when the user's first line equals the hidden text", () => {
+    expect(stripHiddenPromptText("H\nplease\nH", ["H"])).toBe("H\nplease");
+    expect(stripHiddenPromptText("H\nH", ["H"])).toBe("H");
+    expect(stripHiddenPromptText("a\nH\nb\nH\nc", ["H"])).toBe("a\nH\nb\nc");
+  });
 });
 
 describe("AttachmentProviderView", () => {

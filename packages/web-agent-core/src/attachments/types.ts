@@ -80,13 +80,13 @@ export function stripHiddenPromptText(text: string, hidden: readonly string[]): 
     if (!h) continue;
     if (result === h) {
       result = "";
-    } else if (result.startsWith(h + "\n")) {
-      result = result.slice(h.length + 1);
     } else if (result.endsWith("\n" + h)) {
       result = result.slice(0, result.length - h.length - 1);
+    } else if (result.startsWith(h + "\n")) {
+      result = result.slice(h.length + 1);
     } else {
       const mid = "\n" + h + "\n";
-      const idx = result.indexOf(mid);
+      const idx = result.lastIndexOf(mid);
       if (idx !== -1) {
         result = result.slice(0, idx) + "\n" + result.slice(idx + mid.length);
       }

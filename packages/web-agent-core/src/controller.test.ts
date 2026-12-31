@@ -416,6 +416,28 @@ describe("hidden prompt text", () => {
     session.dispose();
   });
 
+  it("popLastQueued keeps the user's line when it starts with the hidden text", async () => {
+    const { fetchFn, startPromise, finish } = pendingFetch();
+    const session = createAgentSession({
+      ...config(), fetch: fetchFn,
+      hooks: { onUserPrompt: hiddenHook("Answer in French") },
+    });
+    await session.initPromise;
+    const first = session.send([{ type: "text", text: "first" }]);
+    await startPromise;
+    await session.send([{ type: "text", text: "Answer in French\nwhy is the sky blue?" }]);
+    const queued = session.getState().queuedMessages[0];
+    expect(queued.userDisplayText).toBe("Answer in French\nwhy is the sky blue?");
+    expect(queued.promptMeta).toEqual({ [HIDDEN_PROMPT_TEXT_KEY]: ["Answer in French"] });
+    expect(session.popLastQueued()).toEqual({
+      text: "Answer in French\nwhy is the sky blue?",
+      images: undefined,
+    });
+    finish(okResponse());
+    await first;
+    session.dispose();
+  });
+
   it("two queued messages joined in one turn keep both hidden texts out of the transcript", async () => {
     const { fetchFn, startPromise, finish } = pendingFetch();
     const hidden = ["Hfirst", "H1", "H2"];
