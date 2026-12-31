@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import {
-  defaultCacheDir, dirSizeBytes, formatMissing, hfEndpoint, isOffline,
+  assertInside, defaultCacheDir, dirSizeBytes, formatMissing, hfEndpoint, isOffline, isValidFolderName,
   resolveAndPrepareVad, resolveAndPrepareWhisper, writeIndex,
 } from "./model-store.mjs";
 
@@ -28,10 +28,17 @@ export function resolveOrtDist() {
   return path.dirname(require.resolve("onnxruntime-web"));
 }
 
-function copyFile(src, dst, list) {
-  fs.mkdirSync(path.dirname(dst), { recursive: true });
-  fs.copyFileSync(src, dst);
-  list.push([dst, fs.statSync(dst).size]);
+function copyFile(src, dst, list, root) {
+  const target = assertInside(root, dst);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.copyFileSync(src, target);
+  list.push([target, fs.statSync(target).size]);
+}
+
+function requireValidFolderName(name) {
+  if (!isValidFolderName(name)) {
+    throw new Error(`invalid model folder name ${JSON.stringify(name)}`);
+  }
 }
 
 function commonOptions(options) {
@@ -79,26 +86,30 @@ export async function copyAssets(options) {
     }
   }
 
+  requireValidFolderName(whisperRes.folderName);
   const copied = [];
   for (const rel of whisperRes.files) {
     copyFile(
       path.join(whisperRes.dir, rel),
       path.join(dest, "models", whisperRes.folderName, rel),
       copied,
+      dest,
     );
   }
   copyFile(
     path.join(vadRes.dir, vadRes.file),
     path.join(dest, "models", "silero-vad", "silero_vad_v5.onnx"),
     copied,
+    dest,
   );
   for (const f of ORT_FILES) {
-    copyFile(path.join(ortDist, f), path.join(dest, "ort", f), copied);
+    copyFile(path.join(ortDist, f), path.join(dest, "ort", f), copied, dest);
   }
 
   const modelsDirOut = path.join(dest, "models");
+  const modelsJsonTarget = assertInside(dest, path.join(modelsDirOut, "models.json"));
   fs.writeFileSync(
-    path.join(modelsDirOut, "models.json"),
+    modelsJsonTarget,
     `${JSON.stringify({
       version: 1,
       whisper: {
@@ -109,7 +120,7 @@ export async function copyAssets(options) {
       vad: { file: "silero-vad/silero_vad_v5.onnx" },
     }, null, 2)}\n`,
   );
-  copied.push([path.join(modelsDirOut, "models.json"), fs.statSync(path.join(modelsDirOut, "models.json")).size]);
+  copied.push([modelsJsonTarget, fs.statSync(modelsJsonTarget).size]);
 
   for (const e of fs.readdirSync(modelsDirOut, { withFileTypes: true })) {
     if (!e.isDirectory()) continue;
@@ -135,14 +146,16 @@ export async function downloadModels(options) {
   });
   throwIfMissing([...(whisperRes.missing ?? []), ...(vadRes.missing ?? [])]);
 
+  requireValidFolderName(whisperRes.folderName);
   const copied = [];
   for (const rel of whisperRes.files) {
-    copyFile(path.join(whisperRes.dir, rel), path.join(dest, whisperRes.folderName, rel), copied);
+    copyFile(path.join(whisperRes.dir, rel), path.join(dest, whisperRes.folderName, rel), copied, dest);
   }
   copyFile(
     path.join(vadRes.dir, vadRes.file),
     path.join(dest, "silero-vad", "silero_vad_v5.onnx"),
     copied,
+    dest,
   );
   writeIndex(dest, o.spec, {
     folder: whisperRes.folderName,
@@ -150,7 +163,7 @@ export async function downloadModels(options) {
     commit: whisperRes.commit ?? null,
     dtype: whisperRes.dtype,
   });
-  const indexFile = path.join(dest, "index.json");
+  const indexFile = assertInside(dest, path.join(dest, "index.json"));
   copied.push([indexFile, fs.statSync(indexFile).size]);
   return copied;
 }

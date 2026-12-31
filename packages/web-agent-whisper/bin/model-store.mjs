@@ -180,7 +180,33 @@ export function dirSizeBytes(dir) {
 }
 
 function isSafeSubpath(rel) {
-  return typeof rel === "string" && rel.length > 0 && !rel.startsWith("/") && !rel.split("/").includes("..");
+  if (typeof rel !== "string" || rel.length === 0) return false;
+  if (rel.includes("\\") || rel.includes("\0")) return false;
+  if (rel.startsWith("/") || /^[A-Za-z]:/.test(rel)) return false;
+  return rel.split("/").every((seg) => seg.length > 0 && seg !== "." && seg !== "..");
+}
+
+/** Accept a folder name only when it is a single, safe path segment. */
+export function isValidFolderName(value) {
+  return typeof value === "string"
+    && value.length > 0
+    && value !== "silero-vad"
+    && value === safeFolderName(value);
+}
+
+/** A Hugging Face commit is 40 hex characters. */
+export function isValidCommit(value) {
+  return typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
+}
+
+/** Resolve a write target and stop when it is not strictly inside root. */
+export function assertInside(root, target) {
+  const rootResolved = path.resolve(root);
+  const targetResolved = path.resolve(target);
+  if (!targetResolved.startsWith(rootResolved + path.sep)) {
+    throw new Error(`refusing to write outside ${rootResolved}: ${targetResolved}`);
+  }
+  return targetResolved;
 }
 
 /**
@@ -190,9 +216,11 @@ function isSafeSubpath(rel) {
  */
 export async function fetchToCache(opts) {
   const {
-    cacheTarget, url, bytes, sha256, gitBlobSha1, offline,
+    cacheRoot, cacheTarget, url, bytes, sha256, gitBlobSha1, offline,
     fetchFn = globalThis.fetch, endpointOrigin = null, token, label = cacheTarget,
   } = opts;
+  if (!cacheRoot) throw new Error("fetchToCache needs cacheRoot");
+  assertInside(cacheRoot, cacheTarget);
   const expected = { bytes, sha256, gitBlobSha1 };
   if (fs.existsSync(cacheTarget)) {
     if (await verifyFileHash(cacheTarget, expected)) {
@@ -249,37 +277,27 @@ export function readOrInitIndex(dir) {
   return { version: 1, models: {}, vad: { file: "silero-vad/silero_vad_v5.onnx" } };
 }
 
-/** Merge one model entry into `<dir>/index.json`. */
-export function writeIndex(dir, spec, entry) {
-  const idx = readOrInitIndex(dir);
-  idx.models[spec] = entry;
-  if (entry.repo && entry.repo !== spec) idx.models[entry.repo] = entry;
-  if (entry.repo && entry.commit) {
-    const pinned = `${entry.repo}@${entry.commit}`;
-    if (pinned !== spec) idx.models[pinned] = entry;
-  }
-  idx.vad = { file: "silero-vad/silero_vad_v5.onnx" };
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "index.json"), `${JSON.stringify(idx, null, 2)}\n`);
-}
-
 /** Find a prepared model folder under `--models <dir>`. */
 export function findLocalModelDir(modelsDir, spec, manifest) {
   const tried = [];
   const indexPath = path.join(modelsDir, "index.json");
+  tried.push(`${indexPath} (entry for "${spec}")`);
   if (fs.existsSync(indexPath)) {
-    tried.push(`${indexPath} (entry for "${spec}")`);
+    let idx = null;
     try {
-      const idx = JSON.parse(fs.readFileSync(indexPath, "utf8"));
-      const entry = idx?.models?.[spec];
-      if (entry?.folder) {
-        const p = path.join(modelsDir, entry.folder);
-        tried.push(p);
-        if (fs.existsSync(p) && fs.statSync(p).isDirectory()) {
-          return { dir: p, folder: entry.folder, entry, fromIndex: true };
-        }
-      }
+      idx = JSON.parse(fs.readFileSync(indexPath, "utf8"));
     } catch { /* fall through to folder names */ }
+    const entry = idx?.models?.[spec];
+    if (entry && Object.prototype.hasOwnProperty.call(entry, "folder")) {
+      if (!isValidFolderName(entry.folder)) {
+        throw new Error(`invalid folder name ${JSON.stringify(entry.folder)} in ${indexPath}`);
+      }
+      const p = assertInside(modelsDir, path.join(modelsDir, entry.folder));
+      tried.push(p);
+      if (fs.existsSync(p) && fs.statSync(p).isDirectory()) {
+        return { dir: p, folder: entry.folder, entry, fromIndex: true };
+      }
+    }
   }
   let base;
   if (manifest?.models?.[spec]) base = spec;
@@ -293,6 +311,24 @@ export function findLocalModelDir(modelsDir, spec, manifest) {
   throw new Error(
     `local model "${spec}" not found under ${modelsDir}. Tried:\n${tried.map((p) => `  ${p}`).join("\n")}`,
   );
+}
+
+/** Merge one model entry into `<dir>/index.json`. */
+export function writeIndex(dir, spec, entry) {
+  if (entry.folder !== undefined && !isValidFolderName(entry.folder)) {
+    throw new Error(`invalid folder name ${JSON.stringify(entry.folder)} for index.json`);
+  }
+  const indexTarget = assertInside(dir, path.join(dir, "index.json"));
+  const idx = readOrInitIndex(dir);
+  idx.models[spec] = entry;
+  if (entry.repo && entry.repo !== spec) idx.models[entry.repo] = entry;
+  if (entry.repo && entry.commit) {
+    const pinned = `${entry.repo}@${entry.commit}`;
+    if (pinned !== spec) idx.models[pinned] = entry;
+  }
+  idx.vad = { file: "silero-vad/silero_vad_v5.onnx" };
+  fs.mkdirSync(path.dirname(indexTarget), { recursive: true });
+  fs.writeFileSync(indexTarget, `${JSON.stringify(idx, null, 2)}\n`);
 }
 
 /** Decide whether a model is multilingual from its config files. */
@@ -409,7 +445,7 @@ async function prepareManifestWhisper({ spec, dtype, entry, manifest, modelsDir,
     const cacheTarget = path.join(cacheDir, spec, f.path);
     const url = `${endpoint}/${entry.repo}/resolve/${entry.commit}/${f.path}`;
     const res = await fetchToCache({
-      cacheTarget, url, bytes: f.bytes, sha256: f.sha256, offline, fetchFn,
+      cacheRoot: cacheDir, cacheTarget, url, bytes: f.bytes, sha256: f.sha256, offline, fetchFn,
       endpointOrigin, token, label: `${spec}/${f.path}`,
     });
     if (res.missing) missing.push({ file: `${spec}/${f.path}`, url });
@@ -455,22 +491,27 @@ async function prepareRepoWhisper({ spec, dtype, manifest, modelsDir, cacheDir, 
     };
   }
 
+  const notInCache = () => new Error(
+    `not in the cache: ${spec}. Run web-agent-whisper download-models <dir> --whisper ${spec} --whisper-dtype ${dtype} on an online machine.`,
+  );
   const refPath = refFile(cacheDir, owner, name, revision);
   if (offline) {
-    if (!fs.existsSync(refPath)) {
-      throw new Error(
-        `not in the cache: ${spec}. Run web-agent-whisper download-models <dir> --whisper ${spec} --whisper-dtype ${dtype} on an online machine.`,
-      );
-    }
-    const ref = JSON.parse(fs.readFileSync(refPath, "utf8"));
+    if (!fs.existsSync(refPath)) throw notInCache();
+    let ref = null;
+    try { ref = JSON.parse(fs.readFileSync(refPath, "utf8")); } catch { ref = null; }
+    if (!ref || !isValidCommit(ref.commit) || !isValidFolderName(ref.folderName)) throw notInCache();
     const commit = ref.commit;
-    const folderName = ref.folderName ?? safeFolderName(`${owner}-${name}-${commit.slice(0, 8)}`);
-    const treePath = path.join(cacheDir, folderName, ".tree.json");
-    if (!fs.existsSync(treePath)) {
-      throw new Error(`cached tree listing is missing: ${treePath}`);
+    const folderName = ref.folderName;
+    const dir = assertInside(cacheDir, path.join(cacheDir, folderName));
+    const treePath = path.join(dir, ".tree.json");
+    if (!fs.existsSync(treePath)) throw notInCache();
+    let tree = null;
+    try { tree = JSON.parse(fs.readFileSync(treePath, "utf8")); } catch { tree = null; }
+    const treeFiles = tree && Array.isArray(tree.files) ? tree.files : null;
+    if (!treeFiles || treeFiles.some((f) => !f || typeof f !== "object" || !isSafeSubpath(f.path))) {
+      throw notInCache();
     }
-    const tree = JSON.parse(fs.readFileSync(treePath, "utf8"));
-    const listed = (tree.files ?? []).map((f) => f.path);
+    const listed = treeFiles.map((f) => f.path);
     const missingRequired = required.filter((f) => !listed.includes(f));
     if (missingRequired.length > 0) {
       throw missingRequiredError(`cached model ${repo}@${commit}`, missingRequired, availableDtypesInFiles(listed), dtype);
@@ -478,9 +519,9 @@ async function prepareRepoWhisper({ spec, dtype, manifest, modelsDir, cacheDir, 
     const files = [...required, ...extraPresentFiles(listed, onnxRequired)];
     const missing = [];
     for (const p of files) {
-      const meta = (tree.files ?? []).find((f) => f.path === p);
+      const meta = treeFiles.find((f) => f.path === p);
       if (!meta) continue;
-      const cacheTarget = path.join(cacheDir, folderName, p);
+      const cacheTarget = assertInside(cacheDir, path.join(dir, p));
       const url = `${endpoint}/${repo}/resolve/${commit}/${p}`;
       if (!fs.existsSync(cacheTarget)) {
         missing.push({ file: `${folderName}/${p}`, url });
@@ -491,8 +532,8 @@ async function prepareRepoWhisper({ spec, dtype, manifest, modelsDir, cacheDir, 
       }
     }
     return {
-      folderName, dir: path.join(cacheDir, folderName), files, dtype,
-      multilingual: missing.length > 0 ? false : detectMultilingual(path.join(cacheDir, folderName)),
+      folderName, dir, files, dtype,
+      multilingual: missing.length > 0 ? false : detectMultilingual(dir),
       local: false, repo, commit, missing,
     };
   }
@@ -507,7 +548,9 @@ async function prepareRepoWhisper({ spec, dtype, manifest, modelsDir, cacheDir, 
   }
   const revJson = await revRes.json();
   const commit = revJson?.sha;
-  if (!commit) throw new Error(`Hugging Face model ${repo} revision ${revision}: no commit in response`);
+  if (!isValidCommit(commit)) {
+    throw new Error(`Hugging Face model ${repo} revision ${revision}: invalid or missing commit`);
+  }
   log(`${repo}@${commit}`);
 
   const treeRes = await safeFetchWithToken(
@@ -519,7 +562,12 @@ async function prepareRepoWhisper({ spec, dtype, manifest, modelsDir, cacheDir, 
   }
   const treeJson = await treeRes.json();
   const entries = (Array.isArray(treeJson) ? treeJson : [])
-    .filter((e) => e && (e.type === "file" || e.type === undefined) && isSafeSubpath(e.path));
+    .filter((e) => e && (e.type === "file" || e.type === undefined));
+  for (const e of entries) {
+    if (!isSafeSubpath(e.path)) {
+      throw new Error(`unsafe file path from Hugging Face file list: ${JSON.stringify(e.path)}`);
+    }
+  }
   const byPath = new Map(entries.map((e) => [e.path, e]));
   const missingRequired = required.filter((f) => !byPath.has(f));
   if (missingRequired.length > 0) {
@@ -539,18 +587,18 @@ async function prepareRepoWhisper({ spec, dtype, manifest, modelsDir, cacheDir, 
   }).filter(Boolean);
 
   ensureCacheWritable(cacheDir);
+  const dir = assertInside(cacheDir, path.join(cacheDir, folderName));
   for (const f of selected) {
-    const cacheTarget = path.join(cacheDir, folderName, f.path);
+    const cacheTarget = assertInside(cacheDir, path.join(dir, f.path));
     const url = `${endpoint}/${repo}/resolve/${commit}/${f.path}`;
     await fetchToCache({
-      cacheTarget, url, bytes: f.bytes, sha256: f.sha256 ?? undefined, gitBlobSha1: f.gitBlobSha1 ?? undefined,
+      cacheRoot: cacheDir, cacheTarget, url, bytes: f.bytes, sha256: f.sha256 ?? undefined, gitBlobSha1: f.gitBlobSha1 ?? undefined,
       offline: false, fetchFn, endpointOrigin, token, label: `${folderName}/${f.path}`,
     });
   }
-  const dir = path.join(cacheDir, folderName);
-  const treePath = path.join(dir, ".tree.json");
+  const treePath = assertInside(cacheDir, path.join(dir, ".tree.json"));
   fs.writeFileSync(treePath, JSON.stringify({ repo, commit, revision, files: selected }, null, 2));
-  const rp = refFile(cacheDir, owner, name, revision);
+  const rp = assertInside(cacheDir, refFile(cacheDir, owner, name, revision));
   fs.mkdirSync(path.dirname(rp), { recursive: true });
   fs.writeFileSync(rp, JSON.stringify({ commit, folderName }, null, 2));
   return {
@@ -617,7 +665,7 @@ export async function resolveAndPrepareVad(opts) {
 
   const cacheTarget = path.join(cacheDir, relative);
   const res = await fetchToCache({
-    cacheTarget, url: vad.source, bytes: vad.bytes, sha256: vad.sha256, offline, fetchFn,
+    cacheRoot: cacheDir, cacheTarget, url: vad.source, bytes: vad.bytes, sha256: vad.sha256, offline, fetchFn,
     endpointOrigin: null, token: null, label: relative,
   });
   if (res.missing) {

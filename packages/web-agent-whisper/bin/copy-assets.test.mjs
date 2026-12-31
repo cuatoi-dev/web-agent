@@ -13,6 +13,12 @@ const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), "copy-assets
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "wa-ca-"));
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
+const gitBlob = (buf) => {
+  const h = createHash("sha1");
+  h.update(`blob ${buf.length}\0`);
+  h.update(buf);
+  return h.digest("hex");
+};
 
 const FILES = {
   "config.json": Buffer.from('{"vocab_size":51864}'),
@@ -58,13 +64,37 @@ function fakeOrt(files = ORT_FILES) {
   return o;
 }
 
-async function startModelServer({ contentOverrides = {}, vadBytes = VAD } = {}) {
+async function startModelServer({ contentOverrides = {}, vadBytes = VAD, treeExtraEntries = [] } = {}) {
   const requests = [];
+  const treeEntries = Object.entries(FILES).map(([p, b]) => ({
+    path: p,
+    type: "file",
+    size: b.length,
+    ...(p.includes("onnx") ? { lfs: { oid: sha256(b) } } : { oid: gitBlob(b) }),
+  })).concat(treeExtraEntries);
   const server = http.createServer((req, res) => {
     requests.push(req.url);
     if (req.url === "/silero.onnx") {
       res.writeHead(200);
       res.end(vadBytes);
+      return;
+    }
+    if (/^\/api\/models\/acme\/repo\/revision\/[^/]+$/.test(req.url)) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ sha: COMMIT }));
+      return;
+    }
+    if (/^\/api\/models\/acme\/repo\/tree\/[^/?]+\?recursive=true$/.test(req.url)) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(treeEntries));
+      return;
+    }
+    const repo = /^\/acme\/repo\/resolve\/[^/]+\/(.+)$/.exec(req.url);
+    if (repo) {
+      const body = contentOverrides[repo[1]] ?? FILES[repo[1]];
+      if (!body) { res.writeHead(404); res.end("not found"); return; }
+      res.writeHead(200);
+      res.end(body);
       return;
     }
     const m = /^\/acme\/tiny\/resolve\/[^/]+\/(.+)$/.exec(req.url);
@@ -379,6 +409,174 @@ test("CLI: usage, unknown model, unknown dtype, and option precedence over env v
 
   const usageNoArgs = spawnSync(process.execPath, [BIN, "bogus", tmp()], { encoding: "utf8", env: baseEnv });
   assert.equal(usageNoArgs.status, 2);
+});
+
+for (const bad of [
+  { label: "../../esc", value: () => "../../esc" },
+  { label: "an absolute path", value: (root) => path.join(root, "abs-escape") },
+  { label: ".", value: () => "." },
+  { label: "an empty string", value: () => "" },
+  { label: "silero-vad", value: () => "silero-vad" },
+  { label: "a number", value: () => 42 },
+]) {
+  test(`copyAssets rejects an invalid folder in index.json: ${bad.label}`, async () => {
+    const root = tmp();
+    const modelsDir = path.join(root, "p", "pack");
+    const dest = path.join(root, "dest", "out");
+    const manifest = makeManifest("http://127.0.0.1:9");
+    const folderValue = bad.value(root);
+    writeDir(path.join(modelsDir, "repo"), FILES);
+    if (folderValue === "../../esc" || (typeof folderValue === "string" && path.isAbsolute(folderValue))) {
+      writeDir(path.join(modelsDir, folderValue), FILES);
+    }
+    fs.writeFileSync(path.join(modelsDir, "index.json"), JSON.stringify({
+      version: 1,
+      models: { "acme/repo": { folder: folderValue, repo: "acme/repo", commit: COMMIT, dtype: "q8" } },
+      vad: { file: "silero-vad/silero_vad_v5.onnx" },
+    }));
+    const nf = neverFetch();
+    let caught = null;
+    try {
+      await copyAssets({
+        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir,
+        whisper: "acme/repo", env: {}, offline: true, fetchFn: nf.fn,
+      });
+    } catch (e) {
+      caught = e;
+    }
+    assert.ok(caught, "expected copyAssets to stop");
+    assert.match(caught.message, /invalid folder name/);
+    assert.ok(caught.message.includes(path.join(modelsDir, "index.json")));
+    assert.ok(caught.message.includes(JSON.stringify(folderValue)), caught.message);
+    assert.equal(fs.existsSync(dest), false, "dest must not be created");
+    assert.equal(fs.existsSync(path.join(root, "dest", "esc")), false, "nothing outside dest");
+    assert.equal(nf.calls(), 0);
+  });
+}
+
+async function seedRepoCache(srv, root, manifest) {
+  const cacheDir = path.join(root, "a", "cache");
+  await copyAssets({
+    dest: path.join(root, "seed"), ortDist: fakeOrt(), cacheDir, manifest,
+    whisper: "acme/repo", env: { HF_ENDPOINT: srv.url }, offline: false,
+  });
+  const folderName = `acme-repo-${COMMIT.slice(0, 8)}`;
+  return {
+    cacheDir,
+    folderName,
+    refPath: path.join(cacheDir, ".refs", "acme--repo--main.json"),
+    treePath: path.join(cacheDir, folderName, ".tree.json"),
+  };
+}
+
+for (const mutate of [
+  {
+    label: "bad folderName",
+    apply: ({ refPath, treePath }, ref) => {
+      void treePath;
+      fs.writeFileSync(refPath, JSON.stringify({ commit: ref.commit, folderName: "../../esc" }));
+    },
+    outside: (root) => path.join(root, "esc"),
+  },
+  {
+    label: "bad commit",
+    apply: ({ refPath }, ref) => {
+      fs.writeFileSync(refPath, JSON.stringify({ commit: "z".repeat(40), folderName: ref.folderName }));
+    },
+    outside: (root) => path.join(root, "esc"),
+  },
+  {
+    label: "bad file path",
+    apply: ({ treePath }) => {
+      const tree = JSON.parse(fs.readFileSync(treePath, "utf8"));
+      tree.files.push({ path: "../../esc.txt", bytes: 4, sha256: sha256(Buffer.from("evil")) });
+      fs.writeFileSync(treePath, JSON.stringify(tree, null, 2));
+    },
+    outside: (root) => path.join(root, "esc.txt"),
+  },
+]) {
+  test(`copyAssets offline stops on a ${mutate.label} in the cache notes`, async () => {
+    const srv = await startModelServer();
+    try {
+      const root = tmp();
+      const manifest = makeManifest(srv.url);
+      const cache = await seedRepoCache(srv, root, manifest);
+      const ref = JSON.parse(fs.readFileSync(cache.refPath, "utf8"));
+      mutate.apply(cache, ref);
+      const dest = path.join(root, "dest", "out");
+      const nf = neverFetch();
+      let caught = null;
+      try {
+        await copyAssets({
+          dest, ortDist: fakeOrt(), cacheDir: cache.cacheDir, manifest,
+          whisper: "acme/repo", env: { HF_ENDPOINT: srv.url }, offline: true, fetchFn: nf.fn,
+        });
+      } catch (e) {
+        caught = e;
+      }
+      assert.ok(caught, "expected copyAssets to stop");
+      assert.match(caught.message, /not in the cache/);
+      assert.equal(fs.existsSync(dest), false, "dest must not be created");
+      assert.equal(fs.existsSync(mutate.outside(root)), false, "nothing outside the folder");
+      assert.equal(nf.calls(), 0);
+    } finally {
+      await srv.close();
+    }
+  });
+}
+
+test("copyAssets online resolves a model again when the cache notes are bad", async () => {
+  const srv = await startModelServer();
+  try {
+    const root = tmp();
+    const manifest = makeManifest(srv.url);
+    const cache = await seedRepoCache(srv, root, manifest);
+    fs.writeFileSync(cache.refPath, JSON.stringify({ commit: "bad", folderName: "../../esc" }));
+    const dest = path.join(root, "dest", "out");
+    const count = countingFetch();
+    await copyAssets({
+      dest, ortDist: fakeOrt(), cacheDir: cache.cacheDir, manifest,
+      whisper: "acme/repo", env: { HF_ENDPOINT: srv.url }, offline: false, fetchFn: count.fn,
+    });
+    assert.ok(count.calls() > 0);
+    const ref = JSON.parse(fs.readFileSync(cache.refPath, "utf8"));
+    assert.equal(ref.commit, COMMIT);
+    assert.equal(ref.folderName, cache.folderName);
+    assert.ok(fs.existsSync(path.join(dest, "models", "models.json")));
+  } finally {
+    await srv.close();
+  }
+});
+
+test("copyAssets stops on a '..' file path from the Hugging Face file list", async () => {
+  const evil = Buffer.from("evil");
+  const srv = await startModelServer({
+    treeExtraEntries: [{ path: "../../esc.txt", type: "file", size: evil.length, oid: gitBlob(evil) }],
+    contentOverrides: { "../../esc.txt": evil },
+  });
+  try {
+    const root = tmp();
+    const cacheDir = path.join(root, "a", "cache");
+    const dest = path.join(root, "dest", "out");
+    const manifest = makeManifest(srv.url);
+    let caught = null;
+    try {
+      await copyAssets({
+        dest, ortDist: fakeOrt(), cacheDir, manifest,
+        whisper: "acme/repo", env: { HF_ENDPOINT: srv.url }, offline: false,
+      });
+    } catch (e) {
+      caught = e;
+    }
+    assert.ok(caught, "expected copyAssets to stop");
+    assert.match(caught.message, /file path/);
+    assert.equal(fs.existsSync(dest), false, "dest must not be created");
+    assert.equal(fs.existsSync(path.join(root, "esc.txt")), false, "nothing outside the folder");
+    assert.equal(fs.existsSync(path.join(root, "a", "esc.txt")), false, "nothing outside the folder");
+    assert.equal(fs.existsSync(path.join(root, "cache-esc.txt")), false, "nothing outside the folder");
+  } finally {
+    await srv.close();
+  }
 });
 
 test("resolveOrtDist finds the installed runtime files", () => {
