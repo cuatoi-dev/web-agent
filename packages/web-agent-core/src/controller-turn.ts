@@ -17,6 +17,7 @@ import type { SessionRuntime, TurnInvoker } from "./controller-runtime.types.js"
 import type { LiveStep } from "./loop/types.js";
 import { emitEvent, notifyListeners } from "./controller-state.js";
 import { flushTurn, journalPendingInput } from "./controller-sessions.js";
+import { readHiddenPromptText, stripHiddenPromptText } from "./attachments/types.js";
 
 function partsToInput(parts: MessagePart[]): { text: string; images: ImageAttachment[] } {
   const userTextParts: string[] = [];
@@ -327,6 +328,12 @@ export async function send(
 
   const { text, images } = partsToInput(effectiveParts);
   const finalText = text;
+  if (userDisplayText === undefined && meta) {
+    const hidden = readHiddenPromptText(meta);
+    if (hidden.length > 0) {
+      userDisplayText = stripHiddenPromptText(finalText, hidden);
+    }
+  }
   if (st.running) {
     st.enqueueInput({ text: finalText, images, userDisplayText, promptMeta: meta });
     return;

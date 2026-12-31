@@ -2,7 +2,7 @@ import type {
   AgentHooks, HookEvent, HookPayloads, HookResults, PreToolDecision,
   PreToolResult, PostToolResult, UserPromptResult, PreCompactResult,
 } from "./types.js";
-import { ATTACHMENT_CHIPS_KEY } from "../attachments/types.js";
+import { mergePromptMeta } from "../attachments/types.js";
 
 /** Normalize a `HookEntry` (handler-or-array-or-undefined) into an array. */
 export function toHookArray(entry: unknown): Array<(p: unknown) => unknown> {
@@ -80,17 +80,7 @@ export async function runHooks<E extends HookEvent>(
         if (r.parts) parts = r.parts;                       // compose in order
         if (r.userDisplayText !== undefined) userDisplayText = r.userDisplayText;
         if (r.meta) {
-          if (!meta) {
-            meta = { ...r.meta };
-          } else {
-            for (const [key, value] of Object.entries(r.meta)) {
-              if (key === ATTACHMENT_CHIPS_KEY && Array.isArray(meta[key]) && Array.isArray(value)) {
-                meta[key] = [...(meta[key] as unknown[]), ...(value as unknown[])];
-              } else {
-                meta[key] = value;
-              }
-            }
-          }
+          meta = mergePromptMeta(meta, r.meta);
         }
       }
       return { parts, userDisplayText, meta } as HookResults[E];

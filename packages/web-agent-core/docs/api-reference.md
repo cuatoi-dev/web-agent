@@ -115,6 +115,7 @@ For the session options, see [Configuration](./configuration.md).
 | Export | Kind | Signature | What it does |
 |---|---|---|---|
 | `ATTACHMENT_CHIPS_KEY` | constant | | Metadata key under which attachment chips are stored on a session message. |
+| `HIDDEN_PROMPT_TEXT_KEY` | constant | | Metadata key under which an `onUserPrompt` handler lists text parts added only for the model. |
 | `imageAttachmentProvider` | function | `imageAttachmentProvider(opts?: ImageAttachmentProviderOptions): AttachmentProvider` | Creates the built-in image attachment provider for the chat composer. See [Image support](./image-support.md). |
 
 ## UI blocks
@@ -161,7 +162,7 @@ Set `endpointType: "mock"` to run a session against a script instead of a model.
 | `CompactionResult` | type | | Full result returned by `runCompaction`. See [Compaction](./compaction.md). |
 | `CompactionRowStatus` | type | | Status value for a compaction row in session messages. |
 | `CompactionStats` | type | | Token and turn counts captured during compaction. See [Compaction](./compaction.md). |
-| `ComposerApi` | type | | The composer operations (`insertText`) a provider receives through `attachComposer`. |
+| `ComposerApi` | type | | The composer operations (`insertText`, `getText`, `appendText`, `submit`) a provider receives through `attachComposer`. |
 | `ConfirmInteractionDetail` | type | | Payload passed to `AgentConfig.confirmInteraction`. See [Configuration](./configuration.md). |
 | `ContextConfig` | type | | Context window and compaction threshold options. See [Configuration](./configuration.md). |
 | `CueKind` | type | | Kind identifier for an agent cursor cue. See [Agent cursor](./action-cue.md). |
@@ -290,6 +291,7 @@ These exports exist for the other `@cuatoi/web-agent-*` packages. A host app doe
 | `isInteractive` | function | `isInteractive(messageIndex: number, latestIndex: number, running: boolean): boolean` | Reports whether interactive UI controls in a message should accept input. |
 | `Measure` | type | | Measure definition inside a `DataQuery`. |
 | `mediaTypeOf` | function | `mediaTypeOf(dataUrl: string): string` | Extracts the MIME media type from a data URL. |
+| `mergePromptMeta` | function | `mergePromptMeta(base: Record<string, unknown> \| undefined, incoming: Record<string, unknown> \| undefined): Record<string, unknown> \| undefined` | Merges two `promptMeta` objects and concatenates attachment chip arrays and hidden prompt text lists. |
 | `MockResponse` | type | | Single scripted response entry for `createMockProvider`. |
 | `MockScript` | type | | Sequence or function of scripted responses for `createMockProvider`. |
 | `ModelOption` | type | | Entry in the chat UI's model switcher list. |
@@ -297,7 +299,9 @@ These exports exist for the other `@cuatoi/web-agent-*` packages. A host app doe
 | `parseSlashInput` | function | `parseSlashInput(text: string): { name: string; argument: string; }` | Splits a `/command arg` input string into command name and argument. |
 | `ProviderCallOptions` | type | | Request options passed to `LanguageModel.callModel`. |
 | `readAttachmentChips` | function | `readAttachmentChips(meta: Record<string, unknown>): AttachmentChip[]` | Reads attachment chips back out of message metadata. |
+| `readHiddenPromptText` | function | `readHiddenPromptText(meta: Record<string, unknown> \| undefined): string[]` | Reads hidden prompt text entries back out of message metadata. |
 | `resolveModelLabel` | function | `resolveModelLabel(models: ModelOption[], id: string): string` | Resolves the display label for a model id from a `ModelOption` list. |
+| `stripHiddenPromptText` | function | `stripHiddenPromptText(text: string, hidden: readonly string[]): string` | Removes each hidden prompt text entry and the newline separator core added. |
 | `resolveRelativeUrl` | function | `resolveRelativeUrl(url: string, baseUrl?: string): string` | Resolves a relative URL against a base URL or the current origin. |
 | `runTurn` | function | `runTurn(agent: { _client: { messages: { create(params: Record<string, unknown>, opts?: { signal?: AbortSignal; }): unknown; }; }; _model: LanguageModel; readonly modelId: string; setModel(id: string): void; buildCallOptions: (messages: ModelMessage[], overrides?: { maxOutputTokens?: number; abortSignal?: AbortSignal; }) => ProviderCallOptions; customToolDefs: CustomToolDef[]; callModel(opts: ProviderCallOptions): Promise<ProviderResult>; generate(opts: { messages: ModelMessage[]; abortSignal: AbortSignal; onStep?: () => void; }): Promise<{ text: string; response: { messages: ModelMessage[]; }; steps: { finishReason: "tool-calls" \| "stop"; usage: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheCreationTokens?: number; }; }[]; }>; }, cm: ContextManager, ctx: ToolContext, userInput: string \| UserMessageInput, signal: AbortSignal, cfg: AgentConfig, onStep?: () => void): Promise<TurnResult>` | Runs one complete user-to-assistant turn including tool calls and state updates. |
 | `sanitizeName` | function | `sanitizeName(name: string, fallback?: string): string` | Keeps ASCII letters, digits, and `_`, replacing other characters with `_`. |

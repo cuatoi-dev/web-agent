@@ -54,7 +54,10 @@ function setup(options: WhisperDictationOptions = {}, over: Partial<DictationDep
   };
   const provider = createDictationProvider(options, deps);
   const insertText = vi.fn();
-  provider.attachComposer?.({ insertText });
+  const getText = vi.fn(() => "");
+  const appendText = vi.fn();
+  const submit = vi.fn();
+  provider.attachComposer?.({ insertText, getText, appendText, submit });
   const slot = provider.slot?.() as HTMLElement;
   return {
     provider, slot, engine, recording, stop, discard, ensureLoaded, engineDispose, audio, getUserMedia, createEngine, transcribe, insertText, state,
@@ -343,5 +346,78 @@ describe("dictation provider", () => {
   it("returns the same slot element every time", () => {
     const s = setup();
     expect(s.provider.slot?.()).toBe(s.provider.slot?.());
+  });
+});
+
+describe("dictation provider view().active", () => {
+  it("is undefined when idle", () => {
+    const s = setup();
+    expect(s.provider.view().active).toBeUndefined();
+  });
+
+  it("is undefined when unsupported", () => {
+    const s = setup({}, { isSecureContext: () => false });
+    expect(s.provider.view().active).toBeUndefined();
+  });
+
+  it("is undefined after an error", async () => {
+    const s = setup({}, { getUserMedia: vi.fn(() => Promise.reject(domError("NotAllowedError"))) });
+    await s.provider.pick();
+    expect(s.slot.getAttribute("data-state")).toBe("error");
+    expect(s.provider.view().active).toBeUndefined();
+  });
+
+  it("is true while getUserMedia is pending", async () => {
+    const d = deferred<MediaStream>();
+    const s = setup({}, { getUserMedia: vi.fn(() => d.promise) });
+    const starting = s.provider.pick();
+    await flush();
+    expect(s.provider.view().active).toBe(true);
+    d.resolve({} as MediaStream);
+    await starting;
+    s.provider.dispose?.();
+  });
+
+  it("is true while listening, including while the engine reports loading", async () => {
+    const s = setup();
+    await s.provider.pick();
+    expect(s.provider.view().active).toBe(true);
+    s.state.loading = true;
+    s.state.pct = 50;
+    s.fireProgress();
+    expect(s.provider.view().active).toBe(true);
+    s.provider.dispose?.();
+  });
+
+  it("is true while transcribing, including while the engine reports loading", async () => {
+    const s = setup();
+    const d = deferred<string>();
+    s.transcribe.mockReturnValue(d.promise);
+    await s.provider.pick();
+    const stopping = s.provider.pick();
+    await flush();
+    expect(s.provider.view().active).toBe(true);
+    s.state.loading = true;
+    s.state.pct = 40;
+    s.fireProgress();
+    expect(s.provider.view().active).toBe(true);
+    d.resolve("done");
+    await stopping;
+  });
+
+  it("returns to undefined after transcription finishes", async () => {
+    const s = setup();
+    s.transcribe.mockResolvedValue("hello");
+    await s.provider.pick();
+    await s.provider.pick();
+    expect(s.provider.view().active).toBeUndefined();
+  });
+
+  it("returns to undefined after Escape discards the recording", async () => {
+    const s = setup();
+    await s.provider.pick();
+    expect(s.provider.view().active).toBe(true);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(s.provider.view().active).toBeUndefined();
   });
 });

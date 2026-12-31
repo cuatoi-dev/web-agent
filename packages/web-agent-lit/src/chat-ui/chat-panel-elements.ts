@@ -224,6 +224,9 @@ export abstract class ChatPanelElements extends ChatPanelState {
   protected _attachComposerApi(): ComposerApi {
     return (this._composerApiObj ??= {
       insertText: (text: string) => this._insertComposerText(text),
+      getText: () => this._getComposerText(),
+      appendText: (text: string) => this._appendComposerText(text),
+      submit: () => this._handleSend(),
     });
   }
 

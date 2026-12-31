@@ -1,9 +1,14 @@
 import { describe, it, expect } from "vitest";
 import {
   ATTACHMENT_CHIPS_KEY,
+  HIDDEN_PROMPT_TEXT_KEY,
   attachmentChipsMeta,
+  mergePromptMeta,
   readAttachmentChips,
+  readHiddenPromptText,
+  stripHiddenPromptText,
   type AttachmentProvider,
+  type AttachmentProviderView,
 } from "./types.js";
 
 /** The exact fallback formula `chat-panel-elements.ts`'s `_updateProviderButton`
@@ -48,6 +53,118 @@ describe("readAttachmentChips", () => {
     ];
     const meta = attachmentChipsMeta(chips);
     expect(readAttachmentChips(meta)).toEqual(chips);
+  });
+});
+
+describe("readHiddenPromptText", () => {
+  it("returns [] for undefined, missing key, empty string, and non-string/non-array", () => {
+    expect(readHiddenPromptText(undefined)).toEqual([]);
+    expect(readHiddenPromptText({})).toEqual([]);
+    expect(readHiddenPromptText({ [HIDDEN_PROMPT_TEXT_KEY]: "" })).toEqual([]);
+    expect(readHiddenPromptText({ [HIDDEN_PROMPT_TEXT_KEY]: 42 })).toEqual([]);
+    expect(readHiddenPromptText({ [HIDDEN_PROMPT_TEXT_KEY]: { a: 1 } })).toEqual([]);
+  });
+
+  it("returns [s] for a plain string", () => {
+    expect(readHiddenPromptText({ [HIDDEN_PROMPT_TEXT_KEY]: "Answer in French" })).toEqual([
+      "Answer in French",
+    ]);
+  });
+
+  it("filters invalid and empty entries out of an array", () => {
+    expect(
+      readHiddenPromptText({ [HIDDEN_PROMPT_TEXT_KEY]: ["H1", "", 3, null, "H2"] }),
+    ).toEqual(["H1", "H2"]);
+  });
+});
+
+describe("mergePromptMeta", () => {
+  it("normalizes a single string to a one-item list", () => {
+    expect(mergePromptMeta(undefined, { [HIDDEN_PROMPT_TEXT_KEY]: "H1" })).toEqual({
+      [HIDDEN_PROMPT_TEXT_KEY]: ["H1"],
+    });
+  });
+
+  it("concatenates string + string into an ordered list", () => {
+    const merged = mergePromptMeta(
+      { [HIDDEN_PROMPT_TEXT_KEY]: "H1" },
+      { [HIDDEN_PROMPT_TEXT_KEY]: "H2" },
+    );
+    expect(merged?.[HIDDEN_PROMPT_TEXT_KEY]).toEqual(["H1", "H2"]);
+  });
+
+  it("concatenates array + string into one list", () => {
+    const merged = mergePromptMeta(
+      { [HIDDEN_PROMPT_TEXT_KEY]: ["H1", "H2"] },
+      { [HIDDEN_PROMPT_TEXT_KEY]: "H3" },
+    );
+    expect(merged?.[HIDDEN_PROMPT_TEXT_KEY]).toEqual(["H1", "H2", "H3"]);
+  });
+
+  it("an empty string does not erase existing entries", () => {
+    const merged = mergePromptMeta(
+      { [HIDDEN_PROMPT_TEXT_KEY]: ["H1"] },
+      { [HIDDEN_PROMPT_TEXT_KEY]: "" },
+    );
+    expect(merged?.[HIDDEN_PROMPT_TEXT_KEY]).toEqual(["H1"]);
+  });
+
+  it("still concatenates attachment chips", () => {
+    const merged = mergePromptMeta(
+      { [ATTACHMENT_CHIPS_KEY]: [{ providerId: "a", label: "A" }] },
+      { [ATTACHMENT_CHIPS_KEY]: [{ providerId: "b", label: "B" }] },
+    );
+    expect(readAttachmentChips(merged)).toEqual([
+      { providerId: "a", label: "A" },
+      { providerId: "b", label: "B" },
+    ]);
+  });
+
+  it("unrelated keys are overwritten by the later value", () => {
+    const merged = mergePromptMeta({ foo: 1, bar: 2 }, { foo: 9 });
+    expect(merged).toEqual({ foo: 9, bar: 2 });
+  });
+
+  it("returns base unchanged when incoming is undefined", () => {
+    const base = { foo: 1 };
+    expect(mergePromptMeta(base, undefined)).toBe(base);
+  });
+});
+
+describe("stripHiddenPromptText", () => {
+  it("removes a hidden line at the start, end, middle, or the whole text", () => {
+    expect(stripHiddenPromptText("H\nuser", ["H"])).toBe("user");
+    expect(stripHiddenPromptText("user\nH", ["H"])).toBe("user");
+    expect(stripHiddenPromptText("a\nH\nb", ["H"])).toBe("a\nb");
+    expect(stripHiddenPromptText("H", ["H"])).toBe("");
+  });
+
+  it("removes a multi-line hidden text entry", () => {
+    expect(stripHiddenPromptText("hello\nline one\nline two", ["line one\nline two"])).toBe(
+      "hello",
+    );
+  });
+
+  it("removes two hidden entries and their separators", () => {
+    expect(stripHiddenPromptText("hello\nH1\nH2", ["H1", "H2"])).toBe("hello");
+  });
+
+  it("removes one occurrence per list entry when the same hidden text is listed twice", () => {
+    expect(stripHiddenPromptText("a\nH\nb\nH", ["H", "H"])).toBe("a\nb");
+    expect(stripHiddenPromptText("a\nH\nb\nH", ["H"])).toBe("a\nH\nb");
+  });
+
+  it("does not corrupt user text that contains the hidden text as a substring", () => {
+    expect(stripHiddenPromptText("say H please\nH", ["H"])).toBe("say H please");
+  });
+});
+
+describe("AttachmentProviderView", () => {
+  it("accepts active: boolean and omits it when not set", () => {
+    const off: AttachmentProviderView = {};
+    const on: AttachmentProviderView = { active: true };
+    expect(off.active).toBeUndefined();
+    expect(on.active).toBe(true);
   });
 });
 

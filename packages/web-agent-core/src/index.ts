@@ -61,7 +61,15 @@ export type {
 } from "./hooks/types.js";
 export { toHookArray } from "./hooks/run-hooks.js";
 export type { AttachmentProvider, AttachmentProviderView, AttachmentChip, ComposerApi } from "./attachments/types.js";
-export { ATTACHMENT_CHIPS_KEY, attachmentChipsMeta, readAttachmentChips } from "./attachments/types.js";
+export {
+  ATTACHMENT_CHIPS_KEY,
+  attachmentChipsMeta,
+  readAttachmentChips,
+  HIDDEN_PROMPT_TEXT_KEY,
+  readHiddenPromptText,
+  mergePromptMeta,
+  stripHiddenPromptText,
+} from "./attachments/types.js";
 export { imageAttachmentProvider } from "./attachments/image-provider.js";
 export type { ImageAttachmentProviderOptions } from "./attachments/image-provider.js";
 export {

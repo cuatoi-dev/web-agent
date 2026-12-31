@@ -159,6 +159,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `genuiTools` | function |
 | `GET_FIELD_DETAILS_DEF` | constant |
 | `hasImagePayload` | function |
+| `HIDDEN_PROMPT_TEXT_KEY` | constant |
 | `HookEntry` | type |
 | `HookEvent` | type |
 | `HookHandler` | type |
@@ -185,6 +186,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `Measure` | type |
 | `MeasureOp` | type |
 | `mediaTypeOf` | function |
+| `mergePromptMeta` | function |
 | `MockResponse` | type |
 | `MockScript` | type |
 | `ModelOption` | type |
@@ -213,6 +215,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `QueryResult` | type |
 | `QueuedMessage` | type |
 | `readAttachmentChips` | function |
+| `readHiddenPromptText` | function |
 | `RenderableBlock` | type |
 | `RenderableBlockSchema` | constant |
 | `RequiredToolProviderError` | class |
@@ -257,6 +260,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `SourceSummary` | type |
 | `SPEED_PRESETS` | constant |
 | `SpeedPreset` | type |
+| `stripHiddenPromptText` | function |
 | `summariseInCachedConversation` | function |
 | `SummarizeFn` | type |
 | `SystemPromptParts` | type |

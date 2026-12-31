@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { runHooks } from "./run-hooks.js";
-import { attachmentChipsMeta } from "../attachments/types.js";
+import { attachmentChipsMeta, HIDDEN_PROMPT_TEXT_KEY } from "../attachments/types.js";
 import type { AgentHooks, PreToolResult, PostToolResult, PreToolPayload, PostToolPayload } from "./types.js";
 import type { ToolContext } from "../tools/build-tools.js";
 
@@ -156,6 +156,22 @@ describe("runHooks dispatcher", () => {
       () => ({ meta: attachmentChipsMeta([chipB]) }),
     ] }, "onUserPrompt", { parts: [] });
     expect(res.meta?.attachmentChips).toEqual([chipA, chipB]);
+  });
+
+  it("onUserPrompt concatenates hiddenPromptText from multiple handlers in order", async () => {
+    const res = await runHooks({ onUserPrompt: [
+      () => ({ meta: { [HIDDEN_PROMPT_TEXT_KEY]: "H1" } }),
+      () => ({ meta: { [HIDDEN_PROMPT_TEXT_KEY]: ["H2", "H3"] } }),
+    ] }, "onUserPrompt", { parts: [] });
+    expect(res.meta?.[HIDDEN_PROMPT_TEXT_KEY]).toEqual(["H1", "H2", "H3"]);
+  });
+
+  it("an empty hiddenPromptText from a later handler keeps the earlier entry", async () => {
+    const res = await runHooks({ onUserPrompt: [
+      () => ({ meta: { [HIDDEN_PROMPT_TEXT_KEY]: "H1" } }),
+      () => ({ meta: { [HIDDEN_PROMPT_TEXT_KEY]: "" } }),
+    ] }, "onUserPrompt", { parts: [] });
+    expect(res.meta?.[HIDDEN_PROMPT_TEXT_KEY]).toEqual(["H1"]);
   });
 
   it("onUserPrompt merges parts, userDisplayText and meta", async () => {

@@ -20,6 +20,7 @@ const KEPT = [
   "DataQuerySchema", "validateDataQuery", "buildSystemPromptParts", "buttonToMessage",
   "isInteractive", "parseSlashInput",
   "ECHO_SCRIPT", "ATTACHMENT_CHIPS_KEY", "validateUIBlock", "validateRenderableBlock",
+  "HIDDEN_PROMPT_TEXT_KEY", "readHiddenPromptText", "mergePromptMeta", "stripHiddenPromptText",
   "FORM_FIELD_DEFS", "FormFieldSchema", "FormBlockSchema", "ButtonsBlockSchema",
   "UIBlockSchema", "RenderableBlockSchema", "CompactionError",
 ];

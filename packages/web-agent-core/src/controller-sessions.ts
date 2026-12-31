@@ -427,7 +427,7 @@ export function buildTitleTranscript(journal: JournalEntry[]): string {
     const role = entry.msg?.role;
     if (role !== "user" && role !== "assistant") continue;
     let text: string;
-    if (role === "user" && entry.meta?.userDisplayText) {
+    if (role === "user" && entry.meta?.userDisplayText !== undefined) {
       text = entry.meta.userDisplayText;
     } else {
       text = typeof entry.msg.content === "string"
@@ -435,7 +435,7 @@ export function buildTitleTranscript(journal: JournalEntry[]): string {
         : Array.isArray(entry.msg.content)
           ? entry.msg.content.map((p) => (p as { text?: string })?.text ?? "").join(" ")
           : "";
-      if (!text.trim() && entry.meta?.userDisplayText) {
+      if (!text.trim() && entry.meta?.userDisplayText !== undefined) {
         text = entry.meta.userDisplayText;
       }
     }

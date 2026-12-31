@@ -5,7 +5,11 @@ import { NOTHING_TO_COMPACT } from "./tools/compaction-messages.js";
 import type { CommandEntry, CoreCommandDef } from "./commands/types.js";
 import type { ImageAttachment } from "./utils/types.js";
 import type { UserMessageInput } from "./utils/types.js";
-import { ATTACHMENT_CHIPS_KEY } from "./attachments/types.js";
+import {
+  mergePromptMeta,
+  readHiddenPromptText,
+  stripHiddenPromptText,
+} from "./attachments/types.js";
 import type { QueuedMessage } from "./controller.types.js";
 import type { SessionRuntime } from "./controller-runtime.types.js";
 import { notifyListeners } from "./controller-state.js";
@@ -184,19 +188,7 @@ export async function maybeDrainQueue(
     : undefined;
   let promptMeta: Record<string, unknown> | undefined;
   for (const item of items) {
-    if (item.promptMeta) {
-      if (!promptMeta) {
-        promptMeta = { ...item.promptMeta };
-      } else {
-        for (const [key, value] of Object.entries(item.promptMeta)) {
-          if (key === ATTACHMENT_CHIPS_KEY && Array.isArray(promptMeta[key]) && Array.isArray(value)) {
-            promptMeta[key] = [...(promptMeta[key] as unknown[]), ...(value as unknown[])];
-          } else {
-            promptMeta[key] = value;
-          }
-        }
-      }
-    }
+    promptMeta = mergePromptMeta(promptMeta, item.promptMeta);
   }
   const userInput: string | UserMessageInput =
     (images.length > 0 || userDisplayText !== undefined || promptMeta !== undefined)
@@ -218,7 +210,9 @@ export function popLastQueued(
   const item = st.queuedMessages.pop();
   if (!item) return undefined;
   notifyListeners(st);
-  return { text: item.text, images: item.images };
+  const hidden = readHiddenPromptText(item.promptMeta);
+  const text = hidden.length > 0 ? stripHiddenPromptText(item.text, hidden) : item.text;
+  return { text, images: item.images };
 }
 
 export function clearQueue(st: SessionRuntime): void {

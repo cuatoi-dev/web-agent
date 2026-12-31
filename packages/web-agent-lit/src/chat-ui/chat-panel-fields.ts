@@ -267,10 +267,12 @@ export abstract class ChatPanelFields extends Component {
     images?: { dataUrl: string; mediaType: string }[];
   }, opts?: { userDisplayText?: string }): Promise<SendOutcome>;
   abstract stop(): void;
+  protected abstract _appendComposerText(text: string): void;
   protected abstract _debugConfigSnapshot(): Record<string, unknown>;
   protected abstract _ensureElements(): void;
   protected abstract _ensureSession(): void;
   protected abstract _freezeOlderDots(freeze: boolean): void;
+  protected abstract _getComposerText(): string;
   protected abstract _handleEvent(e: SessionEvent): void;
   protected abstract _handleKeyDown(e: KeyboardEvent): void;
   protected abstract _handleSend(): void;

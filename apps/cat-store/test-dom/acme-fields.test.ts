@@ -112,6 +112,48 @@ describe("AcmeTextArea direct value binding (cat-store)", () => {
     expect(host.value).toBe("hel");
     expect(onInput.mock.calls.map((c) => (c[0] as CustomEvent).detail.value)).toEqual(["h", "he", "hel"]);
   });
+
+  /** `ComposerApi.appendText` writes the whole new value into the host from
+   *  inside an attachment provider, then re-applies the caret. The value
+   *  write must reach the shadow `<textarea>` without a Material re-render,
+   *  and the focus check the binding uses (`box.getRootNode().activeElement`)
+   *  must see the focused textarea. */
+  it("a programmatic value write updates the shadow <textarea> with no Material re-render", async () => {
+    const { host, field } = mountField();
+    const holder = document.createElement("div");
+    const inner = document.createElement("textarea");
+    holder.appendChild(inner);
+    document.body.appendChild(holder);
+    const fakeShadow = {
+      querySelector: (sel: string) => (sel === "textarea" ? inner : null),
+      get activeElement() {
+        return document.activeElement === inner ? inner : null;
+      },
+    };
+    Object.defineProperty(field, "shadowRoot", { configurable: true, get: () => fakeShadow });
+    await field.updateComplete;
+
+    inner.value = "hello";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    inner.focus();
+    inner.setSelectionRange(2, 2);
+    const requestUpdate = vi.spyOn(field as unknown as { requestUpdate(): void }, "requestUpdate");
+
+    host.value = "hello world";
+    inner.setSelectionRange(2, 2);
+    await host.updateComplete;
+
+    expect(inner.value).toBe("hello world");
+    expect(host.value).toBe("hello world");
+    // The host's `sync()` writes `field.placeholder`, which schedules a
+    // Material render for that property. The value itself is never re-rendered.
+    const valueRenders = requestUpdate.mock.calls.filter((c) => c[0] === "value");
+    expect(valueRenders).toHaveLength(0);
+    expect(inner.selectionStart).toBe(2);
+    expect(inner.selectionEnd).toBe(2);
+    expect(fakeShadow.activeElement).toBe(inner);
+    expect(inner.getRootNode()).toBe(document);
+  });
 });
 
 /** `<md-ripple>` runs a 450 ms press animation plus a 375 ms opacity

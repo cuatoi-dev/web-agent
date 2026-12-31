@@ -51,6 +51,40 @@ export const dateButton: AttachmentProvider = {
 
 It does not send the message.
 
+Three more functions are on the same `ComposerApi`:
+
+- `getText()` returns the text in the input now.
+- `appendText(text)` adds `text` to the end of the input. It adds one space
+  first when the input is not empty and does not end in whitespace. It keeps
+  the caret and the selection where they were and does not move the focus.
+  When the input is focused and the caret was at the end, the caret moves to
+  the new end.
+- `submit()` does the same thing as the Send button. It starts a turn when the
+  agent is idle and queues the message when the agent is busy. It does nothing
+  when the input is empty and no provider has pending data.
+
+## Hidden prompt text
+
+`onUserPrompt` can add text that only the model sees. Add the text as a normal
+`parts` entry and list the same string under `HIDDEN_PROMPT_TEXT_KEY` in `meta`:
+
+```ts
+import { HIDDEN_PROMPT_TEXT_KEY } from "@cuatoi/web-agent-core";
+
+onUserPrompt: ({ parts }) => ({
+  parts: [...parts, { type: "text", text: "Answer in French" }],
+  meta: { [HIDDEN_PROMPT_TEXT_KEY]: "Answer in French" },
+}),
+```
+
+Core keeps the hidden text in the queued-message row, in Edit and in the
+transcript out of sight, but sends it to the model. When no handler sets
+`userDisplayText`, core derives it by removing the hidden text from the final
+text. `readHiddenPromptText(meta)` reads the list, `mergePromptMeta(a, b)` joins
+two `meta` objects and concatenates their hidden-text lists, and
+`stripHiddenPromptText(text, hidden)` removes each hidden entry and the newline
+core added.
+
 ## Change the button while it works
 
 `view()` returns how the button looks now. Call the `subscribe()` listener when it
@@ -62,6 +96,7 @@ changes.
 | `label` | Replaces the accessible name |
 | `disabled` | Disables the button |
 | `tooltip` | Sets the button's `title` |
+| `active` | `true` while the provider is recording or working in the input box |
 | `element` | Shows your own element in place of the button |
 
 When you return `element`:

@@ -14,7 +14,8 @@ import type { SessionStartPayload, TurnEndPayload } from "./hooks/types.js";
 import { DEFAULT_CONFIG, DEFAULT_CONTEXT_CONFIG } from "./config.js";
 import { TOOL_ABORTED_TEXT } from "./tools/error-messages.js";
 import { z } from "zod";
-import { attachmentChipsMeta } from "./attachments/types.js";
+import { attachmentChipsMeta, HIDDEN_PROMPT_TEXT_KEY } from "./attachments/types.js";
+import { buildTitleTranscript } from "./controller-sessions.js";
 import type { UserPromptPayload } from "./hooks/types.js";
 import { ContextManager } from "./loop/context-manager.js";
 
@@ -336,6 +337,212 @@ describe("AGENTS.md prompt seams", () => {
     expect(JSON.stringify(body.messages[0].content)).toContain("Hello");
     expect(JSON.stringify(body.messages[0].content)).not.toContain("<agents-md");
     session.dispose();
+  });
+});
+
+describe("hidden prompt text", () => {
+  const HIDDEN = "Answer in French";
+  const config = () => ({
+    persist: false, model: "test-model", endpointType: "anthropic",
+    baseURL: "http://localhost:10032/api/anthropic/v1", maxRetries: 0,
+  });
+  const hiddenHook = (hidden = HIDDEN) => ({ parts }: UserPromptPayload) => ({
+    parts: [...parts, { type: "text" as const, text: hidden }],
+    meta: { [HIDDEN_PROMPT_TEXT_KEY]: hidden },
+  });
+  const hiddenProvider = (id: string, hidden: string) => ({
+    id, label: id, icon: "attach_file", pick() {}, hasPending: () => true,
+    onUserPrompt: hiddenHook(hidden),
+  });
+  const okResponse = () => new Response(JSON.stringify(mkTextResp("ok")), {
+    status: 200, headers: { "Content-Type": "application/json" },
+  });
+  const pendingFetch = () => {
+    let finish!: (r: Response) => void;
+    let started!: () => void;
+    const startPromise = new Promise<void>((r) => { started = r; });
+    const fetchFn = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>()
+      .mockImplementationOnce(() => new Promise<Response>((r) => { finish = r; started(); }))
+      .mockImplementation(() => Promise.resolve(okResponse()));
+    return { fetchFn, startPromise, finish: (r: Response) => finish(r) };
+  };
+
+  it("idle send keeps the hidden text in the model request and out of the transcript", async () => {
+    const fetchFn = mkAnthropicFetch([mkTextResp("Bonjour")]);
+    const session = createAgentSession({
+      ...config(), fetch: fetchFn, hooks: { onUserPrompt: hiddenHook() },
+    });
+    await session.initPromise;
+    await session.send([{ type: "text", text: "hello" }]);
+    const body = JSON.parse(fetchFn.mock.calls[0][1]!.body as string) as MessageCreateParams;
+    expect(JSON.stringify(body.messages[0].content)).toContain(HIDDEN);
+    expect(session.getState().messages[0].text).toBe("hello");
+    session.dispose();
+  });
+
+  it("busy send derives userDisplayText and popLastQueued strips the hidden text", async () => {
+    const { fetchFn, startPromise, finish } = pendingFetch();
+    const session = createAgentSession({
+      ...config(), fetch: fetchFn, hooks: { onUserPrompt: hiddenHook() },
+    });
+    await session.initPromise;
+    const first = session.send([{ type: "text", text: "first" }]);
+    await startPromise;
+    await session.send([{ type: "text", text: "hello" }]);
+    const queued = session.getState().queuedMessages[0];
+    expect(queued.userDisplayText).toBe("hello");
+    expect(queued.promptMeta).toEqual({ [HIDDEN_PROMPT_TEXT_KEY]: [HIDDEN] });
+    expect(session.popLastQueued()).toEqual({ text: "hello", images: undefined });
+    finish(okResponse());
+    await first;
+    session.dispose();
+  });
+
+  it("two providers' hidden texts are kept in a list and both stripped on Edit", async () => {
+    const { fetchFn, startPromise, finish } = pendingFetch();
+    const session = createAgentSession({
+      ...config(), fetch: fetchFn,
+      attachmentProviders: [hiddenProvider("p1", "H1"), hiddenProvider("p2", "H2")],
+    });
+    await session.initPromise;
+    const first = session.send([{ type: "text", text: "first" }]);
+    await startPromise;
+    await session.send([{ type: "text", text: "hello" }]);
+    const queued = session.getState().queuedMessages[0];
+    expect(queued.promptMeta?.[HIDDEN_PROMPT_TEXT_KEY]).toEqual(["H1", "H2"]);
+    expect(session.popLastQueued()).toEqual({ text: "hello", images: undefined });
+    finish(okResponse());
+    await first;
+    session.dispose();
+  });
+
+  it("two queued messages joined in one turn keep both hidden texts out of the transcript", async () => {
+    const { fetchFn, startPromise, finish } = pendingFetch();
+    const hidden = ["Hfirst", "H1", "H2"];
+    let call = 0;
+    const session = createAgentSession({
+      ...config(), fetch: fetchFn,
+      hooks: { onUserPrompt: ({ parts }: UserPromptPayload) => {
+        const h = hidden[call++] ?? "Hx";
+        return { parts: [...parts, { type: "text" as const, text: h }], meta: { [HIDDEN_PROMPT_TEXT_KEY]: h } };
+      } },
+    });
+    await session.initPromise;
+    const first = session.send([{ type: "text", text: "first" }]);
+    await startPromise;
+    await session.send([{ type: "text", text: "hello" }]);
+    await session.send([{ type: "text", text: "world" }]);
+    finish(okResponse());
+    await first;
+    const body = JSON.parse(fetchFn.mock.calls[1][1]!.body as string) as MessageCreateParams;
+    const lastContent = JSON.stringify(body.messages.at(-1)?.content);
+    expect(lastContent).toContain("H1");
+    expect(lastContent).toContain("H2");
+    const joined = session.getState().messages.filter((m) => m.role === "user").at(-1)!;
+    expect(joined.text).toBe("hello\nworld");
+    expect(joined.text).not.toContain("H1");
+    expect(joined.text).not.toContain("H2");
+    expect(joined.promptMeta?.[HIDDEN_PROMPT_TEXT_KEY]).toEqual(["H1", "H2"]);
+    session.dispose();
+  });
+
+  it("a reload keeps userDisplayText and promptMeta and still hides the hidden text", async () => {
+    const metaStore: SessionMeta[] = [];
+    const messagesStore: Record<string, TurnFlushRecord[]> = {};
+    const store: SessionStore = {
+      createSession(meta: SessionMeta) { metaStore.push(meta); return Promise.resolve(); },
+      appendRecords(sessionId: string, records: TurnFlushRecord[]) {
+        if (!messagesStore[sessionId]) messagesStore[sessionId] = [];
+        messagesStore[sessionId].push(...records);
+        const idx = metaStore.findIndex((m) => m.id === sessionId);
+        if (idx !== -1) metaStore[idx] = { ...metaStore[idx], lastSeq: messagesStore[sessionId].length };
+        return Promise.resolve();
+      },
+      readRange(sessionId: string, range: SessionRecordRange): Promise<SessionRecordPage> {
+        const all = messagesStore[sessionId] || [];
+        const end = range.before ?? all.length;
+        const start = Math.max(0, end - range.limit);
+        return Promise.resolve({ records: all.slice(start, end), cursor: start >= 1 ? start : undefined });
+      },
+      truncateAfter() { return Promise.resolve(); },
+      saveMeta() { return Promise.resolve(); },
+      loadAllMetadata() { return Promise.resolve(metaStore); },
+      deleteByIds() { return Promise.resolve(); },
+    };
+    const session = createAgentSession({
+      ...config(), persist: true, sessionStore: store,
+      fetch: mkAnthropicFetch([mkTextResp("Bonjour")]),
+      hooks: { onUserPrompt: hiddenHook() },
+    });
+    await session.initPromise;
+    await session.send([{ type: "text", text: "hello" }]);
+    session.dispose();
+
+    const session2 = createAgentSession({ ...config(), persist: true, sessionStore: store });
+    await session2.initPromise;
+    const user = session2.getState().messages.find((m) => m.role === "user")!;
+    expect(user.text).toBe("hello");
+    expect(user.promptMeta?.[HIDDEN_PROMPT_TEXT_KEY]).toEqual([HIDDEN]);
+    session2.dispose();
+  });
+
+  it("kept turns after compaction still hide the hidden text", async () => {
+    const metaStore: SessionMeta[] = [];
+    const messagesStore: Record<string, TurnFlushRecord[]> = {};
+    const store: SessionStore = {
+      createSession(meta: SessionMeta) { metaStore.push(meta); return Promise.resolve(); },
+      appendRecords(sessionId: string, records: TurnFlushRecord[]) {
+        if (!messagesStore[sessionId]) messagesStore[sessionId] = [];
+        messagesStore[sessionId].push(...records);
+        const idx = metaStore.findIndex((m) => m.id === sessionId);
+        if (idx !== -1) metaStore[idx] = { ...metaStore[idx], lastSeq: messagesStore[sessionId].length };
+        return Promise.resolve();
+      },
+      readRange(sessionId: string, range: SessionRecordRange): Promise<SessionRecordPage> {
+        const all = messagesStore[sessionId] || [];
+        const end = range.before ?? all.length;
+        const start = Math.max(0, end - range.limit);
+        return Promise.resolve({ records: all.slice(start, end), cursor: start >= 1 ? start : undefined });
+      },
+      truncateAfter() { return Promise.resolve(); },
+      saveMeta() { return Promise.resolve(); },
+      loadAllMetadata() { return Promise.resolve(metaStore); },
+      deleteByIds() { return Promise.resolve(); },
+    };
+    const session = createAgentSession({
+      ...config(), persist: true, sessionStore: store,
+      fetch: mkAnthropicFetch([
+        mkTextResp("r1"), mkTextResp("r2"), mkTextResp("r3"), mkTextResp("SUMMARY"),
+      ]),
+      hooks: { onUserPrompt: hiddenHook() },
+    });
+    await session.initPromise;
+    await session.send([{ type: "text", text: "first" }]);
+    await session.send([{ type: "text", text: "second" }]);
+    await session.send([{ type: "text", text: "third" }]);
+    await session.compact();
+    session.dispose();
+
+    const session2 = createAgentSession({ ...config(), persist: true, sessionStore: store });
+    await session2.initPromise;
+    const users = session2.getState().messages.filter((m) => m.role === "user");
+    expect(users.length).toBeGreaterThan(0);
+    for (const u of users) expect(u.text).not.toContain(HIDDEN);
+    expect(users.at(-1)!.text).toBe("third");
+    session2.dispose();
+  });
+
+  it("buildTitleTranscript ignores an empty userDisplayText instead of leaking the hidden text", () => {
+    const entry = (content: string, userDisplayText?: string) => ({
+      msg: { role: "user", content },
+      meta: { turnId: "t", stepNo: 0, kinds: [], chars: content.length, createdAt: 1, userDisplayText },
+    }) as unknown as import("./loop/types.js").JournalEntry;
+    const transcript = buildTitleTranscript([
+      entry(HIDDEN, ""),
+      entry("hello\n" + HIDDEN, "hello"),
+    ]);
+    expect(transcript).not.toContain(HIDDEN);
+    expect(transcript).toContain("hello");
   });
 });
 

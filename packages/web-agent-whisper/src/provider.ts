@@ -158,9 +158,9 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     icon: "mic",
     view(): AttachmentProviderView {
       if (unsupported) return { icon: "mic", label: labels.dictate, disabled: true, tooltip: unsupported };
-      if (phase === "listening") return { icon: "stop", label: labels.stop, tooltip: labels.stop };
+      if (phase === "listening") return { icon: "stop", label: labels.stop, tooltip: labels.stop, active: true };
       if (phase === "transcribing" || starting)
-        return { icon: "mic", label: labels.transcribing, disabled: true, tooltip: labels.transcribing };
+        return { icon: "mic", label: labels.transcribing, disabled: true, tooltip: labels.transcribing, active: true };
       return { icon: "mic", label: labels.dictate, tooltip: labels.dictate };
     },
     attachComposer(composer) { api = composer; },

@@ -4,7 +4,7 @@
 // aria-label, disabled state and tooltip in place. Split out of the giant
 // chat-panel.test.ts because this behaviour is specific to
 // `chat-panel-elements.ts`, not the whole panel.
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { AgentChatPanel } from "../../src/chat-ui/chat-panel.js";
 import type { AgentSession, AttachmentProvider, AttachmentProviderView, ComposerApi, SessionState } from "@cuatoi/web-agent-core";
 
@@ -714,5 +714,239 @@ describe("AgentChatPanel — attachment provider composer insert seam", () => {
 
     const sendAfter = element.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
     expect(sendAfter.disabled).toBe(false);
+  });
+});
+
+describe("AgentChatPanel — attachment provider composer functions", () => {
+  let element: AgentChatPanel;
+  let state: SessionState;
+  let send: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    state = {
+      activeSessionId: "session-1",
+      sessions: [
+        { id: "session-1", title: "Test Session", titleManual: false, createdAt: 0, updatedAt: 0, messageCount: 0 },
+      ],
+      messages: [],
+      running: false,
+      compacting: false,
+      canCompact: false,
+      error: undefined,
+      contextWindow: { used: 0, total: 128000, percent: 0 },
+      queuedMessages: [],
+    } as unknown as SessionState;
+    send = vi.fn(() => Promise.resolve());
+    const session = {
+      getState: () => state,
+      subscribe: (cb: (s: SessionState) => void) => { cb(state); return () => {}; },
+      subscribeEvents: () => () => {},
+      updateConfig: () => {},
+      availableTools: () => [],
+      send,
+    } as unknown as AgentSession;
+    element = document.createElement("agent-chat-panel");
+    element.session = session;
+    element.imageInput = false;
+    document.body.appendChild(element);
+  });
+
+  afterEach(() => {
+    element.remove();
+  });
+
+  function composerTextarea(): HTMLTextAreaElement {
+    const box = element.querySelector("#input textarea");
+    expect(box).not.toBeNull();
+    return box as HTMLTextAreaElement;
+  }
+
+  async function attachApi(): Promise<ComposerApi> {
+    let api: ComposerApi | undefined;
+    element.attachmentProviders = [{
+      id: "ins",
+      label: "Insert",
+      icon: "attach_file",
+      attachComposer: (a: ComposerApi) => { api = a; },
+      pick: () => {},
+      hasPending: () => false,
+      onUserPrompt: () => undefined,
+    }];
+    await element.updateComplete;
+    expect(api).toBeDefined();
+    return api!;
+  }
+
+  it("getText returns the current composer text and reflects appendText", async () => {
+    const api = await attachApi();
+    expect(api.getText()).toBe("");
+
+    element.composerText = "hello";
+    await element.updateComplete;
+    expect(api.getText()).toBe("hello");
+
+    api.appendText("there");
+    await element.updateComplete;
+    expect(api.getText()).toBe("hello there");
+  });
+
+  it("appendText(\"\") is a no-op", async () => {
+    const api = await attachApi();
+    element.composerText = "a";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(1, 1);
+
+    api.appendText("");
+    await element.updateComplete;
+
+    expect(box.value).toBe("a");
+    expect(box.selectionStart).toBe(1);
+    expect(box.selectionEnd).toBe(1);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("appendText adds the text, with one separating space only when needed", async () => {
+    const api = await attachApi();
+    const box = composerTextarea();
+
+    api.appendText("b");
+    await element.updateComplete;
+    expect(box.value).toBe("b");
+
+    element.composerText = "a";
+    await element.updateComplete;
+    api.appendText("b");
+    await element.updateComplete;
+    expect(box.value).toBe("a b");
+
+    element.composerText = "a ";
+    await element.updateComplete;
+    api.appendText("b");
+    await element.updateComplete;
+    expect(box.value).toBe("a b");
+
+    element.composerText = "a\n";
+    await element.updateComplete;
+    api.appendText("b");
+    await element.updateComplete;
+    expect(box.value).toBe("a\nb");
+  });
+
+  it("appendText keeps a mid-text caret and focus on the textarea", async () => {
+    const api = await attachApi();
+    element.composerText = "hello world";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(5, 5);
+
+    api.appendText("more");
+    await element.updateComplete;
+
+    expect(box.value).toBe("hello world more");
+    expect(box.selectionStart).toBe(5);
+    expect(box.selectionEnd).toBe(5);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("appendText keeps a selection and focus on the textarea", async () => {
+    const api = await attachApi();
+    element.composerText = "hello world";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(2, 7);
+
+    api.appendText("more");
+    await element.updateComplete;
+
+    expect(box.value).toBe("hello world more");
+    expect(box.selectionStart).toBe(2);
+    expect(box.selectionEnd).toBe(7);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("appendText does not take focus when the textarea is unfocused", async () => {
+    const api = await attachApi();
+    element.composerText = "hello world";
+    await element.updateComplete;
+    const outside = document.createElement("input");
+    document.body.appendChild(outside);
+    outside.focus();
+    try {
+      api.appendText("more");
+      await element.updateComplete;
+
+      const box = composerTextarea();
+      expect(box.value).toBe("hello world more");
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it("appendText moves the caret to the new end when focused at the old end", async () => {
+    const api = await attachApi();
+    element.composerText = "a";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(1, 1);
+
+    api.appendText("b");
+    await element.updateComplete;
+
+    expect(box.value).toBe("a b");
+    expect(box.selectionStart).toBe(3);
+    expect(box.selectionEnd).toBe(3);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("appendText enables the Send button when the composer was empty", async () => {
+    const api = await attachApi();
+    const sendBefore = element.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
+    expect(sendBefore.disabled).toBe(true);
+
+    api.appendText("hi");
+    await element.updateComplete;
+
+    const sendAfter = element.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
+    expect(sendAfter.disabled).toBe(false);
+  });
+
+  it("submit() on an empty composer with no attachment does not call session.send", async () => {
+    const api = await attachApi();
+    api.submit();
+    await element.updateComplete;
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("submit() while idle sends the composer text and empties the box", async () => {
+    const api = await attachApi();
+    element.composerText = "hello";
+    await element.updateComplete;
+
+    api.submit();
+    await element.updateComplete;
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith([{ type: "text", text: "hello" }]);
+    expect(composerTextarea().value).toBe("");
+  });
+
+  it("submit() while busy sends the composer text and empties the box", async () => {
+    const api = await attachApi();
+    state.running = true;
+    element.composerText = "queued text";
+    await element.updateComplete;
+
+    api.submit();
+    await element.updateComplete;
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith([{ type: "text", text: "queued text" }]);
+    expect(composerTextarea().value).toBe("");
   });
 });

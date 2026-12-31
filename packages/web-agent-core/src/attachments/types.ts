@@ -30,6 +30,71 @@ export function readAttachmentChips(meta: Record<string, unknown> | undefined): 
   );
 }
 
+/** Metadata key where an `onUserPrompt` handler lists text parts added only for the model. */
+export const HIDDEN_PROMPT_TEXT_KEY = "hiddenPromptText";
+
+/** Read hidden prompt text entries back out of `promptMeta`. Accepts a string or string[]. */
+export function readHiddenPromptText(meta: Record<string, unknown> | undefined): string[] {
+  const raw = meta?.[HIDDEN_PROMPT_TEXT_KEY];
+  if (typeof raw === "string") return raw.length > 0 ? [raw] : [];
+  if (!Array.isArray(raw)) return [];
+  return (raw as unknown[]).filter((s): s is string => typeof s === "string" && s.length > 0);
+}
+
+/** Merge two `promptMeta` objects, concatenating attachment chip arrays and hidden prompt text lists. */
+export function mergePromptMeta(
+  base: Record<string, unknown> | undefined,
+  incoming: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!incoming) return base;
+  if (!base) {
+    const next: Record<string, unknown> = { ...incoming };
+    if (HIDDEN_PROMPT_TEXT_KEY in next) {
+      const list = readHiddenPromptText(next);
+      if (list.length > 0) next[HIDDEN_PROMPT_TEXT_KEY] = list;
+      else delete next[HIDDEN_PROMPT_TEXT_KEY];
+    }
+    return next;
+  }
+  const next: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(incoming)) {
+    if (key === ATTACHMENT_CHIPS_KEY && Array.isArray(next[key]) && Array.isArray(value)) {
+      next[key] = [...(next[key] as unknown[]), ...(value as unknown[])];
+    } else if (key === HIDDEN_PROMPT_TEXT_KEY) {
+      const merged = [
+        ...readHiddenPromptText(next),
+        ...readHiddenPromptText({ [HIDDEN_PROMPT_TEXT_KEY]: value }),
+      ];
+      if (merged.length > 0) next[key] = merged;
+    } else {
+      next[key] = value;
+    }
+  }
+  return next;
+}
+
+/** Remove each hidden text entry and the `\n` separator core added on line boundaries. */
+export function stripHiddenPromptText(text: string, hidden: readonly string[]): string {
+  let result = text;
+  for (const h of hidden) {
+    if (!h) continue;
+    if (result === h) {
+      result = "";
+    } else if (result.startsWith(h + "\n")) {
+      result = result.slice(h.length + 1);
+    } else if (result.endsWith("\n" + h)) {
+      result = result.slice(0, result.length - h.length - 1);
+    } else {
+      const mid = "\n" + h + "\n";
+      const idx = result.indexOf(mid);
+      if (idx !== -1) {
+        result = result.slice(0, idx) + "\n" + result.slice(idx + mid.length);
+      }
+    }
+  }
+  return result;
+}
+
 /** The composer operations the binding hands a provider at mount. */
 export interface ComposerApi {
   /** Insert `text` at the composer caret (replacing any selection). One space
@@ -37,6 +102,17 @@ export interface ComposerApi {
    *  whitespace; the caret lands after the inserted text and the box is
    *  focused. */
   insertText(text: string): void;
+  /** Return the text currently in the composer box. */
+  getText(): string;
+  /** Append `text` at the end of the composer box. Returns immediately if
+   *  `text` is empty. Adds one space first when the box is non-empty and does
+   *  not end in whitespace. Keeps caret/selection and does not take focus;
+   *  moves the caret to the new end only when the box was focused with the
+   *  caret at the old end. */
+  appendText(text: string): void;
+  /** Perform the same action as pressing Send (starts a turn when idle,
+   *  queues when busy, does nothing when empty with no attachment). */
+  submit(): void;
 }
 
 /**
@@ -54,6 +130,8 @@ export interface AttachmentProviderView {
   disabled?: boolean;
   /** Sets the button's `title` attribute. Undefined removes it. */
   tooltip?: string;
+  /** True while the provider is recording or working in the input box. */
+  active?: boolean;
   /** When set, mounted in the provider's slot in the composer row instead of
    *  the `<wa-icon-button>`. Same element on every call; the provider owns its
    *  look and its keyboard handling. */

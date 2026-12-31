@@ -225,12 +225,14 @@ loaded tool providers, then your handlers.
 |---|---|
 | `parts` | Replaces the parts sent to the model. Replacements apply in order (`src/hooks/run-hooks.ts`). |
 | `userDisplayText` | Shown in the transcript in place of the model text. The last handler that sets it wins (`src/hooks/run-hooks.ts`). It also replaces the `userDisplayText` you passed to `send()`. If no handler sets it, your value stays (`src/controller-turn.ts`). |
-| `meta` | Core saves this object as `promptMeta`. Later keys win, except attachment chip arrays, which concatenate in handler order. |
+| `meta` | Core saves this object as `promptMeta`. Later keys win, except attachment chip arrays and `hiddenPromptText` values, which concatenate in handler order. |
 
 If a turn is already running, core queues the final text, images, display text,
-and metadata. When queued messages combine, their attachment chips concatenate
-in queue order. Restarting a turn preserves its display text and metadata
-without running the prompt hooks again.
+and metadata. When queued messages combine, their attachment chips and
+`hiddenPromptText` values concatenate in queue order. Hidden prompt text is
+kept out of the queue row, Edit and the transcript; core strips it from the
+text. Restarting a turn preserves its display text and metadata without running
+the prompt hooks again.
 
 **If the handler throws or rejects.** Core ignores that handler. The parts from
 the handlers before it stay in effect.

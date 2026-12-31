@@ -1210,6 +1210,42 @@ describe("AgentChatPanel", () => {
     expect(priv(element)._composerValue).toBe("second queued");
   });
 
+  it("queue row renders userDisplayText when defined, including an empty string", async () => {
+    mockState.running = true;
+    mockState.queuedMessages = [
+      { id: "q1", text: "hello\nAnswer in French", userDisplayText: "hello" },
+      { id: "q2", text: "only image\nAnswer in French", userDisplayText: "" },
+      { id: "q3", text: "plain queued text" },
+    ];
+    triggerStateUpdate();
+    await element.updateComplete;
+
+    const texts = Array.from(element.querySelectorAll(".wa-queue-text")).map((el) => el.textContent);
+    expect(texts).toEqual(["hello", "", "plain queued text"]);
+  });
+
+  it("Edit on a queued message with hidden text writes only the stripped text into the composer", async () => {
+    mockState.running = true;
+    mockState.queuedMessages = [
+      { id: "q1", text: "second question\nAnswer in French", userDisplayText: "second question" },
+    ];
+    mockSession.popLastQueued = vi.fn(() => {
+      mockState.queuedMessages = [];
+      triggerStateUpdate();
+      return { text: "second question", images: undefined };
+    }) as unknown as MockSession["popLastQueued"];
+    triggerStateUpdate();
+    await element.updateComplete;
+
+    const editBtn = element.querySelector(".wa-queue-item .wa-queue-actions button") as HTMLButtonElement;
+    editBtn.click();
+    await element.updateComplete;
+
+    expect(mockSession.popLastQueued).toHaveBeenCalled();
+    expect(priv(element)._composerValue).toBe("second question");
+    expect(priv(element)._composerValue).not.toContain("Answer in French");
+  });
+
   // ── Send/Stop icon-button tests ──────────────────────────────────────
 
   it("send/stop icon button: shows Stop (enabled) when running with empty composer", async () => {

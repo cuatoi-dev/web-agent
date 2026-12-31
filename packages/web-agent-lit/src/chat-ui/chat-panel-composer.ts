@@ -39,7 +39,12 @@ export abstract class ChatPanelComposer extends ChatPanelScreens {
     value?: string;
     selectionStart?: number | null;
     selectionEnd?: number | null;
-    setSelectionRange?: (start: number, end: number) => void;
+    selectionDirection?: "forward" | "backward" | "none" | null;
+    setSelectionRange?: (
+      start: number,
+      end: number,
+      direction?: "forward" | "backward" | "none",
+    ) => void;
   } {
     const host = this._slashComposerHost();
     return (host.shadowRoot?.querySelector("textarea, input") as HTMLElement | null) ?? host;
@@ -64,6 +69,46 @@ export abstract class ChatPanelComposer extends ChatPanelScreens {
     const caret = (before + sep + text).length;
     box.focus?.();
     box.setSelectionRange?.(caret, caret);
+  }
+
+  /** `ComposerApi.getText`: return the text currently in the composer box. */
+  protected _getComposerText(): string {
+    const box = this._composerCaretBox();
+    if (typeof box.value === "string") return box.value;
+    return this._composerValue || "";
+  }
+
+  /** `ComposerApi.appendText`: append `text` at the end of the composer box
+   *  without taking focus. Preserves caret and selection unless the box was
+   *  focused with its caret at the old end, in which case the caret moves to
+   *  the new end. Setting `input.value` triggers `sync()` -> `adjustHeight()`
+   *  in both `WaTextArea` and cat-store's `AcmeTextArea`. */
+  protected _appendComposerText(text: string): void {
+    if (!text) return;
+    const input: (HTMLElement & { value?: string }) | null = this.querySelector("#input");
+    const box = this._composerCaretBox();
+    const v = typeof box.value === "string" ? box.value : (this._composerValue || "");
+    const sep = v.length > 0 && !/\s$/.test(v) ? " " : "";
+    const next = v + sep + text;
+
+    // Capture focus and selection before `input.value = next` resets them.
+    // `box.getRootNode().activeElement === box` works in both light DOM
+    // (`WaTextArea`) and shadow DOM (`AcmeTextArea`).
+    const root = box.getRootNode() as Document | ShadowRoot;
+    const focused = root.activeElement === box;
+    const selStart = box.selectionStart;
+    const selEnd = box.selectionEnd;
+    const selDir = box.selectionDirection ?? undefined;
+    const wasAtEnd = focused && selStart === v.length && selEnd === v.length;
+
+    this.composerText = next;
+    if (input) input.value = next;
+
+    if (wasAtEnd) {
+      box.setSelectionRange?.(next.length, next.length);
+    } else if (typeof selStart === "number" && typeof selEnd === "number") {
+      box.setSelectionRange?.(selStart, selEnd, selDir);
+    }
   }
 
   /** P10 `onComposerInput` — recompute the menu from what is in the composer
@@ -286,7 +331,7 @@ export abstract class ChatPanelComposer extends ChatPanelScreens {
       <div class="wa-queue-list">
         ${queued.map((q, idx) => html`
           <div class="wa-queue-item">
-            <span class="wa-queue-text">${q.text}</span>
+            <span class="wa-queue-text">${q.userDisplayText ?? q.text}</span>
             <div class="wa-queue-actions">
               ${idx === queued.length - 1
                 ? html`<wa-icon-button icon="edit" label="Edit queued message"
