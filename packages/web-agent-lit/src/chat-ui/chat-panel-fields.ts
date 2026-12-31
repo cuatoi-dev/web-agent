@@ -245,6 +245,9 @@ export abstract class ChatPanelFields extends Component {
   protected _lastShowStop: boolean | null = null;
   /** Whether the last render's Send button was enabled. */
   protected _lastHasContent: boolean | null = null;
+  /** Whether the input box was empty (length 0; a space counts as text) at the
+   *  last render. The prompt suggestions show only while it is empty. */
+  protected _lastComposerEmpty: boolean | null = null;
   /** True from the moment a block submission is accepted until its `send()`
    *  call has fully settled. `this.running` alone cannot guard a fast repeat
    *  click/tap: it lags behind by the `onUserPrompt` hook's await window

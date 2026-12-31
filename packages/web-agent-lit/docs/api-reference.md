@@ -411,7 +411,8 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `messageViewStyles` | constant |  | The `<style>` block for `<agent-message-view>`. |
 | `AgentMessageView` | class | class AgentMessageView | The `<agent-message-view>` element: one message and its tool step rows. |
 | `suggestionText` | function | suggestionText(item: ChatSuggestion): string | The text a suggestion click sends: the trimmed prompt when it is non-blank, otherwise the trimmed label. |
-| `visibleSuggestions` | function | visibleSuggestions(list: ChatSuggestion[], state: { hasMessages: boolean; running: boolean; }): ChatSuggestion[] | The suggestion buttons an empty session shows: the first 3 entries whose `label` is a non-blank string, or none when the session has messages or a turn is running. |
+| `visibleSuggestions` | function | visibleSuggestions(list: ChatSuggestion[], state: { hasMessages: boolean; running: boolean; composerEmpty?: boolean; providerBusy?: boolean; }): ChatSuggestion[] | The suggestion buttons an empty session shows: the first 3 entries whose `label` is a non-blank string, or none when the session has messages, a turn is running, the input box holds text or a provider is busy. |
+| `slotShowsContent` | function | slotShowsContent(root: HTMLElement \| null \| undefined): boolean | True when an attachment provider's slot root has `data-attachment-slot` and shows something, by the same test the composer uses to hide an empty slot. |
 | `sameValue` | function | sameValue(a: unknown, b: unknown): boolean | True when `a` and `b` are the same value for a panel property. |
 | `AgentScheduleClock` | class | class AgentScheduleClock | The `<agent-schedule-clock>` element: the pending schedule and reminder badge. |
 | `SCHEDULE_CLOCK_CSS` | constant |  | The clock's own rules. |

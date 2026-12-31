@@ -72,8 +72,13 @@ on an empty session. Each entry has a `label` (the button text) and an optional
 `prompt` (the text sent on click). When `prompt` is absent or blank, the panel
 sends the label (`src/chat-ui/chat-panel-suggestions.ts`).
 
-- The buttons appear only when the session has no messages and no turn is
-  running.
+- The buttons appear only when the session has no messages, no turn is
+  running, the input box is empty (a space counts as text) and no attachment
+  provider is busy. A provider is busy while it holds an attachment, while its
+  `view().active` is true, or while its slot shows content, such as a
+  dictation error. A slot counts only when its root has `data-attachment-slot`.
+  The buttons come back in the same place when all of this is true again, so
+  they never move when the input box grows.
 - A click sends the text at once through the same path as a typed message, so a
   suggestion such as `/compact` runs as a command. The buttons then disappear
   because the session is no longer empty.

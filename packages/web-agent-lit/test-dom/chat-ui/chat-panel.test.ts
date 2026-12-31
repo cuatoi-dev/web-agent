@@ -2250,11 +2250,13 @@ describe("AgentChatPanel", () => {
       vi.useRealTimers();
     });
 
-    it("a keystroke that does not flip hasContent (a leading space) triggers no panel render", async () => {
+    it("a leading space renders once (the box is no longer empty); more spaces render no more", async () => {
       await element.updateComplete;
       const spy = vi.spyOn(element, "requestUpdate");
       typeChars(" ");
-      expect(spy).toHaveBeenCalledTimes(0);
+      expect(spy).toHaveBeenCalledTimes(1);
+      typeChars("   ");
+      expect(spy).toHaveBeenCalledTimes(1);
     });
 
     it("the first real character renders once; further characters render no more", async () => {

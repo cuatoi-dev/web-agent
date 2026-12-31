@@ -86,3 +86,23 @@ test('keyboard focus reaches a suggestion and Enter sends it', async ({ page }) 
   await expect(lastUserText(page)).toHaveText(ORDER_PROMPT);
   await expect(suggestions(page)).toHaveCount(0);
 });
+
+test('typing hides the suggestions and clearing the box brings them back at the same top', async ({ page }) => {
+  await openPanel(page);
+  await expect(suggestions(page)).toHaveCount(3);
+  const top = async () => (await suggestions(page).first().boundingBox())!.y;
+  const start = await top();
+  const input = page.locator('agent-chat-panel #input textarea');
+  await input.focus();
+  await page.keyboard.insertText('a');
+  await expect(suggestions(page)).toHaveCount(0);
+  await page.keyboard.press('Backspace');
+  await expect(suggestions(page)).toHaveCount(3);
+  expect(await top()).toBe(start);
+  await page.keyboard.insertText('l1\nl2\nl3\nl4\nl5');
+  await expect(suggestions(page)).toHaveCount(0);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Backspace');
+  await expect(suggestions(page)).toHaveCount(3);
+  expect(await top()).toBe(start);
+});

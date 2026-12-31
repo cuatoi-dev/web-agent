@@ -164,3 +164,180 @@ describe("AgentChatPanel — prompt suggestions", () => {
     expect(document.activeElement).toBe(btn);
   });
 });
+
+describe("AgentChatPanel — prompt suggestions hide while the input box is in use", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+  });
+
+  const textarea = (p: AgentChatPanel) =>
+    p.querySelector("#input")!.querySelector("textarea") as HTMLTextAreaElement;
+  const typeValue = (p: AgentChatPanel, value: string) => {
+    const ta = textarea(p);
+    ta.value = value;
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  /** A host provider whose state the test sets, and which notifies the panel. */
+  function stubProvider(withAttr = true) {
+    const listeners = new Set<() => void>();
+    const root = document.createElement("div");
+    if (withAttr) root.setAttribute("data-attachment-slot", "stub");
+    const body = document.createElement("div");
+    root.append(body);
+    const s = { pending: false, active: false };
+    const provider = {
+      id: "stub", label: "Stub", icon: "add",
+      pick: () => undefined,
+      hasPending: () => s.pending,
+      onUserPrompt: () => undefined,
+      view: () => (s.active ? { active: true } : {}),
+      slot: () => root,
+      subscribe: (l: () => void) => { listeners.add(l); return () => listeners.delete(l); },
+    };
+    const notify = () => { for (const l of listeners) l(); };
+    return { provider, s, body, notify };
+  }
+
+  const mountWithStub = (stub = stubProvider()) =>
+    mountRealPanel((p) => {
+      p.suggestions = THREE;
+      p.attachmentProviders = [stub.provider];
+    }).then((panel) => ({ panel, stub }));
+
+  it("one character hides them in the same task; deleting it shows them again", async () => {
+    const panel = await mountWith(THREE);
+    const spy = vi.spyOn(panel, "requestUpdate");
+    typeValue(panel, "a");
+    expect(spy).toHaveBeenCalledTimes(1);
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+    expect(panel.querySelector(".messages-list")!.classList.contains("has-suggestions")).toBe(false);
+
+    typeValue(panel, "");
+    await panel.updateComplete;
+    expect(labels(panel)).toEqual(["A", "B", "C"]);
+    expect(panel.querySelector(".messages-list")!.classList.contains("has-suggestions")).toBe(true);
+  });
+
+  it("a space counts as text", async () => {
+    const panel = await mountWith(THREE);
+    typeValue(panel, " ");
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+  });
+
+  it("five pasted lines hide them", async () => {
+    const panel = await mountWith(THREE);
+    typeValue(panel, "l1\nl2\nl3\nl4\nl5");
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+
+    typeValue(panel, "");
+    await panel.updateComplete;
+    expect(buttons(panel)).toHaveLength(3);
+  });
+
+  it("pending data hides them", async () => {
+    const { panel, stub } = await mountWithStub();
+    stub.s.pending = true;
+    stub.notify();
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+
+    stub.s.pending = false;
+    stub.notify();
+    await panel.updateComplete;
+    expect(buttons(panel)).toHaveLength(3);
+  });
+
+  it("an active provider hides them (dictation, Live)", async () => {
+    const { panel, stub } = await mountWithStub();
+    stub.s.active = true;
+    stub.notify();
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+
+    stub.s.active = false;
+    stub.notify();
+    await panel.updateComplete;
+    expect(buttons(panel)).toHaveLength(3);
+  });
+
+  it("a slot that shows content hides them until it is cleared (a dictation error)", async () => {
+    const { panel, stub } = await mountWithStub();
+    stub.body.textContent = "Microphone blocked";
+    stub.notify();
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+
+    stub.body.textContent = "";
+    stub.notify();
+    await panel.updateComplete;
+    expect(buttons(panel)).toHaveLength(3);
+  });
+
+  it("a slot root without data-attachment-slot does not hide them", async () => {
+    const { panel, stub } = await mountWithStub(stubProvider(false));
+    expect(buttons(panel)).toHaveLength(3);
+
+    stub.s.active = true;
+    stub.notify();
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+  });
+
+  it("the composerText setter follows the rule", async () => {
+    const panel = await mountWith(THREE);
+    panel.composerText = "x";
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+
+    panel.composerText = "";
+    await panel.updateComplete;
+    expect(buttons(panel)).toHaveLength(3);
+  });
+
+  it("the slash menu: hidden from the first slash, back when the box is empty", async () => {
+    const panel = await mountWith(THREE);
+    typeValue(panel, "/");
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+    expect(panel.querySelector(".wa-slash-menu")!.hasAttribute("hidden")).toBe(false);
+
+    typeValue(panel, "");
+    await panel.updateComplete;
+    expect(buttons(panel)).toHaveLength(3);
+    expect(panel.querySelector(".wa-slash-menu")!.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("focus on a hidden suggestion is not moved", async () => {
+    const { panel, stub } = await mountWithStub();
+    const btn = panel.querySelector<HTMLButtonElement>(".suggestion button")!;
+    btn.focus();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    stub.s.active = true;
+    stub.notify();
+    await panel.updateComplete;
+    expect(panel.querySelector(".suggestions")).toBeNull();
+    expect(focus).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(textarea(panel));
+  });
+
+  it("the empty flag follows what was rendered (edited queued message)", async () => {
+    setMockScript([{ text: "late", finishReason: "stop", delayMs: 60_000 }]);
+    const panel = await mountWith(THREE);
+    const sending = panel.send("hi");
+    await vi.waitFor(() => expect(panel.running).toBe(true));
+    await panel.send("queued");
+    (panel as unknown as { _handleEditQueued(): void })._handleEditQueued();
+    await panel.updateComplete;
+    expect(panel.composerText).toBe("queued");
+    const spy = vi.spyOn(panel, "requestUpdate");
+    typeValue(panel, "");
+    expect(spy).toHaveBeenCalled();
+    panel.stop();
+    await sending.catch(() => undefined);
+  });
+});

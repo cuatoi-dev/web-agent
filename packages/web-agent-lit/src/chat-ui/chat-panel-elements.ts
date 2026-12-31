@@ -7,6 +7,7 @@ import {
   imageAttachmentProvider,
 } from "@cuatoi/web-agent-core";
 import { ChatPanelState } from "./chat-panel-state.js";
+import { slotShowsContent } from "./prompt-suggestions.js";
 
 /** The panel-level plumbing every render depends on: the registry stylesheet
  *  and the slash menu (both plain elements, kept across renders), plus the
@@ -234,6 +235,16 @@ export abstract class ChatPanelElements extends ChatPanelState {
     return this._resolveProviders().some((p) => p.hasPending());
   }
 
+  /** True while any attachment provider works in the input box: it holds
+   *  pending data, its `view().active` is true, or its slot shows content (for
+   *  example a dictation error). The prompt suggestions hide while this is
+   *  true (chat-panel-suggestions.ts). */
+  protected _providersBusy(): boolean {
+    return this._resolveProviders().some(
+      (p) => p.hasPending() || p.view?.().active === true || slotShowsContent(p.slot?.()),
+    );
+  }
+
   /** First provider that consumes the event wins. */
   protected _forwardToProviders<E extends Event>(
     pick: (p: AttachmentProvider) => ((e: E) => boolean) | undefined,
@@ -247,9 +258,11 @@ export abstract class ChatPanelElements extends ChatPanelState {
 
   /** Called on every `<wa-text-area>` keystroke — updates the reactive field
    *  so a later render (triggered by anything else) never clobbers what was
-   *  typed, then re-renders only when the Stop/Send choice or the Send
-   *  button's enabled state actually flips. A redraw on every keystroke would
-   *  replace every rendered block element and rebuild each chart. */
+   *  typed, then re-renders only when the Stop/Send choice, the Send button's
+   *  enabled state, or "the box is empty" actually flips. A redraw on every
+   *  keystroke would replace every rendered block element and rebuild each
+   *  chart. The render is a microtask, so it lands in the same frame as the
+   *  field's own height change and the suggestions never show at a new height. */
   protected _onComposerInput(value: string): void {
     this._composerValue = value;
     this._syncComposerControls();
@@ -262,20 +275,28 @@ export abstract class ChatPanelElements extends ChatPanelState {
     return this._composerValue.trim().length > 0 || this._hasPendingAttachments();
   }
 
-  /** Re-renders only when the Stop/Send choice or the Send button's enabled
-   *  state actually changed — which cannot happen while the panel is idle. */
+  /** Re-renders only when the Stop/Send choice, the Send button's enabled
+   *  state, or whether the box is empty actually changed. The last one decides
+   *  whether the prompt suggestions show (chat-panel-suggestions.ts). */
   protected _syncComposerControls(): void {
     const showStop = this._showStopButton();
     const hasContent = this._hasContent();
-    if (this._lastShowStop !== showStop || this._lastHasContent !== hasContent) {
+    const composerEmpty = this._composerValue.length === 0;
+    if (
+      this._lastShowStop !== showStop ||
+      this._lastHasContent !== hasContent ||
+      this._lastComposerEmpty !== composerEmpty
+    ) {
       this._lastShowStop = showStop;
       this._lastHasContent = hasContent;
+      this._lastComposerEmpty = composerEmpty;
       this.requestUpdate();
     }
   }
 
   protected _updateSendButtonState() {
     this._lastHasContent = this._hasContent();
+    this._lastComposerEmpty = this._composerValue.length === 0;
   }
 
   /** running or compacting + empty composer → Stop; every other case → Send
