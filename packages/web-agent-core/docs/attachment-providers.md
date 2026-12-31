@@ -78,7 +78,8 @@ onUserPrompt: ({ parts }) => ({
 ```
 
 Core sends the hidden text to the model, and removes it from the queued-message
-row, from Edit and from the transcript. When no handler sets
+row, from Edit and from the transcript. Put the hidden text after the user's
+own parts, as in the example: core looks for it at the end first. When no handler sets
 `userDisplayText`, core derives it by removing the hidden text from the final
 text. `readHiddenPromptText(meta)` reads the list, `mergePromptMeta(a, b)` joins
 two `meta` objects and concatenates their hidden-text lists, and
