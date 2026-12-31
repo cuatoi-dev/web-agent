@@ -53,6 +53,9 @@ The first import loads the theme. The second import registers the
 `<agent-chat-panel>` element. `panel` is that element. Set its model endpoint as
 you do for any chat panel.
 
+The theme is a CSS file. In webpack, add a rule for `.css` files, for example with
+`style-loader` and `css-loader`.
+
 `liveMode()` returns an `AttachmentProvider`. The Live button appears in the
 composer row, in the order of the `attachmentProviders` list. When dictation is
 not available on the page, the Live button is disabled and shows the same reason.
@@ -189,6 +192,7 @@ hidden.
 | "Microphone access is blocked." | The user or a browser policy refused the microphone | Allow the microphone in the site settings, then press the Live button again. |
 | "No microphone found." | The browser found no microphone, or the microphone was unplugged | Connect a microphone, then press the Live button again. |
 | "Speech model failed to load." with Retry | A model file under `baseUrl` is missing, or `models.json` is missing or invalid | Repeat the `copy-assets` step and check `baseUrl`. Press Retry to start Live again. |
+| "Speech model failed to load." after you added the `Cross-Origin-Embedder-Policy` header | Only the page has the header | Send the headers with every JavaScript file too. See "Use more threads" in [Getting started with dictation](./dictation-setup.md). |
 | The agent answers in text when it should speak | The browser has no local voice, or the speaker button is off | See [Agent voice](./agent-voice.md). |
 | The text arrives some seconds after you speak | Whisper runs on one thread and the model needs time | See "Speed and model choice" in [Getting started with dictation](./dictation-setup.md). |
 | Live stops by itself after some minutes of silence | `idleTimeoutMs` reached its limit, and Live is off, so speaking does nothing | Press the Live button again. Set a longer `idleTimeoutMs`, or `0` for no limit. |

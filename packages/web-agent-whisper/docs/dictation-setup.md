@@ -223,7 +223,8 @@ Cross-Origin-Embedder-Policy: require-corp
 
 A page with `Cross-Origin-Embedder-Policy: require-corp` refuses a worker file that
 does not have the same header. If only the page has the headers, `crossOriginIsolated`
-is true but the workers do not start, and no text arrives.
+is true but the workers do not start, and the user sees "Speech model failed to
+load."
 
 With the headers on the page and on every file, Whisper uses up to 4 threads, or
 half of the CPU threads rounded up when that is less.
@@ -242,7 +243,10 @@ ends about 5 seconds after the press.
 |---|---|---|
 | None | false | 14.0 s |
 | On the page and on every file | true | 7.3 s |
-| On the page only | true | No text |
+| On the page only | true | None. "Speech model failed to load." |
+
+The first start after the page opens takes longer, because the models load first.
+It took 14.7 to 18.0 s without the headers and 10.1 to 12.5 s with them.
 
 Live mode sends a piece of speech after the pause, so the speed decides when the
 text arrives. More threads make it arrive sooner.
