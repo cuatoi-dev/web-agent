@@ -26,7 +26,9 @@ panel.tools = [voice.sayTool];
 
 `agentVoice(options)` returns an `AgentVoice`: `toggle` is an attachment
 provider that draws the speaker button, and `sayTool` is the tool the model
-calls. Both parts share one state.
+calls. `isOn(sessionId)` tells whether the voice is on in a chat, and
+`setOn(sessionId, on)` turns it on or off. Turning it off stops the speech in
+that chat, as the button does. All parts share one state.
 
 The voice state is kept per chat in memory until the page reloads. A chat with
 no entry uses `defaultOn`. The panel tells the provider the active chat id
@@ -105,7 +107,7 @@ still stops at once.
 ## Exported names
 
 - `agentVoice(options)` returns an `AgentVoice`.
-- `AgentVoice` holds `toggle` and `sayTool`.
+- `AgentVoice` holds `toggle`, `sayTool`, `isOn(sessionId)` and `setOn(sessionId, on)`.
 - `AgentVoiceOptions` describes the options.
 - `AgentVoiceLabels` describes the three button strings.
 - `AgentVoiceErrorInfo` is the object that `onError` receives.

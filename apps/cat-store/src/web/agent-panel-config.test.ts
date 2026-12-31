@@ -114,8 +114,8 @@ describe("panelProps", () => {
   it("wires agent-voice after whisper-dictation and registers say in both domAccess modes as separate instances", () => {
     const pageProps = panelProps({ domAccess: false });
     const bubbleProps = panelProps({ domAccess: true });
-    expect(pageProps.attachmentProviders.map((p) => p.id)).toEqual(["whisper-dictation", "agent-voice"]);
-    expect(bubbleProps.attachmentProviders.map((p) => p.id)).toEqual(["whisper-dictation", "agent-voice"]);
+    expect(pageProps.attachmentProviders.map((p) => p.id)).toEqual(["whisper-dictation", "agent-voice", "live-mode"]);
+    expect(bubbleProps.attachmentProviders.map((p) => p.id)).toEqual(["whisper-dictation", "agent-voice", "live-mode"]);
     const pageVoice = pageProps.attachmentProviders.find((p) => p.id === "agent-voice")!;
     const bubbleVoice = bubbleProps.attachmentProviders.find((p) => p.id === "agent-voice")!;
     expect(pageVoice).not.toBe(bubbleVoice);

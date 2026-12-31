@@ -52,6 +52,54 @@ export interface WhisperDictationOptions {
 /** The provider `whisperDictation()` returns. */
 export type WhisperDictationProvider = AttachmentProvider;
 
+/** The `code` passed to liveMode's `onError`. */
+export type LiveModeErrorCode = "transcribe-failed";
+
+/** What liveMode's `onError` receives. */
+export interface LiveModeErrorInfo {
+  code: LiveModeErrorCode;
+  message: string;
+}
+
+/** Every word of the Live button. `{pct}` and `{time}` are replaced by the number and "0:04". */
+export interface LiveModeLabels {
+  /** Label and tooltip while Live is off or starting. */
+  start: string;
+  /** Label and tooltip while the speech models load. Contains `{pct}`. */
+  loading: string;
+  /** Label and tooltip while Live hears no speech. */
+  listening: string;
+  /** Label and tooltip while Live hears speech. Contains `{time}`. */
+  hearing: string;
+  /** The `message` of a "transcribe-failed" error. */
+  transcribeFailed: string;
+}
+
+/** `liveMode(options)`. `dictation` and `voice` are required; the rest is optional. */
+export interface LiveModeOptions {
+  /** The provider `whisperDictation()` returned. Live uses its speech model and its messages. */
+  dictation: WhisperDictationProvider;
+  /** The object `agentVoice()` returned. Live turns its voice on while it runs. */
+  voice: AgentVoice;
+  /** A segment ends at the first pause after this much speech. Default 3000. */
+  minSegmentMs?: number;
+  /** A pause this long ends a segment. Default 500. */
+  pauseMs?: number;
+  /** Longest segment, and the silence that sends the input box. Default 8000. */
+  maxSegmentMs?: number;
+  /** Live turns off after this long with no speech. 0 means never. Default 300000. */
+  idleTimeoutMs?: number;
+  /** Replaces the default instructions for the agent. "" adds none. */
+  prompt?: string;
+  /** Replaces any of the button strings. Missing keys keep the default. */
+  labels?: Partial<LiveModeLabels>;
+  /** Called with `{ code, message }` when a piece of speech cannot be turned into text. */
+  onError?: (info: LiveModeErrorInfo) => void;
+}
+
+/** The provider `liveMode()` returns. */
+export type LiveModeProvider = AttachmentProvider;
+
 /** The `code` passed to agentVoice's `onError`, one per speech error. */
 export type AgentVoiceErrorCode = "speech-failed" | "timeout";
 
@@ -93,12 +141,16 @@ export interface AgentVoiceOptions {
   onError?: (info: AgentVoiceErrorInfo) => void;
 }
 
-/** The two parts `agentVoice()` returns; they share one state. */
+/** What `agentVoice()` returns. Every part shares one state. */
 export interface AgentVoice {
   /** Attachment provider that draws the speaker button in the composer. */
   toggle: AttachmentProvider;
   /** The `say` tool the model calls. */
   sayTool: CustomToolDef;
+  /** True when the agent voice is on in this chat. */
+  isOn(sessionId: string): boolean;
+  /** Turns the agent voice on or off in this chat. Off stops speech in that chat, as the button does. */
+  setOn(sessionId: string, on: boolean): void;
 }
 
 // ---- internal seams (not exported from index.ts) ----
@@ -408,4 +460,10 @@ export interface CaptureGraph {
   ctx: AudioContext;
   node: AudioWorkletNode;
   source: MediaStreamAudioSourceNode;
+}
+
+/** The part of a ResizeObserver Live uses — a fake in unit tests. */
+export interface ResizeObserverLike {
+  observe(target: Element): void;
+  disconnect(): void;
 }

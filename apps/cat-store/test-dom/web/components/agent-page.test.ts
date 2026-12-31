@@ -1266,4 +1266,23 @@ describe("AgentPage", () => {
     expect(result).toHaveProperty("valid");
     expect(result).toHaveProperty("violations");
   });
+
+  it("the composer row has the Live button after the speaker", async () => {
+    const el = document.createElement("agent-page") as unknown as AgentPageInternals;
+    container.appendChild(el);
+    await el.updateComplete;
+    const panel = el.shadowRoot?.querySelector("agent-chat-panel") as AgentChatPanel;
+    await panel.updateComplete;
+    const controls = panel.querySelector(".composer-controls");
+    expect(controls).not.toBeNull();
+    const providers = Array.from(controls!.querySelectorAll("[data-attachment-provider]"));
+    const ids = providers.map((p) => p.getAttribute("data-attachment-provider"));
+    expect(ids.slice(-3)).toEqual(["whisper-dictation", "agent-voice", "live-mode"]);
+    const dictationEl = providers.find((p) => p.getAttribute("data-attachment-provider") === "whisper-dictation") as HTMLElement;
+    const liveEl = providers.find((p) => p.getAttribute("data-attachment-provider") === "live-mode") as HTMLButtonElement;
+    expect(liveEl.tagName).toBe("BUTTON");
+    expect(liveEl.classList.contains("wa-live-btn")).toBe(true);
+    expect(liveEl.disabled).toBe(true);
+    expect(liveEl.getAttribute("title")).toBe(dictationEl.getAttribute("title"));
+  });
 });

@@ -8,6 +8,7 @@ import type {
 } from "@cuatoi/web-agent-core";
 import { DEFAULT_AGENT_VOICE_LABELS } from "./labels.js";
 import { enterSpeechQueue } from "./voice-queue.js";
+import { voiceLinks } from "./links.js";
 import type {
   ActiveSpeaker,
   AgentVoice,
@@ -46,6 +47,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   const synthesis = deps.getSynthesis();
 
   const states = new Map<string, boolean>();
+  const picks = new Map<string, number>(); // presses of the speaker button, per chat
   const listeners = new Set<() => void>();
   const voiceWaiters: Array<() => void> = [];
   let current = "";
@@ -99,12 +101,16 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     return states.get(sessionId) ?? defaultOn;
   }
 
+  function setOn(sessionId: string, on: boolean): void {
+    states.set(sessionId, on);
+    if (!on && activeSpeaker?.sessionId === sessionId) activeSpeaker.stop("off");
+    notify();
+  }
+
   function pick(): void {
     if (!usableVoice) return;
-    const next = !isOn(current);
-    states.set(current, next);
-    if (!next && activeSpeaker?.sessionId === current) activeSpeaker.stop("off");
-    notify();
+    picks.set(current, (picks.get(current) ?? 0) + 1);
+    setOn(current, !isOn(current));
   }
 
   function waitForVoices(signal: AbortSignal): Promise<void> {
@@ -284,5 +290,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     },
   };
 
-  return { toggle, sayTool };
+  const voice: AgentVoice = { toggle, sayTool, isOn, setOn };
+  voiceLinks.set(voice, { isOn, setOn, picks: (sessionId) => picks.get(sessionId) ?? 0 });
+  return voice;
 }

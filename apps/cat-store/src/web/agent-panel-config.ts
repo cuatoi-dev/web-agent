@@ -19,7 +19,7 @@ import { mcpToolProviders } from "@cuatoi/web-agent-mcp";
 import { openApiToolProviders } from "@cuatoi/web-agent-openapi";
 import { memorySkills, vfsTools, type VfsBackend, type VfsEntry, type VfsFile } from "@cuatoi/web-agent-vfs";
 import { filesScreen } from "@cuatoi/web-agent-vfs/lit";
-import { agentVoice, whisperDictation } from "@cuatoi/web-agent-whisper";
+import { agentVoice, liveMode, whisperDictation } from "@cuatoi/web-agent-whisper";
 
 const PROMO_CONTENT =
   "# Special Store Promotion\n\n" +
@@ -212,7 +212,9 @@ function buildPanelProps(
   // One voice instance per panel so the bubble and Agent page keep separate state.
   // Leave `lang` unset so the document language decides.
   const voice = agentVoice({ defaultOn: false });
-  panel.attachmentProviders = [whisperDictation({ baseUrl: "web-agent-whisper/" }), voice.toggle];
+  const dictation = whisperDictation({ baseUrl: "web-agent-whisper/" });
+  // The Live button: one press starts a spoken conversation (microphone, agent voice, instructions).
+  panel.attachmentProviders = [dictation, voice.toggle, liveMode({ dictation, voice })];
   panel.renderers = [...genuiRenderers, ...chartingRenderers];
   panel.suggestions = CAT_STORE_SUGGESTIONS;
   panel.sources = getCatSources(() => store.getState());

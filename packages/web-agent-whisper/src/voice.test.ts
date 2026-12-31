@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildTools } from "@cuatoi/web-agent-core";
 import type { ToolContext } from "@cuatoi/web-agent-core";
 import { createAgentVoice } from "./voice.js";
+import { voiceLinks } from "./links.js";
 import { resetSpeechQueue } from "./voice-queue.js";
 import type {
   AgentVoiceOptions,
@@ -487,5 +488,46 @@ describe("agentVoice say tool metadata", () => {
     );
     expect(line).toBe("Whiskers could not speak: the agent voice is off.");
     expect(line).not.toContain("Reply in text");
+  });
+});
+
+describe("agentVoice isOn and setOn", () => {
+  it("isOn returns defaultOn and setOn updates the toggle view", () => {
+    const s = setup({ defaultOn: false });
+    expect(s.voice.isOn("s1")).toBe(false);
+    s.voice.setOn("s1", true);
+    expect(s.voice.isOn("s1")).toBe(true);
+    s.voice.toggle.onSessionChange?.("s1");
+    expect(s.voice.toggle.view?.()).toMatchObject({ icon: "volume_up" });
+  });
+
+  it("setOn(false) stops a speaking say call", async () => {
+    const s = setup();
+    s.voice.setOn("s1", true);
+    const p = s.say("Hello there.", "s1");
+    await flush();
+    s.voice.setOn("s1", false);
+    expect(s.cancel).toHaveBeenCalledTimes(1);
+    await expect(p).resolves.toEqual(OFF);
+  });
+
+  it("setOn stores state with no usable voice while the button stays disabled", () => {
+    const s = setup({}, { noEngine: true });
+    s.voice.setOn("s1", true);
+    expect(s.voice.isOn("s1")).toBe(true);
+    expect(s.voice.toggle.view?.()).toMatchObject({ disabled: true });
+  });
+
+  it("voiceLinks.picks counts only toggle.pick() calls", () => {
+    const s = setup();
+    const link = voiceLinks.get(s.voice)!;
+    s.voice.toggle.onSessionChange?.("s1");
+    expect(link.picks("s1")).toBe(0);
+    s.voice.setOn("s1", true);
+    expect(link.picks("s1")).toBe(0);
+    void s.voice.toggle.pick();
+    expect(link.picks("s1")).toBe(1);
+    void s.voice.toggle.pick();
+    expect(link.picks("s1")).toBe(2);
   });
 });

@@ -1,10 +1,17 @@
+import { cleanTranscript } from "./audio-utils.js";
+import { startCapture } from "./capture.js";
 import { createWhisperEngine } from "./engine.js";
+import { dictationLinks, voiceLinks } from "./links.js";
+import { createLiveMode } from "./live-mode.js";
 import { createDictationProvider } from "./provider.js";
 import { startRecording } from "./recorder.js";
+import { createSpeechDetector } from "./vad.js";
 import { createAgentVoice } from "./voice.js";
 import type {
   AgentVoice,
   AgentVoiceOptions,
+  LiveModeOptions,
+  LiveModeProvider,
   SpeechSynthesisLike,
   SpeechUtteranceLike,
   WhisperDictationOptions,
@@ -25,6 +32,13 @@ export type {
   AgentVoiceErrorInfo,
   AgentVoiceLabels,
   AgentVoiceOptions,
+} from "./types.js";
+export type {
+  LiveModeErrorCode,
+  LiveModeErrorInfo,
+  LiveModeLabels,
+  LiveModeOptions,
+  LiveModeProvider,
 } from "./types.js";
 
 /** Returns an attachment provider that adds a dictation mic to the composer. */
@@ -54,5 +68,27 @@ export function agentVoice(options: AgentVoiceOptions = {}): AgentVoice {
     documentLang: () => (typeof document === "undefined" ? "" : document.documentElement.lang),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
+  });
+}
+
+/** Returns the Live button: one press starts a spoken conversation with the agent. */
+export function liveMode(options: LiveModeOptions): LiveModeProvider {
+  const dictation = dictationLinks.get(options.dictation);
+  if (!dictation) throw new TypeError("liveMode: `dictation` must be the provider that whisperDictation() returned.");
+  const voice = voiceLinks.get(options.voice);
+  if (!voice) throw new TypeError("liveMode: `voice` must be the object that agentVoice() returned.");
+  return createLiveMode(options, {
+    dictation,
+    voice,
+    startCapture: () => startCapture(),
+    createDetector: () => createSpeechDetector(dictation.modelUrl, dictation.wasmUrl),
+    loadSpeech: () => dictation.engine().ensureLoaded(),
+    speechPercent: () => dictation.engine().percent(),
+    onSpeechProgress: (listener) => dictation.engine().onProgress(listener),
+    // The only call into the speech engine. Another engine replaces this line, not live-mode.ts.
+    transcribe: async (audio) => cleanTranscript(await dictation.engine().transcribe(audio)),
+    createResizeObserver: (callback) => new ResizeObserver(() => callback()),
+    hasBox: (el) => el.isConnected && el.getClientRects().length > 0,
+    document,
   });
 }

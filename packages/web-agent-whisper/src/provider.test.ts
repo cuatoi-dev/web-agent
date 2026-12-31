@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDictationProvider } from "./provider.js";
+import { dictationLinks } from "./links.js";
 import type { DictationDeps, Recording, WhisperDictationOptions, WhisperEngine } from "./types.js";
 
 const SPEECH = (): Float32Array => new Float32Array(1600).fill(0.2);
@@ -419,5 +420,85 @@ describe("dictation provider view().active", () => {
     expect(s.provider.view().active).toBe(true);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(s.provider.view().active).toBeUndefined();
+  });
+});
+
+describe("dictation link", () => {
+  it("setBlocked disables the button and prevents pick()", async () => {
+    const s = setup();
+    const link = dictationLinks.get(s.provider)!;
+    link.setBlocked(true);
+    expect(s.provider.view()).toEqual({ icon: "mic", label: "Dictate", disabled: true, tooltip: "Dictate" });
+    await s.provider.pick();
+    expect(s.getUserMedia).not.toHaveBeenCalled();
+    link.setBlocked(false);
+    expect(s.provider.view()).toEqual({ icon: "mic", label: "Dictate", tooltip: "Dictate" });
+  });
+
+  it("isRecording and finishRecording insert the transcript", async () => {
+    const s = setup();
+    const link = dictationLinks.get(s.provider)!;
+    s.transcribe.mockResolvedValue("dictated words");
+    expect(link.isRecording()).toBe(false);
+    await s.provider.pick();
+    expect(link.isRecording()).toBe(true);
+    await link.finishRecording();
+    expect(s.insertText).toHaveBeenCalledWith("dictated words");
+    expect(link.isRecording()).toBe(false);
+  });
+
+  it("showMicError keeps a running transcription active", async () => {
+    const s = setup();
+    const link = dictationLinks.get(s.provider)!;
+    const d = deferred<string>();
+    s.transcribe.mockReturnValue(d.promise);
+    await s.provider.pick();
+    const stopping = s.provider.pick();
+    await flush();
+    link.showMicError("no-mic");
+    expect(s.provider.view().active).toBe(true);
+    expect(s.text()).toContain("No microphone found.");
+    d.resolve("ok");
+    await stopping;
+  });
+
+  it("showLoadError uses the override Retry once and then falls back to dictation retry", async () => {
+    const s = setup();
+    const link = dictationLinks.get(s.provider)!;
+    const override = vi.fn();
+    link.showLoadError(override);
+    const retry = s.slot.querySelector(".wa-dictation-retry");
+    expect(retry).not.toBeNull();
+    retry!.dispatchEvent(new CustomEvent("press"));
+    expect(override).toHaveBeenCalledTimes(1);
+    expect(s.slot.getAttribute("data-state")).toBe("idle");
+
+    s.transcribe.mockRejectedValueOnce(new Error("fail"));
+    await s.provider.pick();
+    await s.provider.pick();
+    s.transcribe.mockResolvedValueOnce("recovered");
+    const retry2 = s.slot.querySelector(".wa-dictation-retry");
+    retry2!.dispatchEvent(new CustomEvent("press"));
+    await flush();
+    expect(override).toHaveBeenCalledTimes(1);
+    expect(s.insertText).toHaveBeenCalledWith("recovered");
+  });
+
+  it("clearError returns the slot to idle", () => {
+    const s = setup();
+    const link = dictationLinks.get(s.provider)!;
+    link.showMicError("mic-blocked");
+    expect(s.slot.getAttribute("data-state")).toBe("error");
+    link.clearError();
+    expect(s.slot.getAttribute("data-state")).toBe("idle");
+  });
+
+  it("engine() returns the same engine that dictation uses", async () => {
+    const s = setup();
+    const link = dictationLinks.get(s.provider)!;
+    expect(link.engine()).toBe(s.engine);
+    await s.provider.pick();
+    await s.provider.pick();
+    expect(s.createEngine).toHaveBeenCalledTimes(1);
   });
 });

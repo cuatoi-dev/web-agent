@@ -50,6 +50,23 @@ panel.attachmentProviders = [whisperDictation({ baseUrl: "/web-agent-whisper/" }
 panel.tools = [voice.sayTool];
 ```
 
+Add live mode, a spoken conversation with the agent. One button turns on the
+microphone, the agent voice and short instructions for the agent. A pause sends
+what the user said:
+
+```ts
+import { agentVoice, liveMode, whisperDictation } from "@cuatoi/web-agent-whisper";
+
+const dictation = whisperDictation({ baseUrl: "/web-agent-whisper/" });
+const voice = agentVoice({ defaultOn: false });
+panel.attachmentProviders = [dictation, voice.toggle, liveMode({ dictation, voice })];
+panel.tools = [voice.sayTool];
+```
+
+`liveMode(options)` returns a `LiveModeProvider`. `LiveModeOptions` describes the
+options, `LiveModeLabels` the button strings, and `LiveModeErrorInfo` the object
+that `onError` receives. `LiveModeErrorCode` is `"transcribe-failed"`.
+
 The page must use HTTPS or `localhost`. If it sends a Content Security Policy,
 `script-src` must allow `'wasm-unsafe-eval'`.
 

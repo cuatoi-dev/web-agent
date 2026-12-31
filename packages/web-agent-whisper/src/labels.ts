@@ -1,4 +1,4 @@
-import type { AgentVoiceLabels, WhisperDictationLabels } from "./types.js";
+import type { AgentVoiceLabels, LiveModeLabels, WhisperDictationLabels } from "./types.js";
 
 /** The English strings. A host replaces any of them with `labels`. */
 export const DEFAULT_WHISPER_LABELS: Readonly<WhisperDictationLabels> = Object.freeze({
@@ -28,3 +28,25 @@ export const DEFAULT_AGENT_VOICE_LABELS: Readonly<AgentVoiceLabels> = Object.fre
   off: "Turn on agent voice",
   unavailable: "Agent voice is not available on this computer",
 });
+
+/** The English strings of the Live button. A host replaces any of them with `labels`. */
+export const DEFAULT_LIVE_LABELS: Readonly<LiveModeLabels> = Object.freeze({
+  start: "Start live conversation",
+  loading: "Live: loading {pct}%. Press to stop.",
+  listening: "Live: listening. Press to stop.",
+  hearing: "Live: hearing you \u00b7 {time}. Press to stop.",
+  transcribeFailed: "Part of the speech could not be turned into text.",
+});
+
+/** The default instructions for the agent while Live is on (hidden prompt text). */
+export const DEFAULT_LIVE_PROMPT = [
+  "# Live conversation",
+  "The user is talking to you by voice, in short pieces.",
+  "Their next words may arrive while you work, as a queued message.",
+  "Use the say tool often:",
+  "- confirm what you understood before you start;",
+  "- give a short update before each long step;",
+  "- ask a question by voice when you need a choice.",
+  "Keep each say under two sentences. Your written reply still carries the",
+  "full detail.",
+].join("\n");

@@ -2,6 +2,7 @@ import type { AttachmentProvider, AttachmentProviderView, ComposerApi } from "@c
 import { cleanTranscript, folderUrl, formatElapsed, isSilent } from "./audio-utils.js";
 import { DEFAULT_WHISPER_LABELS } from "./labels.js";
 import { createSlot, PROVIDER_ID } from "./slot-view.js";
+import { dictationLinks } from "./links.js";
 import type {
   DictationDeps, DictationPhase, Recording, WhisperDictationErrorCode, WhisperDictationLabels,
   WhisperDictationOptions, WhisperEngine,
@@ -33,8 +34,11 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
   let unProgress: (() => void) | null = null;
   let api: ComposerApi | null = null;
   const listeners = new Set<() => void>();
+  let blocked = false; // Live is on: the dictation button is disabled
+  let retryOverride: (() => void) | null = null; // Live's load error: Retry starts Live again
+  let startPromise: Promise<void> | null = null; // the last start(), for finishRecording()
 
-  const slot = createSlot(deps.document, labels, () => void retry());
+  const slot = createSlot(deps.document, labels, () => onRetryPressed());
 
   function notify(): void { render(); for (const l of listeners) l(); }
 
@@ -52,13 +56,16 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     });
   }
 
-  function showError(code: WhisperDictationErrorCode, retryable = false): void {
+  function showError(code: WhisperDictationErrorCode, retryable = false, fromLive = false): void {
     const [message, help] = code === "mic-blocked" ? [labels.micBlocked, labels.micBlockedHelp]
       : code === "no-mic" ? [labels.noMic, labels.noMicHelp]
       : code === "model-load" ? [labels.modelLoad, labels.modelLoadHelp]
       : [labels.noSpeech, labels.noSpeechHelp];
     error = { code, message, help, retry: retryable }; // one at a time: replaces any previous
-    phase = "idle";
+    if (!fromLive) {
+      phase = "idle";
+      retryOverride = null; // dictation's own error: Retry is dictation's again
+    }
     options.onError?.({ code, message });
     notify();
   }
@@ -88,6 +95,7 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
 
   async function start(): Promise<void> {
     error = null;
+    retryOverride = null;
     starting = true;
     notify();
     let stream: MediaStream;
@@ -152,7 +160,19 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     await transcribe(kept);
   }
 
-  return {
+  function onRetryPressed(): void {
+    if (retryOverride) {
+      const again = retryOverride;
+      retryOverride = null;
+      error = null;
+      notify();
+      again();
+      return;
+    }
+    void retry();
+  }
+
+  const provider: AttachmentProvider = {
     id: PROVIDER_ID,
     label: labels.dictate,
     icon: "mic",
@@ -161,14 +181,16 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
       if (phase === "listening") return { icon: "stop", label: labels.stop, tooltip: labels.stop, active: true };
       if (phase === "transcribing" || starting)
         return { icon: "mic", label: labels.transcribing, disabled: true, tooltip: labels.transcribing, active: true };
+      if (blocked) return { icon: "mic", label: labels.dictate, disabled: true, tooltip: labels.dictate };
       return { icon: "mic", label: labels.dictate, tooltip: labels.dictate };
     },
     attachComposer(composer) { api = composer; },
     async pick() {
-      if (unsupported || starting || phase === "transcribing") return;
+      if (unsupported || starting || phase === "transcribing" || blocked) return;
       if (phase === "listening") { await stopAndTranscribe(); return; }
       kept = null;
-      await start();
+      startPromise = start();
+      await startPromise;
     },
     hasPending: () => false, // dictation never contributes to a sent message
     onUserPrompt: () => undefined,
@@ -186,4 +208,33 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
       slot.root.remove();
     },
   };
+  dictationLinks.set(provider, {
+    unsupported: () => unsupported,
+    modelUrl,
+    wasmUrl,
+    engine: getEngine,
+    isRecording: () => starting || phase === "listening",
+    async finishRecording() {
+      if (startPromise) await startPromise; // the microphone is still opening
+      if (phase === "listening") await stopAndTranscribe();
+    },
+    setBlocked(b) {
+      blocked = b;
+      notify();
+    },
+    showMicError(code) {
+      showError(code, false, true);
+    },
+    showLoadError(onRetry) {
+      retryOverride = onRetry;
+      showError("model-load", true, true);
+    },
+    clearError() {
+      if (!error && !retryOverride) return;
+      error = null;
+      retryOverride = null;
+      notify();
+    },
+  });
+  return provider;
 }
