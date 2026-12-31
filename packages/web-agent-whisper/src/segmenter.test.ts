@@ -103,7 +103,81 @@ describe("createSegmenter", () => {
     expect(segs(e)[0].start).toBe(960 * 16 - 300 * 16);
   });
 
+  it("keeps every segment within 8 s when short speech, a long pause and more speech follow", () => {
+    const e = run([[1000, S], [7500, Q], [1000, S], [9000, Q]]);
+    for (const x of segs(e)) expect(x.audio.length).toBeLessThanOrEqual(128000);
+    expect(breaks(e)).toHaveLength(1);
+  });
+
+  it("keeps every segment within 8 s when the last second of the audio lies after the limit", () => {
+    // found by the random test: the hard cut once searched the last second of ALL the audio
+    const e = run([[1728, Q], [7200, S], [2112, Q], [9088, S], [7712, Q], [9664, S], [3328, Q], [9000, Q]]);
+    for (const x of segs(e)) expect(x.audio.length).toBeLessThanOrEqual(128000);
+  });
+
   it("sends no break before the first speech", () => {
     expect(breaks(run([[30000, Q]]))).toHaveLength(0);
+  });
+});
+
+/** A small seeded random number generator, so a failing plan can be replayed. */
+function mulberry32(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("createSegmenter on random plans", () => {
+  it("never loses or repeats confirmed speech, never exceeds 8 s, and breaks only after speech", () => {
+    const rand = mulberry32(20261231);
+    const pick = (lo: number, hi: number): number => lo + Math.floor(rand() * (hi - lo + 1));
+    for (let n = 0; n < 200; n += 1) {
+      const plan: [number, number][] = [];
+      let voicedFlags: number[] = [];
+      for (let i = pick(2, 5); i > 0; i -= 1) {
+        const score = i % 2 === 0 ? S : Q;
+        const frames = pick(1, score === S ? 300 : 260); // up to about 9.6 s of speech, 8.3 s of silence
+        plan.push([frames * 32, score]);
+        voicedFlags = voicedFlags.concat(new Array<number>(frames).fill(score));
+      }
+      plan.push([8200, Q]); // 8.2 s of silence at the end closes every confirmed segment
+      voicedFlags = voicedFlags.concat(new Array<number>(Math.round(8200 / 32)).fill(Q));
+      const label = `plan ${n}: ${JSON.stringify(plan)}`;
+      const e = run(plan);
+
+      // No segment is longer than 8 s.
+      for (const x of segs(e)) expect(x.audio.length, label).toBeLessThanOrEqual(128000);
+
+      // Every sample of a run of 6 or more voiced frames is inside exactly one segment.
+      for (let f = 0; f < voicedFlags.length; ) {
+        if (voicedFlags[f] !== 1) { f += 1; continue; }
+        let g = f;
+        while (g < voicedFlags.length && voicedFlags[g] === 1) g += 1;
+        if (g - f >= 6) {
+          const from = f * 512;
+          const to = g * 512;
+          let covered = 0;
+          for (const x of segs(e)) {
+            covered += Math.max(0, Math.min(to, x.start + x.audio.length) - Math.max(from, x.start));
+          }
+          expect(covered, `${label}, voiced run ${f}-${g}`).toBe(to - from);
+        }
+        f = g;
+      }
+
+      // A break comes only after speech, and never twice without speech in between.
+      let heard = false;
+      for (const ev of e) {
+        if (ev.type === "hearing") heard = true;
+        if (ev.type === "break") {
+          expect(heard, label).toBe(true);
+          heard = false;
+        }
+      }
+    }
   });
 });

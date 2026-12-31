@@ -34,7 +34,7 @@ options are optional.
 - The text replaces the selection, or goes in at the caret. One space is added
   before it when needed.
 - Dictation never sends a message.
-- Amounts of money are written with a number and the currency word, for example `20 dollars`. A currency symbol such as `$`, `£`, `€` or `¥` is never written.
+- Amounts of money are written with the currency word, for example `20 dollars` or `twenty dollars`. A currency symbol such as `$`, `£`, `€` or `¥` is never written.
 - If the model fails to load, the recording is kept. **Retry** transcribes it again.
 
 ## Labels

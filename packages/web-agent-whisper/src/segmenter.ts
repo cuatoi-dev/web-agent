@@ -53,12 +53,15 @@ export function createSegmenter(
 
   function hardCut(s: OpenSegment): void {
     const all = join(s.parts);
-    const from = Math.max(0, all.length - RATE);
+    // Search the last second before the limit, not the last second of all the audio: the audio can
+    // already be longer than the limit when speech returns after a long pause.
+    const limit = Math.min(all.length, max);
+    const from = Math.max(0, limit - RATE);
     const win = 100 * MS;
     const hop = 10 * MS;
     let best = from;
     let low = Infinity;
-    for (let i = from; i + win <= all.length; i += hop) {
+    for (let i = from; i + win <= limit; i += hop) {
       let e = 0;
       for (let k = i; k < i + win; k += 1) e += all[k] * all[k];
       if (e < low) {
