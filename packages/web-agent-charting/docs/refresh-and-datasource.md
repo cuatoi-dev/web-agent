@@ -108,8 +108,10 @@ the `encoding` into a Chart.js config. The marks it handles:
 - `area` — rendered as a `line` with `fill: true`;
 - any other mark — passed through as the Chart.js type. `x` and `y` default to
   the row keys `x` and `y`.
-- **A `bar` mark always starts its y-axis at zero** (`ticks.beginAtZero:
-  true`), with or without a y-axis title.
+- **A `bar` mark starts its y-axis at zero** (`ticks.beginAtZero: true`),
+  with or without a y-axis title. A `horizontalBar` mark and static
+  `block.config` bar charts also start their value axis at zero unless the
+  axis is non-linear or already sets `beginAtZero`, `min`, or `suggestedMin`.
 
 After the config is built, the element runs the URL and row-count checks on
 it, then the same type transforms as a `config` chart. So a `candlestick` or

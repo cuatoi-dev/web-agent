@@ -126,7 +126,20 @@ interface MockChartConfig {
     animation?: { duration?: number };
     legend?: { display?: boolean };
     scales?: {
-      yAxes?: Array<{ ticks?: { beginAtZero?: boolean }; scaleLabel?: { labelString?: string } }>;
+      xAxes?: Array<{
+        id?: string;
+        type?: string;
+        stacked?: boolean;
+        ticks?: { beginAtZero?: boolean; min?: number; max?: number; suggestedMin?: number; callback?: unknown };
+        scaleLabel?: { labelString?: string };
+      }>;
+      yAxes?: Array<{
+        id?: string;
+        type?: string;
+        stacked?: boolean;
+        ticks?: { beginAtZero?: boolean; min?: number; max?: number; suggestedMin?: number; callback?: unknown };
+        scaleLabel?: { labelString?: string };
+      }>;
     };
     annotation?: { lines?: unknown[] };
   };
@@ -811,6 +824,30 @@ describe("AgentChartBlock", () => {
       expect(yAxes![0].ticks?.beginAtZero).toBeUndefined();
     });
 
+    it("starts a horizontalBar datasource chart x-axis at zero", async () => {
+      const provider = makeMockProvider();
+      provider.query = () => Promise.resolve({
+        source: "orders",
+        aggregated: true,
+        fields: [{ name: "count", type: "number" }],
+        rows: [{ a: "x", count: 5 }],
+        page: { limit: 50, offset: 0, total: 1, hasMore: false },
+      });
+
+      const el = document.createElement("agent-chart-block");
+      el.dataSource = provider;
+      el.block = {
+        type: "chart",
+        query: { source: "orders" },
+        encoding: { mark: "horizontalBar", x: { field: "a", type: "nominal" }, y: { field: "count", type: "quantitative" } },
+      };
+      document.body.appendChild(el);
+      await el.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(chartCallConfig().options.scales!.xAxes![0].ticks!.beginAtZero).toBe(true);
+    });
+
     it("shows loading state while query is pending", async () => {
       const provider = makeMockProvider();
       let resolveQuery: (v: QueryResult) => void;
@@ -1310,7 +1347,143 @@ describe("AgentChartBlock", () => {
         expect(bg[8]).toBe(CHART_PALETTE[0]);
         expect(bg[9]).toBe(CHART_PALETTE[1]);
       });
+
+      it("keeps beginAtZero: true after an auto-refresh tick on a bar datasource chart", async () => {
+        const { el, query } = createRefreshChart("auto", 60000);
+        document.body.appendChild(el);
+        await el.updateComplete;
+        await vi.advanceTimersByTimeAsync(10);
+
+        expect(vi.mocked(Chart)).toHaveBeenCalledTimes(1);
+        expect(chartCallConfig().options.scales!.yAxes![0].ticks!.beginAtZero).toBe(true);
+
+        setInView(true);
+        await vi.advanceTimersByTimeAsync(60000);
+        await vi.advanceTimersByTimeAsync(10);
+
+        expect(query).toHaveBeenCalledTimes(2);
+        expect(mockChartInstance?.update).toHaveBeenCalled();
+        expect(chartCallConfig().options.scales!.yAxes![0].ticks!.beginAtZero).toBe(true);
+      });
     });
+  });
+
+  it("starts bar and horizontalBar block.config value axes at zero without mutating block.config", async () => {
+    const barBlock = {
+      type: "chart" as const,
+      config: {
+        type: "bar",
+        data: { labels: ["A", "B", "C"], datasets: [{ data: [120, 135, 150] }] },
+      },
+    };
+    const barEl = document.createElement("agent-chart-block");
+    barEl.block = barBlock;
+    document.body.appendChild(barEl);
+    await barEl.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(chartCallConfig().options.scales!.yAxes![0].ticks!.beginAtZero).toBe(true);
+    expect(barEl.block.config!.options).toBeUndefined();
+
+    vi.mocked(Chart).mockClear();
+    const hBlock = {
+      type: "chart" as const,
+      config: {
+        type: "horizontalBar",
+        data: { labels: ["A", "B", "C"], datasets: [{ data: [120, 135, 150] }] },
+      },
+    };
+    const hEl = document.createElement("agent-chart-block");
+    hEl.block = hBlock;
+    document.body.appendChild(hEl);
+    await hEl.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(chartCallConfig().options.scales!.xAxes![0].ticks!.beginAtZero).toBe(true);
+    expect(hEl.block.config!.options).toBeUndefined();
+  });
+
+  it("changes only the bar axis in a dual-axis mixed block.config", async () => {
+    const el = document.createElement("agent-chart-block");
+    el.block = {
+      type: "chart",
+      config: {
+        type: "bar",
+        data: {
+          labels: ["A", "B"],
+          datasets: [
+            { label: "Price", type: "line", yAxisID: "price", data: [12.99, 8.5] },
+            { label: "Qty", type: "bar", yAxisID: "vol", data: [3, 1] },
+          ],
+        },
+        options: {
+          scales: {
+            yAxes: [
+              { id: "price", position: "left" },
+              { id: "vol", position: "right" },
+            ],
+          },
+        },
+      },
+    };
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const yAxes = chartCallConfig().options.scales!.yAxes!;
+    expect(yAxes[0].ticks).toBeUndefined();
+    expect(yAxes[1].ticks!.beginAtZero).toBe(true);
+  });
+
+  it("does not inject beginAtZero into a waterfall finance block.config", async () => {
+    const el = document.createElement("agent-chart-block");
+    el.block = {
+      type: "chart",
+      config: {
+        type: "waterfall",
+        data: { datasets: [] },
+        options: {
+          waterfall: {
+            start: 1000,
+            steps: [{ label: "A", value: 100 }, { label: "B", value: -50 }],
+            total: false,
+          },
+        },
+      },
+    };
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(chartCallConfig().type).toBe("bar");
+    expect(chartCallConfig().options.scales!.yAxes![0].ticks).toBeUndefined();
+  });
+
+  it("keeps beginAtZero: true after a data-theme flip", async () => {
+    const el = document.createElement("agent-chart-block");
+    el.block = {
+      type: "chart",
+      config: {
+        type: "bar",
+        data: { labels: ["A", "B", "C"], datasets: [{ data: [120, 135, 150] }] },
+      },
+    };
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    vi.mocked(Chart).mockClear();
+    document.documentElement.setAttribute("data-theme", "wa2-light");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await el.updateComplete;
+
+    expect(vi.mocked(Chart)).toHaveBeenCalledTimes(1);
+    expect(chartCallConfig().options.scales!.yAxes![0].ticks!.beginAtZero).toBe(true);
+
+    el.remove();
+    vi.mocked(Chart).mockClear();
+    document.documentElement.setAttribute("data-theme", "wa1-dark");
+    await new Promise((resolve) => setTimeout(resolve, 50));
   });
 
   it("transforms a candlestick config before constructing Chart", async () => {

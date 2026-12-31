@@ -6,6 +6,7 @@ import { hasDataUrl, checkRowCountExceeded, sanitizeChartConfig, checkAxisIdMism
 import "../chart/register-finance-plugin.js"; // side-effect: register the finance draw plugin
 import { applyChartDefaults } from "../chart/chart-theme.js";
 import { fillDefaultColours } from "../chart/chart-palette.js";
+import { startBarsAtZero } from "../chart/chart-bar-scale.js";
 import { CHART_BLOCK_STYLES } from "./chart-block-styles.js";
 import { buildChartJsConfig } from "./chart-config-builder.js";
 
@@ -355,7 +356,7 @@ export class AgentChartBlock extends Component {
       // redraw loop on every render, for a chart that is right from frame one.
       if (options.animation === undefined) options.animation = { duration: 0 };
       const finalConfig = fillDefaultColours(
-        transformFinancialConfig(transformPayoffConfig(transformPnlConfig(transformWaterfallConfig(sanitized)))),
+        transformFinancialConfig(transformPayoffConfig(transformPnlConfig(transformWaterfallConfig(startBarsAtZero(sanitized))))),
       ) as Chart.ChartConfiguration;
       const canvas = this.querySelector("#chart-el") as HTMLCanvasElement;
       if (!canvas) return;
@@ -399,7 +400,7 @@ export class AgentChartBlock extends Component {
         if (!canvas) return;
         const ctx = canvas.getContext("2d")!;
         const transformed = transformFinancialConfig(
-          transformPayoffConfig(transformPnlConfig(transformWaterfallConfig(chartConfig))),
+          transformPayoffConfig(transformPnlConfig(transformWaterfallConfig(startBarsAtZero(chartConfig)))),
         );
         this._chartInstance = new Chart(ctx, fillDefaultColours(transformed) as Chart.ChartConfiguration);
         this._recordRenderedSize();

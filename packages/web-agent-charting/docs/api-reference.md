@@ -189,7 +189,8 @@ type.
 
 Do not plan against these — they are internal to the Lit binding:
 
-- `CHART_PALETTE`, `fillDefaultColours` and `sliceColour` (`src/chart/chart-palette.ts`) — data-series colors, default colour filler for uncoloured datasets, and slice colour helper
+- `CHART_PALETTE`, `fillDefaultColours`, `isFinanceConfig` and `sliceColour` (`src/chart/chart-palette.ts`) — data-series colors, default colour filler for uncoloured datasets, finance config check, and slice colour helper
+- `startBarsAtZero` (`src/chart/chart-bar-scale.ts`) — sets `ticks.beginAtZero: true` on bar value axes without mutating the config
 - `applyChartDefaults` and `resolveCssColour` (`src/chart/chart-theme.ts`) — theme → Chart.js defaults
 - `financePlugin` (`src/chart/finance-charts.ts`) — the finance draw plugin
 - `buildChartJsConfig` (`src/lit/chart-config-builder.ts`) — builds a Chart.js config from an `encoding` and query rows

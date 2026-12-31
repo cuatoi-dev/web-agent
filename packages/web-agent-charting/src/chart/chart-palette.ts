@@ -68,6 +68,21 @@ function elementsSetColour(options: Record<string, unknown>, elements: string[])
   });
 }
 
+/** True when `config` is a finance chart before transform (by `type`) or
+ *  after transform (by `_ohlc` or `_finKind` on any dataset). */
+export function isFinanceConfig(config: Record<string, unknown>): boolean {
+  if (typeof config.type === "string" && FINANCE_TYPES.has(config.type)) {
+    return true;
+  }
+  const data = config.data;
+  if (!isObj(data) || !Array.isArray(data.datasets)) {
+    return false;
+  }
+  return data.datasets.some(
+    (ds) => isObj(ds) && (ds._ohlc !== undefined || ds._finKind !== undefined),
+  );
+}
+
 /**
  * Fill missing dataset colours from `CHART_PALETTE` on a shallow copy of
  * `config` without mutating the input. Finance charts (by `type` before
@@ -76,18 +91,12 @@ function elementsSetColour(options: Record<string, unknown>, elements: string[])
  * Chart.js element sets a colour in `options.elements` are left unchanged.
  */
 export function fillDefaultColours<T>(config: T): T {
-  if (!isObj(config)) return config;
-  if (typeof config.type === "string" && FINANCE_TYPES.has(config.type)) {
-    return config;
-  }
+  if (!isObj(config) || isFinanceConfig(config)) return config;
   const data = config.data;
   if (!isObj(data) || !Array.isArray(data.datasets)) {
     return config;
   }
   const datasets: unknown[] = data.datasets;
-  if (datasets.some((ds) => isObj(ds) && (ds._ohlc !== undefined || ds._finKind !== undefined))) {
-    return config;
-  }
 
   const options = isObj(config.options) ? config.options : {};
   const chartType = typeof config.type === "string" ? config.type : "";
