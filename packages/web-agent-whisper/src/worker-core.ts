@@ -1,11 +1,12 @@
 import { overallPercent } from "./audio-utils.js";
+import { buildCurrencyBadWords } from "./currency.js";
 import type {
-  AsrPipeline, ModelsManifest, TransformersLib, WhisperDtype, WorkerRequest, WorkerResponse,
+  AsrCallOptions, AsrPipeline, ModelsManifest, TransformersLib, WhisperDtype, WorkerRequest, WorkerResponse,
 } from "./types.js";
 
 const VALID_DTYPES = new Set<string>(["fp32", "fp16", "q8", "int8", "uint8", "q4", "q4f16"]);
 
-function parseModelsManifest(raw: unknown): ModelsManifest | null {
+export function parseModelsManifest(raw: unknown): ModelsManifest | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as {
     version?: unknown;
@@ -33,6 +34,7 @@ export function createWorkerHandler(
   fetchFn: typeof fetch = globalThis.fetch,
 ): (msg: WorkerRequest) => Promise<void> {
   let asrPromise: Promise<AsrPipeline> | null = null;
+  let badWords: number[][] = [];
   let meta: ModelsManifest | null = null;
   let requestedLanguage: string | undefined;
   let warnedLanguage = false;
@@ -94,7 +96,7 @@ export function createWorkerHandler(
     }
     const files = new Map<string, { loaded: number; total: number }>();
     let lastPct = -1;
-    return pipeline("automatic-speech-recognition", parsed.whisper.dir, {
+    const asr = await pipeline("automatic-speech-recognition", parsed.whisper.dir, {
       device: "wasm",
       dtype: { encoder_model: parsed.whisper.dtype, decoder_model_merged: parsed.whisper.dtype },
       progress_callback: (p) => {
@@ -107,6 +109,8 @@ export function createWorkerHandler(
         }
       },
     });
+    badWords = buildCurrencyBadWords(asr.tokenizer);
+    return asr;
   }
 
   return async (msg) => {
@@ -139,10 +143,7 @@ export function createWorkerHandler(
       return;
     }
     try {
-      const opts: { chunk_length_s: number; stride_length_s: number; language?: string; task?: "transcribe" } = {
-        chunk_length_s: 30,
-        stride_length_s: 5,
-      };
+      const opts: AsrCallOptions = { chunk_length_s: 30, stride_length_s: 5, bad_words_ids: badWords };
       if (meta?.whisper.multilingual) {
         opts.language = requestedLanguage ?? "en";
         opts.task = "transcribe";

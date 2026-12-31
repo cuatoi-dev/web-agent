@@ -4,6 +4,7 @@ module.exports = {
   entry: {
     main: path.join(__dirname, "main.mjs"),
     bench: path.join(__dirname, "bench.mjs"),
+    live: path.join(__dirname, "live.mjs"),
   },
   output: { path: path.join(__dirname, "dist"), publicPath: "/", clean: true },
   performance: { hints: false },

@@ -17,6 +17,11 @@ describe("cleanTranscript", () => {
     expect(cleanTranscript("(silence)")).toBe("");
     expect(cleanTranscript("[Music] [Applause]")).toBe("");
   });
+  it("removes [BLANK_AUDIO] wherever it is", () => {
+    expect(cleanTranscript("[BLANK_AUDIO] hello")).toBe("hello");
+    expect(cleanTranscript("hello [BLANK_AUDIO] world")).toBe("hello world");
+    expect(cleanTranscript("hello [BLANK_AUDIO]")).toBe("hello");
+  });
   it("keeps brackets next to real words", () => expect(cleanTranscript("[Music] hello")).toBe("[Music] hello"));
 });
 

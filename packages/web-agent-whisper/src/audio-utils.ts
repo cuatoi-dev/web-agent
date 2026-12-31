@@ -13,9 +13,9 @@ export function isSilent(audio: Float32Array): boolean {
   return n === 0 || Math.sqrt(sum / n) < SILENCE_RMS;
 }
 
-/** Trims; a transcript that is only bracketed tags ("[BLANK_AUDIO]", "(silence)") becomes "". */
+/** Removes [BLANK_AUDIO]; a transcript that is only bracketed tags ("(silence)") becomes "". */
 export function cleanTranscript(text: string): string {
-  const t = text.trim();
+  const t = text.replace(/\s*\[BLANK_AUDIO\]\s*/g, " ").trim();
   if (/^(\s*(\[[^\]]*\]|\([^)]*\))\s*)+$/.test(t)) return "";
   return t;
 }

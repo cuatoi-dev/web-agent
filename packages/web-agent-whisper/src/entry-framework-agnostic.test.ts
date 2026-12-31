@@ -51,7 +51,7 @@ describe("whisper entry point", () => {
 
   it("the `.` entry reaches no framework package", async () => {
     expect(await frameworkImportsOf({ entry: "./index.ts" })).toEqual([]);
-  });
+  }, 30_000); // esbuild bundles the whole graph; a busy host runs every package at once
 
   // Positive control: the same detector must fire on a graph that DOES import
   // lit-html, otherwise a green first assertion would prove nothing.

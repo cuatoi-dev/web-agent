@@ -23,6 +23,14 @@ function setup(opts: SetupOpts = {}) {
     backends: { onnx: { wasm: {} as { wasmPaths?: unknown } } },
   };
   const asr = opts.asr ?? vi.fn(() => Promise.resolve({ text: "hello" }));
+  // a tiny vocabulary: token 0 is "$", token 2 is " €"; encode gives [3] for " ¥"
+  const vocab = ["$", "word", " €"];
+  const tokenizer = {
+    model: { vocab },
+    decode: vi.fn((ids: number[]) => ids.map((i) => vocab[i] ?? "").join("")),
+    encode: vi.fn((text: string) => (text === " ¥" ? [3] : [])),
+  };
+  (asr as unknown as { tokenizer: unknown }).tokenizer = tokenizer;
   let cb: ((p: { status: string; file?: string; loaded?: number; total?: number }) => void) | undefined;
   const pipeline = vi.fn((_t: string, _m: string, o: { progress_callback: typeof cb }) => {
     cb = o.progress_callback;
@@ -38,12 +46,14 @@ function setup(opts: SetupOpts = {}) {
   const handle = createWorkerHandler(loadLib, (m) => posts.push(m), fetchFn as unknown as typeof fetch);
   const flush = async (): Promise<void> => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
   return {
-    env, asr, pipeline, loadLib, posts, handle, flush, fetchFn,
+    env, asr, pipeline, tokenizer, loadLib, posts, handle, flush, fetchFn,
     progress: (p: Parameters<NonNullable<typeof cb>>[0]) => cb?.(p),
   };
 }
 
 afterEach(() => { vi.restoreAllMocks(); });
+
+const BAD_WORDS = [[0], [2], [3]];
 
 describe("createWorkerHandler", () => {
   it("reads models.json with no cache, configures the environment and posts ready", async () => {
@@ -65,6 +75,22 @@ describe("createWorkerHandler", () => {
       progress_callback: expect.any(Function),
     });
     expect(s.posts).toContainEqual({ type: "ready" });
+  });
+
+  it("builds the currency block list once at load, not on each transcribe", async () => {
+    const s = setup();
+    await s.handle({ type: "load", modelUrl: "m/", wasmUrl: "w/" });
+    await s.flush();
+    const decodeCalls = s.tokenizer.decode.mock.calls.length;
+    const encodeCalls = s.tokenizer.encode.mock.calls.length;
+    expect(decodeCalls).toBeGreaterThan(0);
+    await s.handle({ type: "transcribe", id: 1, audio: new Float32Array(1) });
+    await s.handle({ type: "transcribe", id: 2, audio: new Float32Array(1) });
+    expect(s.tokenizer.decode.mock.calls.length).toBe(decodeCalls);
+    expect(s.tokenizer.encode.mock.calls.length).toBe(encodeCalls);
+    const lists = s.asr.mock.calls.map((c) => (c[1] as { bad_words_ids: number[][] }).bad_words_ids);
+    expect(lists[0]).toEqual(BAD_WORDS);
+    expect(lists[1]).toBe(lists[0]);
   });
 
   it("uses the directory and dtype named in models.json", async () => {
@@ -155,7 +181,7 @@ describe("createWorkerHandler", () => {
     await s.flush();
     const audio = new Float32Array(8);
     await s.handle({ type: "transcribe", id: 7, audio });
-    expect(s.asr).toHaveBeenCalledWith(audio, { chunk_length_s: 30, stride_length_s: 5 });
+    expect(s.asr).toHaveBeenCalledWith(audio, { chunk_length_s: 30, stride_length_s: 5, bad_words_ids: BAD_WORDS });
     expect(s.posts).toContainEqual({ type: "result", id: 7, text: "hello" });
     s.asr.mockResolvedValueOnce([{ text: "a" }, { text: "b" }]);
     await s.handle({ type: "transcribe", id: 8, audio });
@@ -174,7 +200,7 @@ describe("createWorkerHandler", () => {
     const audio = new Float32Array(8);
     await s.handle({ type: "transcribe", id: 1, audio });
     expect(s.asr).toHaveBeenCalledWith(audio, {
-      chunk_length_s: 30, stride_length_s: 5, language: "en", task: "transcribe",
+      chunk_length_s: 30, stride_length_s: 5, bad_words_ids: BAD_WORDS, language: "en", task: "transcribe",
     });
 
     const t = setup({ manifest: multilingual });
@@ -182,7 +208,7 @@ describe("createWorkerHandler", () => {
     await t.flush();
     await t.handle({ type: "transcribe", id: 2, audio });
     expect(t.asr).toHaveBeenCalledWith(audio, {
-      chunk_length_s: 30, stride_length_s: 5, language: "fr", task: "transcribe",
+      chunk_length_s: 30, stride_length_s: 5, bad_words_ids: BAD_WORDS, language: "fr", task: "transcribe",
     });
   });
 
@@ -195,7 +221,7 @@ describe("createWorkerHandler", () => {
     expect(String(warn.mock.calls[0][0])).toContain("language");
     const audio = new Float32Array(8);
     await s.handle({ type: "transcribe", id: 1, audio });
-    expect(s.asr).toHaveBeenCalledWith(audio, { chunk_length_s: 30, stride_length_s: 5 });
+    expect(s.asr).toHaveBeenCalledWith(audio, { chunk_length_s: 30, stride_length_s: 5, bad_words_ids: BAD_WORDS });
   });
 
   it("does not warn for English or unset language on an English-only model", async () => {

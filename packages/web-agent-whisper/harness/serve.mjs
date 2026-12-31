@@ -32,6 +32,10 @@ const BENCH_PAGE = `<!doctype html><html data-theme="wa2-light"><head><meta char
 <link rel="stylesheet" href="/wa-tokens.css"></head><body>
 <div id="bench"></div><script src="/bench.js"></script></body></html>`;
 
+const LIVE_PAGE = `<!doctype html><html data-theme="wa2-light"><head><meta charset="utf-8"><title>whisper live</title>
+<link rel="stylesheet" href="/wa-tokens.css"></head><body>
+<div id="live"></div><script src="/live.js"></script></body></html>`;
+
 function send(res, status, file) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); res.end("not found"); console.log(`404 ${file}`); return; }
@@ -59,6 +63,9 @@ http.createServer((req, res) => {
   } else if (p === "/bench.html") {
     res.writeHead(200, { "Content-Type": "text/html", "Content-Length": Buffer.byteLength(BENCH_PAGE) });
     res.end(BENCH_PAGE);
+  } else if (p === "/live.html") {
+    res.writeHead(200, { "Content-Type": "text/html", "Content-Length": Buffer.byteLength(LIVE_PAGE) });
+    res.end(LIVE_PAGE);
   } else if (p === "/voice-jfk.wav") {
     send(res, 200, path.join(here, "../../../apps/cat-store/e2e/fixtures/voice-jfk.wav"));
   } else if (p === "/wa-tokens.css") {
