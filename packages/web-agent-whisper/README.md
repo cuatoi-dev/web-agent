@@ -3,9 +3,10 @@
 Voice dictation and agent speech for the web-agent chat composer.
 
 - **Dictation (`whisperDictation`)** — the user presses the microphone button,
-  speaks, and presses it again. Whisper `tiny.en` turns English speech into text
-  at the caret. Dictation never sends the message, and no audio leaves the page.
-  The dictation model understands English only.
+  speaks, and presses it again. Whisper `base.en` (the default) turns English
+  speech into text at the caret. You can copy another Whisper model, including a
+  multilingual one. Dictation never sends the message, and no audio leaves the
+  page.
 - **Agent voice (`agentVoice`)** — adds a speaker button and a `say` tool that
   speaks short updates with the browser's `speechSynthesis` engine and installed
   local voices only.
@@ -16,8 +17,9 @@ Voice dictation and agent speech for the web-agent chat composer.
 npm install @cuatoi/web-agent-core @cuatoi/web-agent-lit @cuatoi/web-agent-whisper lit-html
 ```
 
-The model files come with the optional dependency
-`@cuatoi/web-agent-whisper-models`. This package uses one exact version of it.
+The model files are not in the npm package. The `copy-assets` command downloads
+Whisper `base.en` and Silero VAD, or takes them from a local folder. See
+[Getting started with dictation](docs/dictation-setup.md).
 
 ## Use it
 
@@ -26,6 +28,9 @@ Copy the model and runtime files to your web server:
 ```bash
 npx web-agent-whisper copy-assets ./dist/web-agent-whisper
 ```
+
+To use another model, add `--whisper <model>`, for example
+`--whisper onnx-community/whisper-small.en`, or a local folder.
 
 Add the button to the chat panel:
 

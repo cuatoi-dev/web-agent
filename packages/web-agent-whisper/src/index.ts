@@ -36,7 +36,7 @@ export function whisperDictation(options: WhisperDictationOptions = {}): Whisper
     hasWasm: () => typeof WebAssembly === "object" && typeof Worker !== "undefined",
     getUserMedia: () => navigator.mediaDevices.getUserMedia({ audio: true }),
     startRecording,
-    createEngine: (modelUrl, wasmUrl) => createWhisperEngine(modelUrl, wasmUrl),
+    createEngine: (modelUrl, wasmUrl, language) => createWhisperEngine(modelUrl, wasmUrl, undefined, language),
     now: () => Date.now(),
     document,
   });

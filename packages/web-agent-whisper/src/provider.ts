@@ -65,7 +65,9 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
 
   function getEngine(): WhisperEngine {
     if (!engine) {
-      engine = deps.createEngine(modelUrl, wasmUrl);
+      engine = options.language !== undefined
+        ? deps.createEngine(modelUrl, wasmUrl, options.language)
+        : deps.createEngine(modelUrl, wasmUrl);
       unProgress = engine.onProgress(() => notify());
     }
     return engine;

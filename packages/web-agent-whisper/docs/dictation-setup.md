@@ -13,47 +13,89 @@ package is tested with.
 npm install @cuatoi/web-agent-core @cuatoi/web-agent-lit @cuatoi/web-agent-whisper lit-html
 ```
 
-`@cuatoi/web-agent-whisper` lists `@cuatoi/web-agent-whisper-models` as an
-optional dependency, at one exact version. The model files are inside that
-package (about 45 MB), so there is nothing more to download. Do not install with
-`--omit=optional`, or the model files are missing.
+The model files are not in the npm package. You download them in step 2.
 
 ## 2. Copy the files to your web server
 
-The page loads the model and the ONNX Runtime files from your own web server.
-Copy them after each build:
+The page loads the model, the Silero voice activity file and the ONNX Runtime
+files from your own web server. Copy them after each build:
 
 ```bash
 npx web-agent-whisper copy-assets ./dist/web-agent-whisper
 ```
 
-The command writes 14 files, about 56 MB:
+The command downloads the speech model from Hugging Face and the Silero file
+from GitHub. It checks the size and sha256 hash of every file, then copies them
+into your folder. The cache folder is `.cache/web-agent/models` under your home
+folder. A second run uses the cache and makes no network request.
+
+The default model is `whisper-base.en`. The output holds about 83 MB:
 
 | Folder | Contents |
 |---|---|
-| `models/whisper-tiny.en/` | 12 model files |
+| `models/whisper-base.en/` | 12 model files of `whisper-base.en` |
+| `models/silero-vad/` | `silero_vad_v5.onnx` |
+| `models/models.json` | the chosen model, its type and its language setting |
 | `ort/` | `ort-wasm-simd-threaded.wasm` and `ort-wasm-simd-threaded.mjs` |
 
-Use `--models <dir>` to take the model files from another folder. That folder
-must hold `assets/models/whisper-tiny.en`.
+The page reads `models/models.json` to find the model folder and its type. The
+command writes this file last. Old model folders in your output folder are not
+deleted. The command names each one in its output, and you can delete it
+yourself.
 
-You can also copy the files in the webpack build with `copy-webpack-plugin`:
+### Options and environment variables
 
-```js
-const path = require("node:path");
-const CopyPlugin = require("copy-webpack-plugin");
-const models = path.dirname(require.resolve("@cuatoi/web-agent-whisper-models/manifest.json"));
-const ort = path.dirname(require.resolve("onnxruntime-web"));
-new CopyPlugin({ patterns: [
-  { from: path.join(models, "assets/models"), to: "web-agent-whisper/models" },
-  { from: path.join(ort, "ort-wasm-simd-threaded.wasm"), to: "web-agent-whisper/ort/" },
-  { from: path.join(ort, "ort-wasm-simd-threaded.mjs"), to: "web-agent-whisper/ort/" },
-] });
+An option wins over its environment variable.
+
+| Option | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `--whisper <model>` | `WEB_AGENT_WHISPER_MODEL` | `whisper-base.en` | The model to copy. See "Choose a model" below. |
+| `--whisper-dtype <type>` | — | `q8` | The ONNX type. Also `fp32`, `fp16`, `int8`, `uint8`, `q4` and `q4f16`. |
+| `--models <dir>` | `WEB_AGENT_MODELS_DIR` | — | Take every model from this folder. Never use the network. |
+| `--offline` | `WEB_AGENT_OFFLINE=1` or `HF_HUB_OFFLINE=1` | — | Use the cache only. Never use the network. |
+| — | `WEB_AGENT_CACHE_DIR` | `.cache/web-agent/models` under your home folder | The cache folder. |
+| — | `HF_ENDPOINT` | `https://huggingface.co` | A Hugging Face mirror. |
+| — | `HF_TOKEN` | — | A token for a private or gated model. The command sends it only to the Hugging Face address. |
+
+### Choose a model
+
+`--whisper` accepts three kinds of value:
+
+1. A short name from the manifest: `whisper-base.en` or `whisper-tiny.en`. The
+   version is pinned, and every size and sha256 hash is in the manifest.
+2. Any Hugging Face repository in the Transformers.js ONNX layout:
+   `<owner>/<name>` or `<owner>/<name>@<branch, tag or commit>`, for example
+   `onnx-community/whisper-small.en`. The command prints the commit it used, so
+   you can pin it with `@<commit>` later.
+3. A local folder. The value must start with `/`, `./`, `../` or a drive letter.
+   The command checks that the required files exist, but it does not check their
+   hashes. It prints `local model, hashes not checked`.
+
+For a local model folder, the command looks for the Silero file in this order:
+`<folder>/silero-vad/silero_vad_v5.onnx`,
+`<folder>/../silero-vad/silero_vad_v5.onnx`, the cache, then a download. In
+offline mode it does not download.
+
+### Copy a folder for a machine with no network
+
+On a machine with a network, fill a folder:
+
+```bash
+npx web-agent-whisper download-models ./models-pack --whisper whisper-base.en
 ```
 
-With pnpm, add `@cuatoi/web-agent-whisper-models` and `onnxruntime-web` to your
-own dependencies first. Otherwise `require.resolve` cannot find them. Use the
-same versions that `@cuatoi/web-agent-whisper` lists in its `package.json`.
+Carry the folder to the other machine, then run:
+
+```bash
+npx web-agent-whisper copy-assets ./dist/web-agent-whisper --models ./models-pack
+```
+
+`download-models` accepts the same model options and `--offline`. Use
+`--offline` to pack a folder from an existing cache. It does not accept
+`--models`.
+
+`--models` checks the size and sha256 hash of a pinned model. For any other
+model, it checks only that the required files exist and says so.
 
 ## 3. Add the microphone button
 
@@ -66,6 +108,15 @@ panel.attachmentProviders = [whisperDictation({ baseUrl: "/web-agent-whisper/" }
 `panel` is an `<agent-chat-panel>` or a `<web-agent-bubble>`. Create one provider
 for each panel. `baseUrl` is the URL of the folder from step 2. If your app runs
 under a sub-path, use a relative URL such as `"web-agent-whisper/"`.
+
+For a multilingual model, set `language`:
+
+```ts
+whisperDictation({ baseUrl: "/web-agent-whisper/", language: "fr" })
+```
+
+The default is `"en"`. An English-only model ignores the option and logs one
+warning.
 
 The model loads on the first press of the button, not when the page opens. The
 user can speak while it loads.
@@ -104,6 +155,10 @@ Chrome on Windows and macOS is the target browser.
 At run time, the page requests files only from `baseUrl`. The package turns off
 the Hugging Face Hub and the public CDN of the runtime files.
 
+At build time, `copy-assets` needs the network, a filled cache, a `--models`
+folder or a local model folder. It downloads only when a person or a build
+script runs the command. `npm install` downloads no model file.
+
 At install time, `@huggingface/transformers` brings in three packages with install
 scripts: `onnxruntime-node`, `sharp` and `protobufjs`. The browser build does not
 use `onnxruntime-node` or `sharp`, and dictation does not need any of the scripts.
@@ -137,9 +192,10 @@ If you replace the UI elements of `@cuatoi/web-agent-lit` with your own:
 
 | What you see | Cause | What to do |
 |---|---|---|
-| "Speech model failed to load." | A file under `baseUrl` is missing | Open `<baseUrl>models/whisper-tiny.en/config.json` in the browser. If it is not found, repeat step 2 and check `baseUrl`. |
+| "Speech model failed to load." | A file under `baseUrl` is missing, or `models.json` is missing or invalid | Open `<baseUrl>models/models.json` in the browser. If it is not found, repeat step 2 and check `baseUrl`. The browser console names the file that is missing. |
 | "Speech model failed to load.", and a Content Security Policy error in the console | The policy blocks WebAssembly | Add `'wasm-unsafe-eval'` to `script-src`. |
 | The button is disabled, with the tooltip "Dictation needs an HTTPS page" | The page is on plain HTTP | Use HTTPS or `localhost`. |
 | "Microphone access is blocked." | The user or a browser policy refused access | Allow the microphone in the browser's site settings, then press the button again. |
-| `copy-assets` says the models package is not installed | Optional dependencies were left out | Install again without `--omit=optional`. |
-| Names, amounts or currencies are wrong | `tiny.en` is the smallest Whisper model | Ask the user to check the text before they send it. |
+| `copy-assets` lists missing files in the cache | The machine is offline or the cache is empty | Run `download-models` on a machine with a network and pass its folder with `--models`. |
+| `copy-assets` cannot write to the cache folder | The cache folder is not writable | Set `WEB_AGENT_CACHE_DIR` to a folder you can write. |
+| Names, amounts or currencies are wrong | The model is small or does not match the language | Use a larger model with `--whisper`, for example `onnx-community/whisper-small.en`. Ask the user to check the text before they send it. |

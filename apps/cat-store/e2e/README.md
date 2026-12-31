@@ -10,8 +10,9 @@ fixtures, and config live in this folder (`helpers.ts`, `fixtures/`, `../playwri
 - `image-ui.mock.spec.ts` and `image-interaction.mock.spec.ts` — attach/paste/drag,
   downscale-hint toast, transcript thumbnail, panel image overlay, and image turns.
 - `voice-dictation.mock.spec.ts` — offline Whisper dictation using Chrome's fake
-  microphone and `fixtures/voice-jfk.wav`. The model files come
-  from the published `@cuatoi/web-agent-whisper-models` package. Copy them with
+  microphone and `fixtures/voice-jfk.wav`. The model files come from
+  `copy-whisper-assets`, which downloads `whisper-base.en` and Silero VAD, or
+  reads them from `WEB_AGENT_MODELS_DIR`. Copy them with
   `pnpm --filter @web-agent/cat-store copy-whisper-assets` (or `build`).
 - `agent-voice.mock.spec.ts` — agent voice wiring, speaker toggle states, and the
   six `say` scenarios using a fake `speechSynthesis` installed before page scripts run.

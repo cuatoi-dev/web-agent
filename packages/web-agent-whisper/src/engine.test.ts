@@ -27,6 +27,15 @@ describe("createWhisperEngine", () => {
     expect(e.isLoading()).toBe(true);
   });
 
+  it("includes language on the load message when provided", () => {
+    const f = fakeWorker();
+    const e = createWhisperEngine("m/", "w/", () => f.w, "fr");
+    void e.ensureLoaded();
+    expect(f.posts.filter((p) => p.msg.type === "load")).toEqual([
+      { msg: { type: "load", modelUrl: "m/", wasmUrl: "w/", language: "fr" }, transfer: undefined },
+    ]);
+  });
+
   it("tracks progress then resolves on ready", async () => {
     const f = fakeWorker();
     const e = createWhisperEngine("m/", "w/", () => f.w);

@@ -6,11 +6,12 @@ title: Whisper dictation package docs
 
 This package adds voice dictation to the web-agent chat composer. The user
 presses the microphone button, speaks, and presses it again. The browser turns
-the speech into text with the Whisper `tiny.en` model, and the text goes into
+the speech into text with the Whisper `base.en` model by default. You can copy
+another Whisper model instead, including a multilingual one. The text goes into
 the composer at the caret. The user reads it and sends it.
 
 All the work happens in the browser. No audio leaves the page, and no request
-leaves your own web server. The model understands English only.
+leaves your own web server. The default model understands English only.
 
 The package also adds the agent voice: a `say` tool that speaks short updates
 with the browser's speech engine, and a speaker button that turns it on and off
@@ -26,6 +27,5 @@ for the current chat.
 
 ## Related packages
 
-- `@cuatoi/web-agent-whisper-models` — the Whisper model files. It has its own version number.
 - `@cuatoi/web-agent-core` — the agent loop and the `AttachmentProvider` interface this package implements
 - `@cuatoi/web-agent-lit` — the sample chat UI that shows the microphone button

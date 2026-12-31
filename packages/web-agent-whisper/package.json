@@ -1,7 +1,7 @@
 {
   "name": "@cuatoi/web-agent-whisper",
   "version": "0.1.1",
-  "description": "In-browser voice dictation for the web-agent chat composer, with Whisper tiny.en on ONNX Runtime Web.",
+  "description": "In-browser voice dictation for the web-agent chat composer, with Whisper on ONNX Runtime Web.",
   "license": "Apache-2.0",
   "keywords": [
     "web-agent",
@@ -30,6 +30,8 @@
     "dist",
     "src",
     "bin/copy-assets.mjs",
+    "bin/model-store.mjs",
+    "bin/models-manifest.json",
     "docs",
     "NOTICE",
     "!**/*.test.*"
@@ -51,7 +53,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --project tsconfig.json",
     "prepublishOnly": "node ../../scripts/assert-pnpm-publish.mjs && pnpm build",
-    "test": "vitest run && node --test bin/copy-assets.test.mjs",
+    "test": "vitest run && node --test bin/copy-assets.test.mjs bin/model-store.test.mjs",
     "lint": "eslint .",
     "harness:build": "pnpm build && webpack --config harness/webpack.config.cjs",
     "harness:serve": "node harness/serve.mjs"
@@ -61,9 +63,6 @@
     "@huggingface/transformers": "3.8.1",
     "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4",
     "zod": "^3.25.76"
-  },
-  "optionalDependencies": {
-    "@cuatoi/web-agent-whisper-models": "0.1.0"
   },
   "devDependencies": {
     "@cuatoi/web-agent-lit": "workspace:*",

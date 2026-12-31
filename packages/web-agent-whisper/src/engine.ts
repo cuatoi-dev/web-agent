@@ -13,6 +13,7 @@ export function createWhisperEngine(
   modelUrl: string,
   wasmUrl: string,
   createWorker: () => WorkerLike = defaultCreateWorker,
+  language?: string,
 ): WhisperEngine {
   let worker: WorkerLike | null = null;
   let loadPromise: Promise<void> | null = null;
@@ -76,7 +77,9 @@ export function createWhisperEngine(
       loadPromise = new Promise<void>((resolve, reject) => {
         loadSettle = { resolve, reject };
       });
-      ensureWorker().postMessage({ type: "load", modelUrl, wasmUrl });
+      ensureWorker().postMessage(
+        language !== undefined ? { type: "load", modelUrl, wasmUrl, language } : { type: "load", modelUrl, wasmUrl },
+      );
       return loadPromise;
     },
     isLoading: () => loading,

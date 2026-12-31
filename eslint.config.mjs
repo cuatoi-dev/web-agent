@@ -58,10 +58,7 @@ export default tseslint.config(
       "packages/web-agent-browser/tool/init.cjs",
       "packages/web-agent-browser/bin/web-agent-brand.mjs",
       "packages/web-agent-lit/bin/web-agent-theme-check.mjs",
-      "packages/web-agent-whisper-models/bin/prepare.mjs",
-      "packages/web-agent-whisper-models/test/prepare.test.mjs",
-      "packages/web-agent-whisper/bin/copy-assets.mjs",
-      "packages/web-agent-whisper/bin/copy-assets.test.mjs",
+      "packages/web-agent-whisper/bin/*.mjs",
       "packages/web-agent-whisper/harness/**",
       "packages/web-agent-browser/e2e/fixtures-server.mjs",
       // A plain fixture script served to the page, not part of the build.

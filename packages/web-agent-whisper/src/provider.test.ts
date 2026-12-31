@@ -301,6 +301,16 @@ describe("dictation provider", () => {
     ]);
   });
 
+  it("forwards options.language to createEngine", async () => {
+    const s = setup({ language: "fr" });
+    await s.provider.pick();
+    expect(s.createEngine).toHaveBeenCalledWith(
+      expect.stringContaining("/web-agent-whisper/models/"),
+      expect.stringContaining("/web-agent-whisper/ort/"),
+      "fr",
+    );
+  });
+
   it("warns and does not throw when no composer is attached", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const deps = setup();

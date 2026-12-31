@@ -1,90 +1,221 @@
 #!/usr/bin/env node
-// web-agent-whisper copy-assets <dest> [--models <dir>]
-// Copies the Whisper model (from @cuatoi/web-agent-whisper-models) and the
-// ONNX Runtime files (from onnxruntime-web) into <dest>/models/ and <dest>/ort/.
+// web-agent-whisper copy-assets <dest> [--whisper <model>] [--whisper-dtype <type>] [--models <dir>] [--offline]
+// web-agent-whisper download-models <dir> [--whisper <model>] [--whisper-dtype <type>] [--offline]
+// Downloads (or takes from local files) the Whisper model, Silero VAD and the
+// ONNX Runtime files, checks every hash, and writes the output folder.
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
+import {
+  defaultCacheDir, dirSizeBytes, formatMissing, hfEndpoint, isOffline,
+  resolveAndPrepareVad, resolveAndPrepareWhisper, writeIndex,
+} from "./model-store.mjs";
 
 const require = createRequire(import.meta.url);
 export const ORT_FILES = ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs"];
 
-/** Folder that holds `assets/models`, from --models or the installed package. */
-export function resolveModelsDir(override) {
-  if (override) return path.resolve(override);
-  try {
-    return path.dirname(require.resolve("@cuatoi/web-agent-whisper-models/manifest.json"));
-  } catch {
-    return null;
-  }
+const MANIFEST_URL = new URL("./models-manifest.json", import.meta.url);
+
+/** Read the committed pinned-model manifest. */
+export function loadManifest() {
+  return JSON.parse(fs.readFileSync(MANIFEST_URL, "utf8"));
 }
 
-/** onnxruntime-web's dist folder. Its exports map has no ./package.json (refine finding 5). */
+/** onnxruntime-web's dist folder. Its exports map has no ./package.json. */
 export function resolveOrtDist() {
   return path.dirname(require.resolve("onnxruntime-web"));
 }
 
-function copyTree(src, dst, list) {
-  fs.mkdirSync(dst, { recursive: true });
-  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
-    const s = path.join(src, e.name);
-    const d = path.join(dst, e.name);
-    if (e.isDirectory()) copyTree(s, d, list);
-    else { fs.copyFileSync(s, d); list.push([d, fs.statSync(d).size]); }
-  }
+function copyFile(src, dst, list) {
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(src, dst);
+  list.push([dst, fs.statSync(dst).size]);
 }
 
-/** Returns [[destPath, bytes], ...]. Throws Error with a clear message on a missing source. */
-export function copyAssets({ dest, modelsDir, ortDist }) {
-  if (!modelsDir) {
-    throw new Error("@cuatoi/web-agent-whisper-models is not installed. Install it, or pass --models <dir>.");
+function commonOptions(options) {
+  const env = options.env ?? process.env;
+  const manifest = options.manifest ?? loadManifest();
+  return {
+    env,
+    manifest,
+    spec: options.whisper ?? env.WEB_AGENT_WHISPER_MODEL ?? manifest.defaultWhisper,
+    dtype: options.dtype ?? "q8",
+    cacheDir: options.cacheDir ?? defaultCacheDir(env),
+    endpoint: hfEndpoint(env),
+    token: env.HF_TOKEN ?? null,
+    offline: isOffline(options.offline, env),
+    fetchFn: options.fetchFn ?? globalThis.fetch,
+    log: options.log ?? ((line) => console.log(line)),
+  };
+}
+
+function throwIfMissing(missing) {
+  if (missing.length === 0) return;
+  throw new Error(`offline and these files are not in the cache:\n${formatMissing(missing)}`);
+}
+
+/** Copy the model, VAD and ONNX Runtime files into a host's web server folder. */
+export async function copyAssets(options) {
+  const dest = path.resolve(options.dest);
+  const ortDist = options.ortDist;
+  const o = commonOptions(options);
+  const modelsDir = options.modelsDir ? path.resolve(options.modelsDir) : null;
+
+  const whisperRes = await resolveAndPrepareWhisper({
+    spec: o.spec, dtype: o.dtype, manifest: o.manifest, modelsDir, cacheDir: o.cacheDir,
+    offline: o.offline, endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn, log: o.log,
+  });
+  const vadRes = await resolveAndPrepareVad({
+    manifest: o.manifest, modelsDir, localModelDir: o.modelsDir ? null : (whisperRes.local ? whisperRes.dir : null),
+    cacheDir: o.cacheDir, offline: o.offline, fetchFn: o.fetchFn,
+  });
+  throwIfMissing([...(whisperRes.missing ?? []), ...(vadRes.missing ?? [])]);
+
+  for (const f of ORT_FILES) {
+    if (!fs.existsSync(path.join(ortDist, f))) {
+      throw new Error(`onnxruntime-web file missing: ${path.join(ortDist, f)}`);
+    }
   }
-  const modelsSrc = path.join(modelsDir, "assets", "models");
-  if (!fs.existsSync(path.join(modelsSrc, "whisper-tiny.en"))) {
-    throw new Error(
-      `models not prepared: ${modelsSrc}/whisper-tiny.en is missing — run the models package's prepare script (node bin/prepare.mjs in @cuatoi/web-agent-whisper-models)`,
+
+  const copied = [];
+  for (const rel of whisperRes.files) {
+    copyFile(
+      path.join(whisperRes.dir, rel),
+      path.join(dest, "models", whisperRes.folderName, rel),
+      copied,
     );
   }
-  const copied = [];
-  copyTree(modelsSrc, path.join(dest, "models"), copied);
-  const ortDst = path.join(dest, "ort");
-  fs.mkdirSync(ortDst, { recursive: true });
+  copyFile(
+    path.join(vadRes.dir, vadRes.file),
+    path.join(dest, "models", "silero-vad", "silero_vad_v5.onnx"),
+    copied,
+  );
   for (const f of ORT_FILES) {
-    const s = path.join(ortDist, f);
-    if (!fs.existsSync(s)) throw new Error(`onnxruntime-web file missing: ${s}`);
-    const d = path.join(ortDst, f);
-    fs.copyFileSync(s, d);
-    copied.push([d, fs.statSync(d).size]);
+    copyFile(path.join(ortDist, f), path.join(dest, "ort", f), copied);
+  }
+
+  const modelsDirOut = path.join(dest, "models");
+  fs.writeFileSync(
+    path.join(modelsDirOut, "models.json"),
+    `${JSON.stringify({
+      version: 1,
+      whisper: {
+        dir: whisperRes.folderName,
+        dtype: whisperRes.dtype,
+        multilingual: whisperRes.multilingual,
+      },
+      vad: { file: "silero-vad/silero_vad_v5.onnx" },
+    }, null, 2)}\n`,
+  );
+  copied.push([path.join(modelsDirOut, "models.json"), fs.statSync(path.join(modelsDirOut, "models.json")).size]);
+
+  for (const e of fs.readdirSync(modelsDirOut, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue;
+    if (e.name === whisperRes.folderName || e.name === "silero-vad") continue;
+    const dir = path.join(modelsDirOut, e.name);
+    o.log(`not used any more: ${e.name}, ${dirSizeBytes(dir)}`);
   }
   return copied;
 }
 
-function main(argv) {
-  const { positionals, values } = parseArgs({
-    args: argv,
-    allowPositionals: true,
-    options: { models: { type: "string" } },
+/** Fill a portable folder with the model files, for use later with `--models`. */
+export async function downloadModels(options) {
+  const dest = path.resolve(options.dest);
+  const o = commonOptions(options);
+
+  const whisperRes = await resolveAndPrepareWhisper({
+    spec: o.spec, dtype: o.dtype, manifest: o.manifest, modelsDir: null, cacheDir: o.cacheDir,
+    offline: o.offline, endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn, log: o.log,
   });
-  const [cmd, dest] = positionals;
-  if (cmd !== "copy-assets" || !dest) {
-    console.error("usage: web-agent-whisper copy-assets <dest> [--models <dir>]");
+  const vadRes = await resolveAndPrepareVad({
+    manifest: o.manifest, modelsDir: null, localModelDir: null, cacheDir: o.cacheDir,
+    offline: o.offline, fetchFn: o.fetchFn,
+  });
+  throwIfMissing([...(whisperRes.missing ?? []), ...(vadRes.missing ?? [])]);
+
+  const copied = [];
+  for (const rel of whisperRes.files) {
+    copyFile(path.join(whisperRes.dir, rel), path.join(dest, whisperRes.folderName, rel), copied);
+  }
+  copyFile(
+    path.join(vadRes.dir, vadRes.file),
+    path.join(dest, "silero-vad", "silero_vad_v5.onnx"),
+    copied,
+  );
+  writeIndex(dest, o.spec, {
+    folder: whisperRes.folderName,
+    repo: whisperRes.repo ?? null,
+    commit: whisperRes.commit ?? null,
+    dtype: whisperRes.dtype,
+  });
+  const indexFile = path.join(dest, "index.json");
+  copied.push([indexFile, fs.statSync(indexFile).size]);
+  return copied;
+}
+
+const USAGE = [
+  "usage: web-agent-whisper copy-assets <dest> [--whisper <model>] [--whisper-dtype <type>] [--models <dir>] [--offline]",
+  "       web-agent-whisper download-models <dir> [--whisper <model>] [--whisper-dtype <type>] [--offline]",
+].join("\n");
+
+export async function main(argv) {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        whisper: { type: "string" },
+        "whisper-dtype": { type: "string" },
+        models: { type: "string" },
+        offline: { type: "boolean" },
+      },
+    });
+  } catch {
+    console.error(USAGE);
     return 2;
   }
+  const { positionals, values } = parsed;
+  const [cmd, dest] = positionals;
+  if ((cmd !== "copy-assets" && cmd !== "download-models") || !dest || positionals.length > 2) {
+    console.error(USAGE);
+    return 2;
+  }
+  if (cmd === "download-models" && values.models !== undefined) {
+    console.error("download-models does not accept --models");
+    console.error(USAGE);
+    return 2;
+  }
+  const common = {
+    dest,
+    whisper: values.whisper,
+    dtype: values["whisper-dtype"],
+    offline: values.offline === true,
+  };
   try {
     const out = path.resolve(dest);
-    const copied = copyAssets({ dest: out, modelsDir: resolveModelsDir(values.models), ortDist: resolveOrtDist() });
+    const copied = cmd === "copy-assets"
+      ? await copyAssets({
+        ...common,
+        modelsDir: values.models ?? process.env.WEB_AGENT_MODELS_DIR,
+        ortDist: resolveOrtDist(),
+      })
+      : await downloadModels(common);
     let total = 0;
-    for (const [p, b] of copied) { total += b; console.log(`${b}\t${path.relative(out, p)}`); }
+    for (const [p, b] of copied) {
+      total += b;
+      console.log(`${b}\t${path.relative(out, p)}`);
+    }
     console.log(`copied ${copied.length} files, ${total} bytes, to ${out}`);
     return 0;
   } catch (e) {
-    console.error(`copy-assets failed: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`${cmd} failed: ${e instanceof Error ? e.message : String(e)}`);
     return 1;
   }
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 }

@@ -15,6 +15,7 @@ options are optional.
 | `modelUrl` | `baseUrl + "models/"` | Overrides only the model folder. |
 | `wasmUrl` | `baseUrl + "ort/"` | Overrides only the ONNX Runtime folder. |
 | `maxSeconds` | `120` | Recording stops and transcribes by itself at this length. |
+| `language` | `"en"` | Source language for a multilingual model, for example `"fr"`. An English-only model ignores it and logs one warning. |
 | `labels` | English strings | Replaces any of the strings below. Missing keys keep the default. |
 | `onError` | none | Called with `{ code, message }` for every error shown. |
 

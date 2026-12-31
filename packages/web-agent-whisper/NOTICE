@@ -16,5 +16,47 @@ bundled in this package):
    The copy-assets command copies ort-wasm-simd-threaded.wasm and
    ort-wasm-simd-threaded.mjs from this package to the host's web server.
 
-The Whisper model files and their notices (MIT, OpenAI; Apache-2.0,
-onnx-community export) ship in @cuatoi/web-agent-whisper-models.
+Model files
+-----------
+
+The model files are not bundled in this npm tarball. The
+`web-agent-whisper copy-assets` command downloads them and checks their
+size and sha256 hash.
+
+1. ONNX exports of Whisper base.en and tiny.en
+   Source:  https://huggingface.co/onnx-community/whisper-base.en
+            https://huggingface.co/onnx-community/whisper-tiny.en
+   License: Apache License, Version 2.0
+
+2. Original OpenAI Whisper model weights (openai/whisper-base.en and
+   openai/whisper-tiny.en)
+   Source:  https://github.com/openai/whisper
+   License: MIT License
+
+   Copyright (c) 2022 OpenAI
+
+3. Silero VAD (silero_vad_v5.onnx)
+   Source:  https://github.com/snakers4/silero-vad
+   License: MIT License
+
+   Copyright (c) Silero Team
+
+The MIT License text below applies to items 2 and 3:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

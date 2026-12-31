@@ -89,6 +89,8 @@ test('dictate inserts transcript, sends nothing', async ({ page }, testInfo) => 
   expect(externalRequests).toEqual([]);
   expect(requestedPaths.some((p) => p.includes('ort-wasm-simd-threaded.wasm'))).toBe(true);
   expect(requestedPaths.some((p) => p.includes('ort-wasm-simd-threaded.mjs'))).toBe(true);
+  expect(requestedPaths.some((p) => p.includes('models/models.json'))).toBe(true);
+  expect(requestedPaths.some((p) => p.includes('models/whisper-base.en/'))).toBe(true);
   expect(requestedPaths.some((p) => p.includes('encoder_model_quantized.onnx'))).toBe(true);
   expect(requestedPaths.some((p) => p.includes('decoder_model_merged_quantized.onnx'))).toBe(true);
   for (const p of requestedPaths) {

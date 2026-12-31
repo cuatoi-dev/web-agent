@@ -101,9 +101,12 @@ enum set to track the hand-written type.
 
 ### web-agent-whisper
 
-`pnpm install` downloads the model files with `@cuatoi/web-agent-whisper-models`
-from npm. You do not need to run `bin/prepare.mjs` unless you work on the models
-package itself.
+The model files are not in the repository or in an npm package. `copy-assets`
+downloads Whisper `base.en` and Silero VAD into the cache folder
+`.cache/web-agent/models` under your home folder, checks every size and sha256,
+and copies them to the host folder. `pnpm build` of `cat-store` runs
+`copy-assets`, so a build on a machine with no network needs a filled cache or
+`WEB_AGENT_MODELS_DIR` pointing to a folder made by `download-models`.
 
 To try dictation without a host app, run the harness and open
 `http://127.0.0.1:10046/`:
@@ -113,6 +116,10 @@ pnpm --filter @cuatoi/web-agent-whisper harness:build
 pnpm --filter @cuatoi/web-agent-whisper exec node bin/copy-assets.mjs copy-assets harness/www/web-agent-whisper
 pnpm --filter @cuatoi/web-agent-whisper harness:serve
 ```
+
+The harness also serves `/bench.html`. That page runs the JFK clip cut to 3, 5
+and 8 seconds, three times each, and shows the browser, the thread count, the
+load time and the times. Open it on the maintainer's desktop machine.
 
 `apps/cat-store/e2e/voice-dictation.mock.spec.ts` runs the real model on a recorded
 clip through Chrome's fake microphone.

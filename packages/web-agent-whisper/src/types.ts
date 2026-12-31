@@ -41,6 +41,8 @@ export interface WhisperDictationOptions {
   wasmUrl?: string;
   /** Recording stops and transcribes by itself at this length. Default 120. */
   maxSeconds?: number;
+  /** Source language for multilingual models (for example "en", "fr"). Default "en". Ignored on English-only models. */
+  language?: string;
   /** Replaces any of the English strings. Missing keys keep the default. */
   labels?: Partial<WhisperDictationLabels>;
   /** Called with `{ code, message }` for every error shown. */
@@ -110,7 +112,7 @@ export type WorkerResponse =
 
 /** Page → worker messages. */
 export type WorkerRequest =
-  | { type: "load"; modelUrl: string; wasmUrl: string }
+  | { type: "load"; modelUrl: string; wasmUrl: string; language?: string }
   | { type: "transcribe"; id: number; audio: Float32Array };
 
 /** The part of a `Worker` the engine uses — a fake in unit tests. */
@@ -156,9 +158,18 @@ export interface DictationDeps {
   hasWasm: () => boolean;
   getUserMedia: () => Promise<MediaStream>;
   startRecording: (stream: MediaStream) => Recording;
-  createEngine: (modelUrl: string, wasmUrl: string) => WhisperEngine;
+  createEngine: (modelUrl: string, wasmUrl: string, language?: string) => WhisperEngine;
   now: () => number;
   document: Document;
+}
+
+export type WhisperDtype = "fp32" | "fp16" | "q8" | "int8" | "uint8" | "q4" | "q4f16";
+
+/** Shape of `<modelUrl>models.json` written by `web-agent-whisper copy-assets`. */
+export interface ModelsManifest {
+  version: 1;
+  whisper: { dir: string; dtype: WhisperDtype; multilingual: boolean };
+  vad: { file: string };
 }
 
 /** The slice of Transformers.js the worker uses — a fake in unit tests. */
@@ -174,7 +185,7 @@ export interface TransformersLib {
     model: string,
     options: {
       device: "wasm";
-      dtype: { encoder_model: "q8"; decoder_model_merged: "q8" };
+      dtype: { encoder_model: WhisperDtype; decoder_model_merged: WhisperDtype };
       progress_callback: (p: { status: string; file?: string; loaded?: number; total?: number }) => void;
     },
   ) => Promise<AsrPipeline>;
@@ -183,7 +194,7 @@ export interface TransformersLib {
 /** A loaded ASR pipeline. */
 export type AsrPipeline = (
   audio: Float32Array,
-  options: { chunk_length_s: number; stride_length_s: number },
+  options: { chunk_length_s: number; stride_length_s: number; language?: string; task?: "transcribe" },
 ) => Promise<{ text: string } | { text: string }[]>;
 
 export type DictationPhase = "idle" | "listening" | "transcribing";
