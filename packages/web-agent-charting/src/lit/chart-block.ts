@@ -5,6 +5,7 @@ import type { ChartBlock, ChartEncoding } from "../ui-blocks/chart-schema.js";
 import { hasDataUrl, checkRowCountExceeded, sanitizeChartConfig, checkAxisIdMismatch, transformFinancialConfig, transformPayoffConfig, transformPnlConfig, transformWaterfallConfig } from "../ui-blocks/chart-spec.js";
 import "../chart/register-finance-plugin.js"; // side-effect: register the finance draw plugin
 import { applyChartDefaults } from "../chart/chart-theme.js";
+import { fillDefaultColours } from "../chart/chart-palette.js";
 import { CHART_BLOCK_STYLES } from "./chart-block-styles.js";
 import { buildChartJsConfig } from "./chart-config-builder.js";
 
@@ -253,7 +254,7 @@ export class AgentChartBlock extends Component {
       const result: QueryResult = await this.dataSource.query(this.block.query);
 
       if (this._chartInstance && this.block.encoding) {
-        const newConfig = this._buildChartJsConfig(this.block.encoding, result.rows, result.fields);
+        const newConfig = fillDefaultColours(this._buildChartJsConfig(this.block.encoding, result.rows, result.fields));
         this._chartInstance.data = newConfig.data as Chart.ChartData;
         this._chartInstance.update();
       } else {
@@ -353,8 +354,8 @@ export class AgentChartBlock extends Component {
       // Chart.js defaults `animation.duration` to 1000 ms: a 60-frame canvas
       // redraw loop on every render, for a chart that is right from frame one.
       if (options.animation === undefined) options.animation = { duration: 0 };
-      const finalConfig = transformFinancialConfig(
-        transformPayoffConfig(transformPnlConfig(transformWaterfallConfig(sanitized))),
+      const finalConfig = fillDefaultColours(
+        transformFinancialConfig(transformPayoffConfig(transformPnlConfig(transformWaterfallConfig(sanitized)))),
       ) as Chart.ChartConfiguration;
       const canvas = this.querySelector("#chart-el") as HTMLCanvasElement;
       if (!canvas) return;
@@ -397,12 +398,10 @@ export class AgentChartBlock extends Component {
         const canvas = this.querySelector("#chart-el") as HTMLCanvasElement;
         if (!canvas) return;
         const ctx = canvas.getContext("2d")!;
-        this._chartInstance = new Chart(
-          ctx,
-          transformFinancialConfig(
-            transformPayoffConfig(transformPnlConfig(transformWaterfallConfig(chartConfig))),
-          ) as Chart.ChartConfiguration,
+        const transformed = transformFinancialConfig(
+          transformPayoffConfig(transformPnlConfig(transformWaterfallConfig(chartConfig))),
         );
+        this._chartInstance = new Chart(ctx, fillDefaultColours(transformed) as Chart.ChartConfiguration);
         this._recordRenderedSize();
         this.lastUpdated = Date.now();
       } catch (err) {

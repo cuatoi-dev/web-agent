@@ -266,7 +266,12 @@ The element checks a `config` block again at render time, because a block can
 reach the renderer without passing through `show_chart`. It runs the same
 URL, row-count and axis-id checks, then sanitizes the config and sets
 `responsive: true` and `maintainAspectRatio: false` unless the config sets
-them. A failed check shows an error card with one of these messages:
+them. Before it creates or updates the Chart.js instance, the element fills
+missing dataset colors from `CHART_PALETTE` on a copy of the config. It does
+not change finance charts, any dataset that already sets `backgroundColor` or
+`borderColor`, or any dataset whose element sets a color in
+`options.elements`. A failed check shows an error card with one of these
+messages:
 
 - `chart used a forbidden data.url`
 - `chart exceeded 2000-row cap`

@@ -189,7 +189,7 @@ type.
 
 Do not plan against these — they are internal to the Lit binding:
 
-- `CHART_PALETTE` (`src/chart/chart-palette.ts`) — data-series colors
+- `CHART_PALETTE`, `fillDefaultColours` and `sliceColour` (`src/chart/chart-palette.ts`) — data-series colors, default colour filler for uncoloured datasets, and slice colour helper
 - `applyChartDefaults` and `resolveCssColour` (`src/chart/chart-theme.ts`) — theme → Chart.js defaults
 - `financePlugin` (`src/chart/finance-charts.ts`) — the finance draw plugin
 - `buildChartJsConfig` (`src/lit/chart-config-builder.ts`) — builds a Chart.js config from an `encoding` and query rows

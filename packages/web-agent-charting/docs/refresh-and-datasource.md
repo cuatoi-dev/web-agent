@@ -101,7 +101,10 @@ the `encoding` into a Chart.js config. The marks it handles:
 - `arc` / `pie` / `doughnut` — `arc` is drawn as `pie`. Slice names come from
   `color.field`, else `x.field`, else the row key `label`. Slice values come
   from `theta.field`, else `y.field`, else the row key `value`. Slice colors
-  come from `CHART_PALETTE`.
+  come from `CHART_PALETTE` and repeat from the first color when there are more
+  than 8 rows. When the slice count leaves a remainder of 1 after division by
+  8, the last slice takes the fifth palette color so it differs from the first
+  slice it touches.
 - `area` — rendered as a `line` with `fill: true`;
 - any other mark — passed through as the Chart.js type. `x` and `y` default to
   the row keys `x` and `y`.
@@ -162,5 +165,8 @@ The element re-renders the chart when `data-theme` changes on
 `applyChartDefaults` writes the resolved `--wa-text-color`,
 `--wa-border-color`, `--wa-label-color` and `--wa-font-family`
 values into Chart.js global defaults. The data-series colors
-(`CHART_PALETTE`) are deliberately **not** themed. They exist to keep N
-series distinguishable.
+(`CHART_PALETTE`) are the same in every theme so a series keeps its color when
+the theme changes. They exist to keep N series distinguishable. Before creating
+or updating a chart, `fillDefaultColours` applies `CHART_PALETTE` to any
+non-finance dataset that sets neither `backgroundColor` nor `borderColor` and
+whose element sets no color in `options.elements`.

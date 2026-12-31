@@ -45,4 +45,14 @@ export function applyChartDefaults(host: Element): void {
   scale.ticks.fontColor = text;
   scale.gridLines.color = grid;
   scale.gridLines.zeroLineColor = zeroLine;
+
+  // Chart.js 2.7.3 defaults the radial (radar) tick backdrop to translucent
+  // white. In a dark theme the themed tick text is light, so the numbers
+  // paint white on white and disappear. Disable the backdrop so the ticks
+  // sit on the themed card background as they do for every other chart.
+  const scaleService = (Chart as unknown as {
+    scaleService?: { defaults?: Record<string, { ticks?: { showLabelBackdrop?: boolean } }> };
+  }).scaleService;
+  const radialTicks = scaleService?.defaults?.radialLinear?.ticks;
+  if (radialTicks) radialTicks.showLabelBackdrop = false;
 }

@@ -1,6 +1,6 @@
 import type { FieldSchema } from "@cuatoi/web-agent-core";
 import type { ChartEncoding } from "../ui-blocks/chart-schema.js";
-import { CHART_PALETTE } from "../chart/chart-palette.js";
+import { CHART_PALETTE, sliceColour } from "../chart/chart-palette.js";
 
 /** Builds a Chart.js config from a `ChartEncoding` and the rows a data source
  *  returned. Moved out of `chart-block.ts` unchanged; `AgentChartBlock` still
@@ -45,7 +45,7 @@ export function buildChartJsConfig(
         labels: rows.map(r => r[labelField]),
         datasets: [{
           data: rows.map(r => r[dataField]),
-          backgroundColor: CHART_PALETTE.slice(0, rows.length),
+          backgroundColor: rows.map((_, i) => sliceColour(i, rows.length)),
         }],
       },
       options: { responsive: true, maintainAspectRatio: false, animation: { duration: 0 } },

@@ -86,12 +86,16 @@ vi.mock("chart.js", () => {
     global: { defaultFontColor: "#666", defaultFontFamily: "sans-serif" },
     scale: { ticks: {}, gridLines: { color: "rgba(0, 0, 0, 0.1)", zeroLineColor: "rgba(0,0,0,0.25)" } },
   };
+  (MockChart as unknown as { scaleService: unknown }).scaleService = {
+    defaults: { radialLinear: { ticks: { showLabelBackdrop: true } } },
+  };
   return { default: MockChart };
 });
 
 import Chart from "chart.js";
 import { AgentChartBlock } from "../../src/lit/chart-block.js";
 import { applyChartDefaults } from "../../src/chart/chart-theme.js";
+import { CHART_PALETTE } from "../../src/chart/chart-palette.js";
 import type { QueryResult, FieldSchema, DataSourceProvider } from "@cuatoi/web-agent-core";
 
 if (!customElements.get("agent-chart-block")) {
@@ -109,6 +113,11 @@ interface MockChartConfig {
       label?: string;
       data: unknown[];
       _ohlc?: unknown;
+      _finKind?: unknown;
+      backgroundColor?: string | string[];
+      borderColor?: string | string[];
+      pointBackgroundColor?: string;
+      pointBorderColor?: string;
     }>;
   };
   options: {
@@ -190,6 +199,69 @@ describe("AgentChartBlock", () => {
     const passedConfig = chartCallConfig();
     expect(passedConfig.type).toBe("bar");
     expect(passedConfig.data.labels).toEqual(["A", "B"]);
+  });
+
+  it("fills default colours on uncoloured block.config without mutating block.config", async () => {
+    const rawConfig = {
+      type: "bar" as const,
+      data: { labels: ["A", "B"], datasets: [{ label: "Sales", data: [10, 20] }] },
+    };
+    const el = document.createElement("agent-chart-block");
+    el.block = { type: "chart", config: rawConfig };
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const ds = chartCallConfig().data.datasets[0];
+    expect(ds.backgroundColor).toBe(CHART_PALETTE[0]);
+    expect(ds.borderColor).toBe(CHART_PALETTE[0]);
+    expect(el.block.config!.data.datasets[0].backgroundColor).toBeUndefined();
+  });
+
+  it("fills only the uncoloured dataset in a mixed coloured/uncoloured block.config", async () => {
+    const el = document.createElement("agent-chart-block");
+    el.block = {
+      type: "chart",
+      config: {
+        type: "bar",
+        data: {
+          labels: ["A", "B"],
+          datasets: [
+            { label: "Custom", data: [1], backgroundColor: "#112233" },
+            { label: "Default", data: [2], type: "line" },
+          ],
+        },
+      },
+    };
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const ds = chartCallConfig().data.datasets;
+    expect(ds[0].backgroundColor).toBe("#112233");
+    expect(ds[0].borderColor).toBeUndefined();
+    expect(ds[1].borderColor).toBe(CHART_PALETTE[1]);
+    expect(ds[1].pointBackgroundColor).toBe(CHART_PALETTE[1]);
+    expect(String(ds[1].backgroundColor)).toMatch(/, 0\.2\)$/);
+  });
+
+  it("does not inject colours into a transformed candlestick block.config", async () => {
+    const el = document.createElement("agent-chart-block");
+    el.block = {
+      type: "chart",
+      config: {
+        type: "candlestick",
+        data: { datasets: [{ data: [{ x: "2026-01-05", o: 100, h: 104, l: 99, c: 103 }] }] },
+      },
+    };
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const ds = chartCallConfig().data.datasets[0];
+    expect(ds._ohlc).toBeDefined();
+    expect(ds.backgroundColor).toBeUndefined();
+    expect(ds.borderColor).toBeUndefined();
   });
 
   it("applies responsive:true and maintainAspectRatio:false when options not set", async () => {
@@ -1203,6 +1275,41 @@ describe("AgentChartBlock", () => {
         await vi.advanceTimersByTimeAsync(5000);
         expect(query).toHaveBeenCalledTimes(4);
       });
+
+      it("passes refreshed query chart data through fillDefaultColours before chart.update()", async () => {
+        const rows = Array.from({ length: 10 }, (_, i) => ({ label: `L${i}`, value: i + 1 }));
+        const provider = makeMockProvider();
+        provider.query = vi.fn().mockResolvedValue({
+          source: "orders",
+          aggregated: true,
+          fields: [{ name: "label", type: "string" }, { name: "value", type: "number" }],
+          rows,
+          page: { limit: 50, offset: 0, total: 10, hasMore: false },
+        }) as DataSourceProvider["query"];
+        const el = document.createElement("agent-chart-block");
+        el.dataSource = provider;
+        el.block = {
+          type: "chart",
+          query: { source: "orders" },
+          encoding: { mark: "pie" },
+          refresh: { mode: "auto", intervalMs: 60000 },
+        };
+        document.body.appendChild(el);
+        await el.updateComplete;
+        await vi.advanceTimersByTimeAsync(10);
+
+        expect(vi.mocked(Chart)).toHaveBeenCalledTimes(1);
+        setInView(true);
+        await vi.advanceTimersByTimeAsync(60000);
+        await vi.advanceTimersByTimeAsync(10);
+
+        expect(mockChartInstance?.update).toHaveBeenCalled();
+        const updated = mockChartInstance?.data as { datasets: Array<{ backgroundColor?: string[] }> };
+        const bg = updated.datasets[0].backgroundColor!;
+        expect(bg.length).toBe(10);
+        expect(bg[8]).toBe(CHART_PALETTE[0]);
+        expect(bg[9]).toBe(CHART_PALETTE[1]);
+      });
     });
   });
 
@@ -1299,6 +1406,10 @@ describe("AgentChartBlock", () => {
       expect(d.scale.ticks.fontColor).toBe("rgb(1, 2, 3)");
       expect(d.scale.gridLines.color).toBe("rgb(1, 2, 3)");
       expect(d.scale.gridLines.zeroLineColor).toBe("rgb(1, 2, 3)");
+      const radial = (Chart as unknown as {
+        scaleService: { defaults: { radialLinear: { ticks: { showLabelBackdrop?: boolean } } } };
+      }).scaleService.defaults.radialLinear;
+      expect(radial.ticks.showLabelBackdrop).toBe(false);
     } finally {
       window.getComputedStyle = originalGetComputedStyle;
     }
