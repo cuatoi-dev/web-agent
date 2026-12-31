@@ -42,10 +42,16 @@ export function isLocalSpec(spec) {
   return spec.startsWith("/") || spec.startsWith("./") || spec.startsWith("../") || /^[A-Za-z]:[\\/]/.test(spec);
 }
 
+const REPO_PART = /^[A-Za-z0-9._-]+$/;
+
+function isValidRepoPart(part) {
+  return typeof part === "string" && REPO_PART.test(part) && part !== "." && part !== "..";
+}
+
 /** Parse `<owner>/<name>[@<ref>]`. Throws a message naming the manifest models and the syntax. */
 export function parseRepoSpec(spec, manifest) {
   const m = /^([^/@]+)\/([^/@]+)(?:@(.+))?$/.exec(spec);
-  if (!m) {
+  if (!m || !isValidRepoPart(m[1]) || !isValidRepoPart(m[2])) {
     const names = manifest ? Object.keys(manifest.models ?? {}).join(", ") : "";
     const available = names ? `Available model names: ${names}. ` : "";
     throw new Error(
@@ -74,25 +80,92 @@ export function hfEndpoint(env = process.env) {
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
+function errorCode(err) {
+  const seen = new Set();
+  const queue = [err];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (!cur || typeof cur !== "object" || seen.has(cur)) continue;
+    seen.add(cur);
+    if (typeof cur.code === "string" && cur.code.length > 0) return cur.code;
+    if (cur.cause) queue.push(cur.cause);
+    if (Array.isArray(cur.errors)) queue.push(...cur.errors);
+  }
+  return null;
+}
+
+function displayUrl(raw) {
+  try {
+    const u = new URL(String(raw));
+    u.username = "";
+    u.password = "";
+    u.search = "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return String(raw)
+      .replace(/[?#].*$/, "")
+      .replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s:@]+:[^/\s@]*@/gi, "$1***:***@");
+  }
+}
+
+function redactText(text, token) {
+  let out = String(text);
+  if (token) out = out.split(String(token)).join("***");
+  return out.replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s:@]+:[^/\s@]*@/gi, "$1***:***@");
+}
+
+function errorDetail(err) {
+  const seen = new Set();
+  const queue = [err];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (!cur || typeof cur !== "object" || seen.has(cur)) continue;
+    seen.add(cur);
+    if (typeof cur.message === "string" && cur.message.length > 0 && cur.message !== "fetch failed") {
+      return cur.message;
+    }
+    if (cur.cause) queue.push(cur.cause);
+    if (Array.isArray(cur.errors)) queue.push(...cur.errors);
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+function networkFailure(what, url, err, token) {
+  const code = errorCode(err);
+  const safeUrl = redactText(displayUrl(url), token);
+  const detail = code ?? redactText(errorDetail(err), token);
+  const error = new Error(
+    `failed to fetch ${redactText(what, token)} from ${safeUrl}: ${detail}. Use --models <dir> with a folder made by download-models on a machine that has access.`,
+  );
+  error.isNetworkFailure = true;
+  return error;
+}
+
 /** fetch() that follows redirects by hand and sends Authorization only to the endpoint origin. */
 export async function safeFetchWithToken(url, opts) {
-  const { fetchFn = globalThis.fetch, endpointOrigin = null, token, maxRedirects = 10 } = opts ?? {};
+  const { fetchFn = globalThis.fetch, endpointOrigin = null, token, maxRedirects = 10, what = "resource" } = opts ?? {};
   let current = String(url);
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const headers = {};
     if (token && endpointOrigin && new URL(current).origin === endpointOrigin) {
       headers.Authorization = `Bearer ${token}`;
     }
-    const res = await fetchFn(current, { redirect: "manual", headers });
+    let res;
+    try {
+      res = await fetchFn(current, { redirect: "manual", headers });
+    } catch (e) {
+      throw networkFailure(what, current, e, token);
+    }
     if (!REDIRECT_STATUSES.has(res.status)) return res;
     const location = res.headers?.get?.("location");
     if (!location) return res;
     if (hop === maxRedirects) {
-      throw new Error(`too many redirects while fetching ${url}`);
+      throw new Error(`too many redirects while fetching ${redactText(displayUrl(url), token)}`);
     }
     current = new URL(location, current).toString();
   }
-  throw new Error(`too many redirects while fetching ${url}`);
+  throw new Error(`too many redirects while fetching ${redactText(displayUrl(url), token)}`);
 }
 
 function streamHash(filePath, hash, prefix) {
@@ -218,9 +291,11 @@ export async function fetchToCache(opts) {
   const {
     cacheRoot, cacheTarget, url, bytes, sha256, gitBlobSha1, offline,
     fetchFn = globalThis.fetch, endpointOrigin = null, token, label = cacheTarget,
+    what = `model file ${label}`,
   } = opts;
   if (!cacheRoot) throw new Error("fetchToCache needs cacheRoot");
   assertInside(cacheRoot, cacheTarget);
+  const safeUrl = redactText(displayUrl(url), token);
   const expected = { bytes, sha256, gitBlobSha1 };
   if (fs.existsSync(cacheTarget)) {
     if (await verifyFileHash(cacheTarget, expected)) {
@@ -237,25 +312,26 @@ export async function fetchToCache(opts) {
   ensureCacheWritable(parent);
   const part = `${cacheTarget}.part`;
   try {
-    const res = await safeFetchWithToken(url, { fetchFn, endpointOrigin, token });
+    const res = await safeFetchWithToken(url, { fetchFn, endpointOrigin, token, what });
     if (res.status !== 200 || !res.body) {
-      throw new Error(`HTTP ${res.status} for ${label} from ${url}`);
+      throw new Error(`HTTP ${res.status} for ${label} from ${safeUrl}`);
     }
     await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(part));
     const st = fs.statSync(part);
     if (st.size !== bytes) {
-      throw new Error(`wrong size for ${label} from ${url}: got ${st.size}, expected ${bytes}`);
+      throw new Error(`wrong size for ${label} from ${safeUrl}: got ${st.size}, expected ${bytes}`);
     }
     if (!(await verifyFileHash(part, expected))) {
-      throw new Error(`wrong hash for ${label} from ${url}`);
+      throw new Error(`wrong hash for ${label} from ${safeUrl}`);
     }
     fs.renameSync(part, cacheTarget);
     return { path: cacheTarget, downloaded: true };
   } catch (e) {
     try { if (fs.existsSync(part)) fs.unlinkSync(part); } catch { /* ignore */ }
+    if (e && e.isNetworkFailure) throw e;
     const message = e instanceof Error ? e.message : String(e);
-    if (message.includes(label) && message.includes(url)) throw e;
-    throw new Error(`${label}: ${message} (${url})`);
+    if (message.includes(label) && message.includes(safeUrl)) throw e;
+    throw new Error(`${redactText(label, token)}: ${redactText(message, token)} (${safeUrl})`);
   }
 }
 
@@ -541,7 +617,7 @@ async function prepareRepoWhisper({ spec, dtype, manifest, modelsDir, cacheDir, 
   const endpointOrigin = new URL(endpoint).origin;
   const revRes = await safeFetchWithToken(
     `${endpoint}/api/models/${repo}/revision/${encodeURIComponent(revision)}`,
-    { fetchFn, endpointOrigin, token },
+    { fetchFn, endpointOrigin, token, what: `Hugging Face revision for ${repo}@${revision}` },
   );
   if (!revRes.ok) {
     throw new Error(`Hugging Face model ${repo} revision ${revision}: HTTP ${revRes.status}`);
@@ -555,7 +631,7 @@ async function prepareRepoWhisper({ spec, dtype, manifest, modelsDir, cacheDir, 
 
   const treeRes = await safeFetchWithToken(
     `${endpoint}/api/models/${repo}/tree/${commit}?recursive=true`,
-    { fetchFn, endpointOrigin, token },
+    { fetchFn, endpointOrigin, token, what: `Hugging Face file list for ${repo}@${commit}` },
   );
   if (!treeRes.ok) {
     throw new Error(`Hugging Face model ${repo} at ${commit}: HTTP ${treeRes.status} listing files`);
@@ -666,7 +742,7 @@ export async function resolveAndPrepareVad(opts) {
   const cacheTarget = path.join(cacheDir, relative);
   const res = await fetchToCache({
     cacheRoot: cacheDir, cacheTarget, url: vad.source, bytes: vad.bytes, sha256: vad.sha256, offline, fetchFn,
-    endpointOrigin: null, token: null, label: relative,
+    endpointOrigin: null, token: null, label: relative, what: `Silero VAD file ${relative}`,
   });
   if (res.missing) {
     return { dir: path.dirname(cacheTarget), file: fileName, missing: [{ file: relative, url: vad.source }] };

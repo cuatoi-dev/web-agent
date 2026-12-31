@@ -122,6 +122,24 @@ function noFetch() {
   return { fn, calls: () => calls };
 }
 
+async function closedPortUrl() {
+  const server = http.createServer();
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const port = server.address().port;
+  await new Promise((r) => server.close(r));
+  return `http://127.0.0.1:${port}`;
+}
+
+function assertNetworkError(err, { what, url, code }) {
+  assert.ok(err instanceof Error, "expected an Error");
+  const m = err.message;
+  assert.ok(m.includes(what), `missing what (${what}): ${m}`);
+  assert.ok(m.includes(url), `missing url (${url}): ${m}`);
+  if (code) assert.ok(m.includes(code), `missing code (${code}): ${m}`);
+  assert.ok(m.includes("--models <dir>"), `missing --models hint: ${m}`);
+  assert.ok(m.includes("download-models"), `missing download-models hint: ${m}`);
+}
+
 test("isLocalSpec and parseRepoSpec parse every supported shape", () => {
   for (const s of ["/abs/model", "./my-model", "../other", "C:\\models\\x", "c:/models/x"]) {
     assert.equal(isLocalSpec(s), true, s);
@@ -131,6 +149,144 @@ test("isLocalSpec and parseRepoSpec parse every supported shape", () => {
   }
   assert.deepEqual(parseRepoSpec("acme/repo"), { owner: "acme", name: "repo", repo: "acme/repo", revision: "main" });
   assert.deepEqual(parseRepoSpec("acme/repo@v1.2"), { owner: "acme", name: "repo", repo: "acme/repo", revision: "v1.2" });
+});
+
+test("parseRepoSpec refuses dot names, whitespace and other invalid owner/name parts", async () => {
+  for (const spec of ["acme/..", "acme/.", "../x", "acme/a b"]) {
+    assert.throws(() => parseRepoSpec(spec, makeManifest()), (e) => /unknown model/.test(e.message), spec);
+  }
+  const nf = noFetch();
+  for (const spec of ["acme/..", "acme/.", "acme/a b"]) {
+    await assert.rejects(
+      resolveAndPrepareWhisper({
+        spec, dtype: "q8", manifest: makeManifest(), cacheDir: tmp(), offline: false,
+        endpoint: "https://hf.test", fetchFn: nf.fn,
+      }),
+      /unknown model/,
+    );
+  }
+  assert.equal(nf.calls(), 0);
+  assert.deepEqual(parseRepoSpec("onnx-community/whisper-small.en@main", makeManifest()), {
+    owner: "onnx-community",
+    name: "whisper-small.en",
+    repo: "onnx-community/whisper-small.en",
+    revision: "main",
+  });
+});
+
+test("a network failure on the revision call names the call, URL, cause code and hint", async () => {
+  const closed = await closedPortUrl();
+  const err = await resolveAndPrepareWhisper({
+    spec: "acme/repo", dtype: "q8", manifest: makeManifest(), cacheDir: tmp(),
+    endpoint: closed, offline: false, log: () => undefined,
+  }).catch((e) => e);
+  assertNetworkError(err, {
+    what: "revision",
+    url: `${closed}/api/models/acme/repo/revision/main`,
+    code: "ECONNREFUSED",
+  });
+});
+
+test("a network failure on the file-list call names the call, URL, cause code and hint", async () => {
+  const closed = await closedPortUrl();
+  const srv = await startServer(hfHandler());
+  try {
+    const fetchFn = (url, init) => {
+      const s = String(url);
+      if (s.includes("/tree/")) return globalThis.fetch(`${closed}/tree-failed`, init);
+      return globalThis.fetch(url, init);
+    };
+    const err = await resolveAndPrepareWhisper({
+      spec: "acme/repo", dtype: "q8", manifest: makeManifest(), cacheDir: tmp(),
+      endpoint: srv.url, offline: false, fetchFn, log: () => undefined,
+    }).catch((e) => e);
+    assertNetworkError(err, {
+      what: "file list",
+      url: `${srv.url}/api/models/acme/repo/tree/${COMMIT}`,
+      code: "ECONNREFUSED",
+    });
+  } finally {
+    await srv.close();
+  }
+});
+
+test("a network failure on a model file names the file, URL, cause code and hint", async () => {
+  const closed = await closedPortUrl();
+  const srv = await startServer(hfHandler());
+  try {
+    const fetchFn = (url, init) => {
+      const s = String(url);
+      if (s.includes("/resolve/")) return globalThis.fetch(`${closed}/file-failed`, init);
+      return globalThis.fetch(url, init);
+    };
+    const cacheDir = tmp();
+    const err = await resolveAndPrepareWhisper({
+      spec: "acme/repo", dtype: "q8", manifest: makeManifest(), cacheDir,
+      endpoint: srv.url, offline: false, fetchFn, log: () => undefined,
+    }).catch((e) => e);
+    assertNetworkError(err, {
+      what: "config.json",
+      url: `${srv.url}/acme/repo/resolve/${COMMIT}/config.json`,
+      code: "ECONNREFUSED",
+    });
+  } finally {
+    await srv.close();
+  }
+});
+
+test("a network failure on Silero names the file, URL, cause code and hint", async () => {
+  const closed = await closedPortUrl();
+  const manifest = makeManifest(closed);
+  const err = await resolveAndPrepareVad({
+    manifest, cacheDir: tmp(), offline: false,
+  }).catch((e) => e);
+  assertNetworkError(err, {
+    what: "silero-vad/silero_vad_v5.onnx",
+    url: `${closed}/silero.onnx`,
+    code: "ECONNREFUSED",
+  });
+});
+
+test("network failure messages report other cause codes without leaking the token or URL credentials", async () => {
+  for (const code of ["ENOTFOUND", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"]) {
+    const fetchFn = () => Promise.reject(Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("lookup failed"), { code }),
+    }));
+    const err = await resolveAndPrepareWhisper({
+      spec: "acme/repo", dtype: "q8", manifest: makeManifest(), cacheDir: tmp(),
+      endpoint: ["http://", "user", ":", "secretpw", "@", "127.0.0.1:9"].join(""),
+      token: "hf_super_secret_token",
+      offline: false, fetchFn, log: () => undefined,
+    }).catch((e) => e);
+    assertNetworkError(err, { what: "revision", url: "http://127.0.0.1:9", code });
+    assert.ok(!err.message.includes("hf_super_secret_token"), err.message);
+    assert.ok(!err.message.includes("secretpw"), err.message);
+    assert.ok(!err.message.includes("user:"), err.message);
+  }
+});
+
+test("a redirected signed URL drops its query string and hash from network errors", async () => {
+  const closed = await closedPortUrl();
+  const srv = await startServer((req, res) => {
+    res.writeHead(302, { location: `${closed}/download?X-Amz-Signature=secret#frag` });
+    res.end();
+  });
+  try {
+    const err = await resolveAndPrepareWhisper({
+      spec: "acme/repo", dtype: "q8", manifest: makeManifest(), cacheDir: tmp(),
+      endpoint: srv.url, offline: false, log: () => undefined,
+    }).catch((e) => e);
+    assertNetworkError(err, {
+      what: "revision",
+      url: `${closed}/download`,
+      code: "ECONNREFUSED",
+    });
+    assert.ok(!err.message.includes("X-Amz-Signature"), err.message);
+    assert.ok(!err.message.includes("secret"), err.message);
+    assert.ok(!err.message.includes("#frag"), err.message);
+  } finally {
+    await srv.close();
+  }
 });
 
 test("unknown model spec names the manifest models and the repository syntax", async () => {
