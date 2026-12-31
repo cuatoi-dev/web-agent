@@ -107,8 +107,10 @@ describe("createWhisperEngine", () => {
     const f = fakeWorker();
     const e = createWhisperEngine("m/", "w/", () => f.w);
     const p = e.ensureLoaded();
-    f.w.onerror?.({ message: "script failed" } as ErrorEvent);
+    const preventDefault = vi.fn();
+    f.w.onerror?.({ message: "script failed", preventDefault } as unknown as ErrorEvent);
     await expect(p).rejects.toMatchObject({ kind: "load" });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
   });
 
   it("dispose terminates the worker and rejects pending transcribes", async () => {

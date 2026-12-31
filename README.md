@@ -22,10 +22,11 @@ your own model endpoint. It ships as the `@cuatoi/web-agent-*` npm packages.
 - **Skills.** The agent finds a skill with `search_skills` and loads its full
   text with `load_skill`. Until the model loads a skill, only the skill's name
   and description are in the prompt.
-- **Voice dictation and agent voice.** `@cuatoi/web-agent-whisper` adds a
+- **Voice dictation, agent voice and live mode.** `@cuatoi/web-agent-whisper` adds a
   microphone button (Whisper turns English speech into text in the browser, with
-  no audio leaving the page) and an optional `agentVoice()` speaker button with a
-  `say` tool using installed local browser voices.
+  no audio leaving the page), an optional `agentVoice()` speaker button with a
+  `say` tool using installed local browser voices, and an optional `liveMode()`
+  button that starts a spoken conversation and sends each piece after a pause.
 - **Your design system.** Every colour, font and spacing value is a `--wa-*`
   theme token, and the set of UI primitives is a build-time seam.
 - **A Chrome extension toolkit.** `@cuatoi/web-agent-browser` builds a brand
@@ -42,7 +43,7 @@ your own model endpoint. It ships as the `@cuatoi/web-agent-*` npm packages.
 | [`@cuatoi/web-agent-mcp`](packages/web-agent-mcp/README.md) | Tools from remote Model Context Protocol (MCP) servers, loaded through the `ToolProvider` seam. |
 | [`@cuatoi/web-agent-openapi`](packages/web-agent-openapi/README.md) | API-call tools generated from an OpenAPI 3.x document, limited to the operations you list. |
 | [`@cuatoi/web-agent-charting`](packages/web-agent-charting/README.md) | Chart.js tools, a chart skill and lit-html chart blocks. |
-| [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/README.md) | Voice dictation with Whisper (`base.en` by default, configurable) and `agentVoice()` (`say` tool and speaker button using local browser voices). |
+| [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/README.md) | Voice dictation with Whisper (`base.en` by default, configurable), `agentVoice()` (`say` tool and speaker button using local browser voices), and `liveMode()` (a spoken conversation from one button). |
 | [`@cuatoi/web-agent-browser`](packages/web-agent-browser/README.md) | A Chrome Manifest V3 extension toolkit: a brand folder becomes a loadable extension. |
 
 ## Install
@@ -148,7 +149,7 @@ Every package ships its guides in `docs/`:
 - [`@cuatoi/web-agent-mcp`](packages/web-agent-mcp/docs/README.md) — server configuration, the lifecycle and failure handling.
 - [`@cuatoi/web-agent-openapi`](packages/web-agent-openapi/docs/README.md) — sources, operations and responses.
 - [`@cuatoi/web-agent-charting`](packages/web-agent-charting/docs/README.md) — charts, import paths and the data source.
-- [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/docs/README.md) — dictation setup, agent voice, model download and selection, options and error codes.
+- [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/docs/README.md) — dictation setup, agent voice, live mode, model download and selection, options and error codes.
 - [`@cuatoi/web-agent-browser`](packages/web-agent-browser/docs/README.md) — the brand toolkit, the extension agents and the page tools.
 - `@cuatoi/web-agent-vfs` — [the package README](packages/web-agent-vfs/README.md) is the reference: the tools, the file tree, memory files and the backend interface. The package has no `docs/` folder.
 

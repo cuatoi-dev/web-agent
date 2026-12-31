@@ -47,5 +47,15 @@ declare global {
       spoken: Array<{ text: string; lang: string; rate: number; pitch: number; voiceName: string | null }>;
       cancels: number;
     };
+    /** live-mode.mock.spec.ts: every audio track getUserMedia returned, in order. */
+    __WA_LIVE_TRACKS__?: MediaStreamTrack[];
+    /** live-mode.mock.spec.ts: true makes the wrapped getUserMedia reject with NotAllowedError. */
+    __WA_DENY_MIC__?: boolean;
+    /** live-mode.mock.spec.ts: callbacks of the held mock-response timers. */
+    __WA_HELD_TIMERS__?: Array<() => void>;
+    /** live-mode.mock.spec.ts: after this is true the mock LLM answers at once. */
+    __WA_LIVE_RELEASED__?: boolean;
+    /** live-mode.mock.spec.ts: messages of every model call the mock LLM received. */
+    __WA_LIVE_REQS__?: Array<Array<{ role: string; text: string }>>;
   }
 }

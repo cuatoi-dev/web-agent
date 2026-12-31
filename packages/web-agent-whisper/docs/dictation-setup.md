@@ -188,6 +188,65 @@ If you replace the UI elements of `@cuatoi/web-agent-lit` with your own:
   `.wa-dictation-slot[data-state="listening"]`. The button has the attribute
   `data-attachment-provider="whisper-dictation"`.
 
+## Speed and model choice
+
+Whisper runs in a Web Worker in the browser. The time it needs for one piece of
+speech depends on the model, the computer and the number of threads.
+
+| Model | Files on disk | One thread, 3 to 8 s of speech | Four threads, 3 to 8 s of speech |
+|---|---|---|---|
+| `whisper-tiny.en` | 45 MB | 3.5 to 4.4 s | not measured |
+| `whisper-base.en` (default) | 81 MB | 7.2 to 8.7 s | 2.7 to 3.9 s |
+| `onnx-community/whisper-small.en` | 253 MB | not measured | not measured |
+| `onnx-community/whisper-base` (multilingual) | 81 MB | not measured | not measured |
+
+These times were measured on a Linux server with 12 CPU threads, with Chrome and
+`--whisper-dtype q8`. The size is the model folder, without the Silero file
+(2.3 MB) and the ONNX Runtime files. The first load of `whisper-base.en` on a cold
+page took about 4.3 s on the same computer.
+
+`whisper-base.en` is a good choice for English. `whisper-tiny.en` is faster and
+less accurate. The other models in the table use `--whisper`; see "Choose a
+model" above. For a multilingual model, also set `language` on the dictation
+provider.
+
+### Use more threads
+
+Whisper uses one thread by default. The browser gives it more threads only when
+the page is cross-origin isolated. Send these two response headers with the page
+and with every JavaScript file of the page, including the worker files:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+A page with `Cross-Origin-Embedder-Policy: require-corp` refuses a worker file that
+does not have the same header. If only the page has the headers, `crossOriginIsolated`
+is true but the workers do not start, and no text arrives.
+
+With the headers on the page and on every file, Whisper uses up to 4 threads, or
+half of the CPU threads rounded up when that is less.
+
+The headers can block third-party content on your page. A file from another origin
+loads only when its server sends `Cross-Origin-Resource-Policy: cross-origin`, or
+when your page requests it with `crossorigin` and the server allows your origin
+with `Access-Control-Allow-Origin`. Check the page after you add the headers.
+
+A test with `whisper-base.en` on the same computer and Live mode shows the effect.
+The test pressed the Live button after the models were loaded, and measured the
+time until the first text appeared in the input box. The first piece of speech
+ends about 5 seconds after the press.
+
+| Headers | `crossOriginIsolated` | Time to the first text |
+|---|---|---|
+| None | false | 14.0 s |
+| On the page and on every file | true | 7.3 s |
+| On the page only | true | No text |
+
+Live mode sends a piece of speech after the pause, so the speed decides when the
+text arrives. More threads make it arrive sooner.
+
 ## Common problems
 
 | What you see | Cause | What to do |

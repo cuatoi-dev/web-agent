@@ -38,6 +38,14 @@ from `@cuatoi/web-agent-whisper`. The speaker button starts off in each chat and
 turns the `say` tool on or off for that chat. See the
 [agent voice guide](../../packages/web-agent-whisper/docs/agent-voice.md).
 
+## Live mode
+
+Both panels also add `liveMode({ dictation, voice })` from
+`@cuatoi/web-agent-whisper`. One press on the round Live button starts a spoken
+conversation: the microphone opens, the agent voice turns on for the chat, and
+each piece of speech is sent after a pause. See the
+[live mode guide](../../packages/web-agent-whisper/docs/live-mode.md).
+
 ## Architecture
 
 - **SPA**: Lit 3 web components (`src/web`)

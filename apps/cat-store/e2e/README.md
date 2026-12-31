@@ -16,6 +16,12 @@ fixtures, and config live in this folder (`helpers.ts`, `fixtures/`, `../playwri
   `pnpm --filter @web-agent/cat-store copy-whisper-assets` (or `build`).
 - `agent-voice.mock.spec.ts` — agent voice wiring, speaker toggle states, and the
   six `say` scenarios using a fake `speechSynthesis` installed before page scripts run.
+- `live-mode.mock.spec.ts` — the seven Live mode tests: idle speech to one message,
+  two spoken messages queued behind a hand-typed one, hidden instructions in the
+  request only, the stop paths with the speaker restored, a slow model load,
+  microphone and model failures with Retry, and an offline check. It uses the
+  same `copy-whisper-assets` model files as `voice-dictation.mock.spec.ts` and
+  skips with a message that names `copy-assets` when they are missing.
 - Additional `*.mock.spec.ts` files cover sessions, themes, charts, MCP/OpenAPI tools, and layout.
 
 ## Running

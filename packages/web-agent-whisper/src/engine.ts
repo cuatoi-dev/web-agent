@@ -64,7 +64,11 @@ export function createWhisperEngine(
     if (worker) return worker;
     const w = createWorker();
     w.onmessage = (ev) => onMessage(ev.data);
-    w.onerror = (ev) => onMessage({ type: "error", kind: "load", message: ev.message || "worker failed" });
+    w.onerror = (ev) => {
+      // The error is handled here. Without this the browser also reports it as an uncaught error.
+      ev.preventDefault();
+      onMessage({ type: "error", kind: "load", message: ev.message || "worker failed" });
+    };
     worker = w;
     return w;
   }

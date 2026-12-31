@@ -37,7 +37,12 @@ export function createSpeechDetector(
     if (worker) return worker;
     const w = createWorker();
     w.onmessage = (ev) => onMessage(ev.data);
-    w.onerror = (ev) => onMessage({ type: "error", message: ev.message || "worker failed" });
+    w.onerror = (ev) => {
+      // The error is handled here. Without this the browser also reports it as an uncaught error,
+      // for example when dispose() stops a worker that is still loading its script.
+      ev.preventDefault();
+      onMessage({ type: "error", message: ev.message || "worker failed" });
+    };
     worker = w;
     return w;
   }

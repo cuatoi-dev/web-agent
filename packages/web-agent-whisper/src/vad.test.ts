@@ -40,8 +40,11 @@ describe("createSpeechDetector", () => {
   it("treats a worker error event as a load error", async () => {
     const s = setup();
     const a = s.det.ensureLoaded();
-    s.w.onerror?.({ message: "crashed" } as ErrorEvent);
+    const preventDefault = vi.fn();
+    s.w.onerror?.({ message: "crashed", preventDefault } as unknown as ErrorEvent);
     await expect(a).rejects.toThrow("crashed");
+    // A handled worker error must not also reach the page as an uncaught error.
+    expect(preventDefault).toHaveBeenCalledTimes(1);
   });
 
   it("sends a copy of the samples, also before the load is done", () => {

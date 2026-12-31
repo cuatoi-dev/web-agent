@@ -10,6 +10,9 @@ Voice dictation and agent speech for the web-agent chat composer.
 - **Agent voice (`agentVoice`)** — adds a speaker button and a `say` tool that
   speaks short updates with the browser's `speechSynthesis` engine and installed
   local voices only.
+- **Live mode (`liveMode`)** — adds a button for a spoken conversation. It uses
+  the dictation model and Silero speech detection, turns the agent voice on, and
+  adds short instructions for the agent. A pause sends what the user said.
 
 ## Install
 
@@ -79,6 +82,8 @@ The page must use HTTPS or `localhost`. If it sends a Content Security Policy,
   codes and exported names.
 - [Agent voice](docs/agent-voice.md) — the `say` tool, the speaker button,
   options, errors, voice selection and browser limits.
+- [Live voice conversation](docs/live-mode.md) — the button states, every option,
+  the pause send, stop cases, headphones, privacy and common problems.
 
 ## License
 
