@@ -29,7 +29,7 @@ from GitHub. It checks the size and sha256 hash of every file, then copies them
 into your folder. The cache folder is `.cache/web-agent/models` under your home
 folder. A second run uses the cache and makes no network request.
 
-The default model is `whisper-base.en`. The output holds about 83 MB:
+The default model is `whisper-base.en`. The output holds about 95 MB:
 
 | Folder | Contents |
 |---|---|
