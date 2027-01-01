@@ -24,18 +24,24 @@ files from your own web server. Copy them after each build:
 npx web-agent-whisper copy-assets ./dist/web-agent-whisper
 ```
 
-The command downloads the speech model from Hugging Face and the Silero file
-from GitHub. It checks the size and sha256 hash of every file, then copies them
-into your folder. The cache folder is `.cache/web-agent/models` under your home
-folder. A second run uses the cache and makes no network request.
+The command downloads the Whisper speech model and its tokenizer files from
+Hugging Face and the Silero file from GitHub. It also downloads the Kokoro
+speech model (`kokoro-v1.0`, about 326 MB) from GitHub and its three tokenizer
+and config files from Hugging Face. It copies the `af_heart` voice file from
+the installed `kokoro-js` package, so the voice needs no download. It checks
+the size and sha256 hash of every file, then copies them into your folder. The
+cache folder is `.cache/web-agent/models` under your home folder. A second run
+uses the cache and makes no network request.
 
-The default model is `whisper-base.en`. The output holds about 95 MB:
+The default models are `whisper-base.en` and `kokoro-v1.0`. The output holds
+about 421 MB:
 
 | Folder | Contents |
 |---|---|
 | `models/whisper-base.en/` | 12 model files of `whisper-base.en` |
 | `models/silero-vad/` | `silero_vad_v5.onnx` |
-| `models/models.json` | the chosen model, its type and its language setting |
+| `models/kokoro-v1.0/` | `kokoro-v1.0.onnx`, its three tokenizer and config files, and `voices/af_heart.bin` |
+| `models/models.json` | the chosen models, their types and the voice list |
 | `ort/` | `ort-wasm-simd-threaded.wasm` and `ort-wasm-simd-threaded.mjs` |
 
 The page reads `models/models.json` to find the model folder and its type. The
@@ -51,6 +57,10 @@ An option wins over its environment variable.
 |---|---|---|---|
 | `--whisper <model>` | `WEB_AGENT_WHISPER_MODEL` | `whisper-base.en` | The model to copy. See "Choose a model" below. |
 | `--whisper-dtype <type>` | — | `q8` | The ONNX type. Also `fp32`, `fp16`, `int8`, `uint8`, `q4` and `q4f16`. |
+| `--kokoro <model>` | `WEB_AGENT_KOKORO_MODEL` | `kokoro-v1.0` | The Kokoro model to copy. See "Choose a Kokoro model" below. |
+| `--kokoro-dtype <type>` | — | `fp32` | The Kokoro ONNX type. `kokoro-v1.0` supports `fp32` only; use `kokoro-82m-v1.0` for `fp16`, `q8`, `q4` and `q4f16`. |
+| `--kokoro-voices <list>` | — | `af_heart` | A comma-separated list of English voices (`af_`, `am_`, `bf_`, `bm_`). |
+| `--no-kokoro` | `WEB_AGENT_KOKORO=0` | — | Skip the Kokoro download and copy. `models.json` has no `kokoro` field. Do not combine it with another `--kokoro...` option. |
 | `--models <dir>` | `WEB_AGENT_MODELS_DIR` | — | Take every model from this folder. Never use the network. |
 | `--offline` | `WEB_AGENT_OFFLINE=1` or `HF_HUB_OFFLINE=1` | — | Use the cache only. Never use the network. |
 | — | `WEB_AGENT_CACHE_DIR` | `.cache/web-agent/models` under your home folder | The cache folder. |
@@ -76,6 +86,38 @@ For a local model folder, the command looks for the Silero file in this order:
 `<folder>/../silero-vad/silero_vad_v5.onnx`, the cache, then a download. In
 offline mode it does not download.
 
+### Choose a Kokoro model
+
+`--kokoro` accepts three kinds of value:
+
+1. A short name from the manifest: `kokoro-v1.0` (the default, `fp32` only) or
+   `kokoro-82m-v1.0` (all types). Each one is pinned, and every size and sha256
+   hash is in the manifest.
+2. Any Hugging Face repository in the Kokoro ONNX layout: `<owner>/<name>` or
+   `<owner>/<name>@<branch, tag or commit>`. The command needs
+   `onnx/model<suffix>.onnx` and the three files `config.json`,
+   `tokenizer.json` and `tokenizer_config.json`.
+3. A local folder. The value must start with `/`, `./`, `../` or a drive letter.
+   The folder must contain the three JSON files and `onnx/model<suffix>.onnx`,
+   or a single `*.onnx` file directly in the folder. The command checks that
+   the required files exist, but it does not check their hashes. It prints
+   `local model, hashes not checked`.
+
+Kokoro uses English voices only. A voice name starts with `af_`, `am_`, `bf_`
+or `bm_` and continues with lowercase letters, for example `af_heart` or
+`bm_george`. `kokoro-js` 1.2.1 contains all 28 English voices, so a voice from
+`kokoro-js` needs no download. When a voice file is in the model folder or the
+repository, the command copies that file instead. The command stops when it
+cannot find a voice.
+
+`models.json` stores the sha256 hash of the copied model file. The page uses
+that hash as the model version.
+
+Use `--no-kokoro` to skip Kokoro completely. The command makes no Kokoro
+request, copies no Kokoro file, and writes no `kokoro` field in `models.json`.
+Set `WEB_AGENT_KOKORO=0` for the same result. A `--kokoro...` option on the
+command line wins over `WEB_AGENT_KOKORO=0`.
+
 ### Copy a folder for a machine with no network
 
 On a machine with a network, fill a folder:
@@ -96,6 +138,43 @@ npx web-agent-whisper copy-assets ./dist/web-agent-whisper --models ./models-pac
 
 `--models` checks the size and sha256 hash of a pinned model. For any other
 model, it checks only that the required files exist and says so.
+
+A `--models` folder must contain the Kokoro files by default. It holds them in
+`<dir>/kokoro-v1.0/`. When the Kokoro files are missing, the command stops, and
+the message ends with "Add the Kokoro files, or pass --no-kokoro." Pass
+`--no-kokoro` to use a folder that has no Kokoro files.
+
+The folder has this layout:
+
+```text
+models-pack/
+  index.json
+  whisper-base.en/
+    config.json
+    generation_config.json
+    preprocessor_config.json
+    tokenizer.json
+    tokenizer_config.json
+    vocab.json
+    merges.txt
+    added_tokens.json
+    normalizer.json
+    special_tokens_map.json
+    onnx/
+      encoder_model_quantized.onnx
+      decoder_model_merged_quantized.onnx
+  silero-vad/
+    silero_vad_v5.onnx
+  kokoro-v1.0/
+    kokoro-v1.0.onnx
+    config.json
+    tokenizer.json
+    tokenizer_config.json
+    # voices/<voice>.bin only when the voice is not in kokoro-js
+```
+
+`kokoro-js` 1.2.1 contains all 28 English voices, so a voice file is only
+required under `--models <dir>` when it is not in `kokoro-js`.
 
 ## 3. Add the microphone button
 

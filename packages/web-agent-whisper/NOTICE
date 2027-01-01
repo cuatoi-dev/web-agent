@@ -16,6 +16,18 @@ bundled in this package):
    The copy-assets command copies ort-wasm-simd-threaded.wasm and
    ort-wasm-simd-threaded.mjs from this package to the host's web server.
 
+3. kokoro-js (version 1.2.1)
+   Source:  https://github.com/hexgrad/kokoro
+   License: Apache License, Version 2.0
+   The copy-assets command copies requested English voice files from
+   kokoro-js's voices directory to the host's web server.
+
+4. phonemizer (version 1.2.1, transitive dependency of kokoro-js) with eSpeak NG
+   Source:  https://github.com/xenova/phonemizer.js
+            https://github.com/espeak-ng/espeak-ng
+   License: phonemizer wrapper: Apache License, Version 2.0;
+            embedded eSpeak NG: GNU General Public License, Version 3.0 (GPL-3.0).
+
 Model files
 -----------
 
@@ -40,6 +52,11 @@ size and sha256 hash.
    License: MIT License
 
    Copyright (c) Silero Team
+
+4. Kokoro TTS model weights (kokoro-v1.0.onnx and onnx-community/Kokoro-82M-v1.0-ONNX)
+   Source:  https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
+            https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+   License: Apache License, Version 2.0
 
 The MIT License text below applies to items 2 and 3:
 

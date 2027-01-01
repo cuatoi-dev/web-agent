@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { copyAssets, downloadModels, ORT_FILES, resolveOrtDist } from "./copy-assets.mjs";
+import { copyAssets, downloadModels, ORT_FILES, resolveKokoroVoicesDir, resolveOrtDist } from "./copy-assets.mjs";
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), "copy-assets.mjs");
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -135,7 +135,7 @@ test("copyAssets with an empty cache downloads base.en + Silero, copies ORT file
     const dest = path.join(tmp(), "out");
     const logs = [];
     const out = await copyAssets({
-      dest, ortDist: fakeOrt(), cacheDir, manifest: makeManifest(srv.url),
+      dest, ortDist: fakeOrt(), cacheDir, manifest: makeManifest(srv.url), noKokoro: true,
       env: { HF_ENDPOINT: srv.url }, offline: false, log: (l) => logs.push(l),
     });
     for (const rel of Object.keys(FILES)) {
@@ -169,13 +169,13 @@ test("a second run makes 0 network requests, online and offline", async () => {
     const cacheDir = tmp();
     const manifest = makeManifest(srv.url);
     await copyAssets({
-      dest: path.join(tmp(), "out1"), ortDist: fakeOrt(), cacheDir, manifest,
+      dest: path.join(tmp(), "out1"), ortDist: fakeOrt(), cacheDir, manifest, noKokoro: true,
       env: { HF_ENDPOINT: srv.url }, offline: false,
     });
     const before = srv.requests.length;
     const count = countingFetch();
     await copyAssets({
-      dest: path.join(tmp(), "out2"), ortDist: fakeOrt(), cacheDir, manifest,
+      dest: path.join(tmp(), "out2"), ortDist: fakeOrt(), cacheDir, manifest, noKokoro: true,
       env: { HF_ENDPOINT: srv.url }, offline: false, fetchFn: count.fn,
     });
     assert.equal(count.calls(), 0);
@@ -183,7 +183,7 @@ test("a second run makes 0 network requests, online and offline", async () => {
 
     const nf = neverFetch();
     await copyAssets({
-      dest: path.join(tmp(), "out3"), ortDist: fakeOrt(), cacheDir, manifest,
+      dest: path.join(tmp(), "out3"), ortDist: fakeOrt(), cacheDir, manifest, noKokoro: true,
       env: { HF_ENDPOINT: srv.url }, offline: true, fetchFn: nf.fn,
     });
     assert.equal(nf.calls(), 0);
@@ -200,7 +200,7 @@ test("offline with an empty cache lists every missing file and leaves dest untou
     let caught = null;
     try {
       await copyAssets({
-        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest: makeManifest(srv.url),
+        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest: makeManifest(srv.url), noKokoro: true,
         env: { HF_ENDPOINT: srv.url }, offline: true, fetchFn: nf.fn,
       });
     } catch (e) {
@@ -229,7 +229,7 @@ test("a corrupt download stops, names the file, and leaves dest untouched", asyn
     let caught = null;
     try {
       await copyAssets({
-        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest: makeManifest(srv.url),
+        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest: makeManifest(srv.url), noKokoro: true,
         env: { HF_ENDPOINT: srv.url }, offline: false,
       });
     } catch (e) {
@@ -265,7 +265,7 @@ test("a local model folder copies required files with 0 requests and a content-n
     const logs = [];
     const nf = neverFetch();
     await copyAssets({
-      dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest: makeManifest(srv.url),
+      dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest: makeManifest(srv.url), noKokoro: true,
       whisper: modelDir, env: {}, offline: true, fetchFn: nf.fn, log: (l) => logs.push(l),
     });
     assert.equal(nf.calls(), 0);
@@ -288,7 +288,7 @@ test("downloadModels writes a portable folder and copyAssets --models works offl
     const manifest = makeManifest(srv.url);
     const modelsDir = path.join(tmp(), "models-pack");
     await downloadModels({
-      dest: modelsDir, whisper: "tiny-q8", cacheDir, manifest,
+      dest: modelsDir, whisper: "tiny-q8", cacheDir, manifest, noKokoro: true,
       env: { HF_ENDPOINT: srv.url }, offline: false,
     });
     for (const rel of Object.keys(FILES)) {
@@ -305,7 +305,7 @@ test("downloadModels writes a portable folder and copyAssets --models works offl
     const dest = path.join(tmp(), "out");
     const logs = [];
     await copyAssets({
-      dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir,
+      dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir, noKokoro: true,
       env: {}, offline: true, fetchFn: nf.fn, log: (l) => logs.push(l),
     });
     assert.equal(nf.calls(), 0);
@@ -330,7 +330,7 @@ test("an old whisper-tiny.en folder in dest is reported and kept", async () => {
 
     const logs = [];
     await copyAssets({
-      dest, ortDist: fakeOrt(), cacheDir, manifest, env: { HF_ENDPOINT: srv.url },
+      dest, ortDist: fakeOrt(), cacheDir, manifest, noKokoro: true, env: { HF_ENDPOINT: srv.url },
       offline: false, log: (l) => logs.push(l),
     });
     assert.ok(logs.includes("not used any more: whisper-tiny.en, 5"), logs.join("\n"));
@@ -345,13 +345,13 @@ test("a missing onnxruntime-web file throws naming it before writing to dest", a
   try {
     const cacheDir = tmp();
     await copyAssets({
-      dest: path.join(tmp(), "seed"), ortDist: fakeOrt(), cacheDir, manifest: makeManifest(srv.url),
+      dest: path.join(tmp(), "seed"), ortDist: fakeOrt(), cacheDir, manifest: makeManifest(srv.url), noKokoro: true,
       env: { HF_ENDPOINT: srv.url }, offline: false,
     });
     const dest = path.join(tmp(), "never-created");
     await assert.rejects(
       copyAssets({
-        dest, ortDist: fakeOrt([ORT_FILES[0]]), cacheDir, manifest: makeManifest(srv.url),
+        dest, ortDist: fakeOrt([ORT_FILES[0]]), cacheDir, manifest: makeManifest(srv.url), noKokoro: true,
         env: { HF_ENDPOINT: srv.url }, offline: false,
       }),
       /onnxruntime-web file missing/,
@@ -438,7 +438,7 @@ for (const bad of [
     let caught = null;
     try {
       await copyAssets({
-        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir,
+        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir, noKokoro: true,
         whisper: "acme/repo", env: {}, offline: true, fetchFn: nf.fn,
       });
     } catch (e) {
@@ -457,7 +457,7 @@ for (const bad of [
 async function seedRepoCache(srv, root, manifest) {
   const cacheDir = path.join(root, "a", "cache");
   await copyAssets({
-    dest: path.join(root, "seed"), ortDist: fakeOrt(), cacheDir, manifest,
+    dest: path.join(root, "seed"), ortDist: fakeOrt(), cacheDir, manifest, noKokoro: true,
     whisper: "acme/repo", env: { HF_ENDPOINT: srv.url }, offline: false,
   });
   const folderName = `acme-repo-${COMMIT.slice(0, 8)}`;
@@ -508,7 +508,7 @@ for (const mutate of [
       let caught = null;
       try {
         await copyAssets({
-          dest, ortDist: fakeOrt(), cacheDir: cache.cacheDir, manifest,
+          dest, ortDist: fakeOrt(), cacheDir: cache.cacheDir, manifest, noKokoro: true,
           whisper: "acme/repo", env: { HF_ENDPOINT: srv.url }, offline: true, fetchFn: nf.fn,
         });
       } catch (e) {
@@ -535,7 +535,7 @@ test("copyAssets online resolves a model again when the cache notes are bad", as
     const dest = path.join(root, "dest", "out");
     const count = countingFetch();
     await copyAssets({
-      dest, ortDist: fakeOrt(), cacheDir: cache.cacheDir, manifest,
+      dest, ortDist: fakeOrt(), cacheDir: cache.cacheDir, manifest, noKokoro: true,
       whisper: "acme/repo", env: { HF_ENDPOINT: srv.url }, offline: false, fetchFn: count.fn,
     });
     assert.ok(count.calls() > 0);
@@ -562,7 +562,7 @@ test("copyAssets stops on a '..' file path from the Hugging Face file list", asy
     let caught = null;
     try {
       await copyAssets({
-        dest, ortDist: fakeOrt(), cacheDir, manifest,
+        dest, ortDist: fakeOrt(), cacheDir, manifest, noKokoro: true,
         whisper: "acme/repo", env: { HF_ENDPOINT: srv.url }, offline: false,
       });
     } catch (e) {
@@ -582,4 +582,236 @@ test("copyAssets stops on a '..' file path from the Hugging Face file list", asy
 test("resolveOrtDist finds the installed runtime files", () => {
   const d = resolveOrtDist();
   for (const f of ORT_FILES) assert.ok(fs.existsSync(path.join(d, f)), f);
+});
+
+// --- Kokoro ---
+
+const KOKORO_FILES = {
+  "kokoro-v1.0.onnx": Buffer.from("kokoro-fp32-weights"),
+  "tokenizer.json": Buffer.from('{"tok":1}'),
+  "tokenizer_config.json": Buffer.from('{"cfg":1}'),
+  "config.json": Buffer.from('{"model_type":"kokoro"}'),
+};
+
+function makeFullManifest(hfUrl, ghUrl) {
+  const m = makeManifest(hfUrl);
+  m.defaultKokoro = "kokoro-v1.0";
+  m.kokoro = {
+    "kokoro-v1.0": {
+      dtype: "fp32",
+      modelFile: "kokoro-v1.0.onnx",
+      files: Object.entries(KOKORO_FILES).map(([p, b]) => (
+        p === "kokoro-v1.0.onnx"
+          ? { path: p, source: `${ghUrl}/gh/${p}`, bytes: b.length, sha256: sha256(b) }
+          : { path: p, repo: "acme/kokoro", commit: COMMIT, bytes: b.length, sha256: sha256(b) }
+      )),
+    },
+  };
+  return m;
+}
+
+function fakeKokoroVoices(names = ["af_heart", "bm_george"]) {
+  const d = tmp();
+  for (const n of names) fs.writeFileSync(path.join(d, `${n}.bin`), Buffer.from(`voice-${n}`));
+  return d;
+}
+
+async function startFullServer() {
+  const requests = [];
+  const server = http.createServer((req, res) => {
+    requests.push(req.url);
+    if (req.url === "/silero.onnx") {
+      res.writeHead(200);
+      res.end(VAD);
+      return;
+    }
+    if (req.url === "/gh/kokoro-v1.0.onnx") {
+      res.writeHead(200);
+      res.end(KOKORO_FILES["kokoro-v1.0.onnx"]);
+      return;
+    }
+    const kk = /^\/acme\/kokoro\/resolve\/[^/]+\/(.+)$/.exec(req.url);
+    if (kk) {
+      const body = KOKORO_FILES[kk[1]];
+      if (!body) { res.writeHead(404); res.end("not found"); return; }
+      res.writeHead(200);
+      res.end(body);
+      return;
+    }
+    const tiny = /^\/acme\/tiny\/resolve\/[^/]+\/(.+)$/.exec(req.url);
+    if (tiny) {
+      const body = FILES[tiny[1]];
+      if (!body) { res.writeHead(404); res.end("not found"); return; }
+      res.writeHead(200);
+      res.end(body);
+      return;
+    }
+    res.writeHead(404);
+    res.end("not found");
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  return { url, requests, close: () => new Promise((r) => server.close(r)) };
+}
+
+test("copyAssets includes Kokoro by default, omits stale log for it, and writes models.json.kokoro", async () => {
+  const srv = await startFullServer();
+  try {
+    const manifest = makeFullManifest(srv.url, srv.url);
+    const cacheDir = tmp();
+    const dest = path.join(tmp(), "out");
+    const logs = [];
+    const voicesDir = fakeKokoroVoices();
+    await copyAssets({
+      dest, ortDist: fakeOrt(), cacheDir, manifest, kokoroVoices: "af_heart,bm_george",
+      kokoroVoicesDir: voicesDir, env: { HF_ENDPOINT: srv.url }, offline: false, log: (l) => logs.push(l),
+    });
+    const mj = JSON.parse(fs.readFileSync(path.join(dest, "models", "models.json"), "utf8"));
+    assert.deepEqual(mj.kokoro, {
+      dir: "kokoro-v1.0",
+      file: "kokoro-v1.0.onnx",
+      sha256: sha256(KOKORO_FILES["kokoro-v1.0.onnx"]),
+      voices: ["af_heart", "bm_george"],
+    });
+    assert.ok(fs.existsSync(path.join(dest, "models", "kokoro-v1.0", "voices", "af_heart.bin")));
+    assert.ok(fs.existsSync(path.join(dest, "models", "kokoro-v1.0", "voices", "bm_george.bin")));
+    for (const rel of Object.keys(KOKORO_FILES)) {
+      assert.deepEqual(fs.readFileSync(path.join(dest, "models", "kokoro-v1.0", rel)), KOKORO_FILES[rel], rel);
+    }
+    assert.deepEqual(logs, []);
+
+    // Offline with an empty cache lists missing files of Whisper, Silero and Kokoro together.
+    let err = null;
+    try {
+      await copyAssets({
+        dest: path.join(tmp(), "never"), ortDist: fakeOrt(), cacheDir: tmp(), manifest,
+        kokoroVoicesDir: voicesDir, env: { HF_ENDPOINT: srv.url }, offline: true, fetchFn: neverFetch().fn,
+      });
+    } catch (e) { err = e; }
+    assert.ok(err);
+    assert.ok(err.message.includes("tiny-q8/config.json"));
+    assert.ok(err.message.includes("silero-vad/silero_vad_v5.onnx"));
+    assert.ok(err.message.includes("kokoro-v1.0/kokoro-v1.0.onnx"));
+
+    // downloadModels packs Kokoro without copying kokoro-js voices, and copyAssets --models works offline.
+    const packDir = path.join(tmp(), "pack");
+    await downloadModels({
+      dest: packDir, cacheDir, manifest, kokoroVoices: "af_heart,bm_george",
+      kokoroVoicesDir: voicesDir, env: { HF_ENDPOINT: srv.url }, offline: false,
+    });
+    assert.equal(fs.existsSync(path.join(packDir, "kokoro-v1.0", "voices")), false);
+    const idx = JSON.parse(fs.readFileSync(path.join(packDir, "index.json"), "utf8"));
+    assert.equal(idx.kokoro.folder, "kokoro-v1.0");
+    assert.deepEqual(idx.kokoro.voices, ["af_heart", "bm_george"]);
+
+    const offlineDest = path.join(tmp(), "offline-out");
+    const nf = neverFetch();
+    await copyAssets({
+      dest: offlineDest, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir: packDir,
+      kokoroVoices: "af_heart,bm_george", kokoroVoicesDir: voicesDir, env: {}, offline: true, fetchFn: nf.fn,
+    });
+    assert.equal(nf.calls(), 0);
+    assert.ok(fs.existsSync(path.join(offlineDest, "models", "kokoro-v1.0", "voices", "bm_george.bin")));
+  } finally {
+    await srv.close();
+  }
+});
+
+test("copyAssets --models without Kokoro files stops with the hint, and --no-kokoro works", async () => {
+  const srv = await startFullServer();
+  try {
+    const manifest = makeFullManifest(srv.url, srv.url);
+    const modelsDir = path.join(tmp(), "pack");
+    writeDir(path.join(modelsDir, "tiny-q8"), FILES);
+    writeDir(path.join(modelsDir, "silero-vad"), { "silero_vad_v5.onnx": VAD });
+    const voicesDir = fakeKokoroVoices();
+    const nf = neverFetch();
+    const dest = path.join(tmp(), "never-created");
+    let caught = null;
+    try {
+      await copyAssets({
+        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir,
+        kokoroVoicesDir: voicesDir, env: {}, offline: true, fetchFn: nf.fn,
+      });
+    } catch (e) { caught = e; }
+    assert.ok(caught, "expected copyAssets to stop");
+    assert.ok(caught.message.endsWith("Add the Kokoro files, or pass --no-kokoro."), caught.message);
+    assert.equal(nf.calls(), 0);
+    assert.equal(fs.existsSync(dest), false);
+
+    // A Kokoro folder that misses one required file gives the same hint.
+    writeDir(path.join(modelsDir, "kokoro-v1.0"), {
+      "kokoro-v1.0.onnx": KOKORO_FILES["kokoro-v1.0.onnx"],
+      "tokenizer.json": KOKORO_FILES["tokenizer.json"],
+      "tokenizer_config.json": KOKORO_FILES["tokenizer_config.json"],
+    });
+    let caught2 = null;
+    try {
+      await copyAssets({
+        dest, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir,
+        kokoroVoicesDir: voicesDir, env: {}, offline: true, fetchFn: nf.fn,
+      });
+    } catch (e) { caught2 = e; }
+    assert.ok(caught2, "expected copyAssets to stop");
+    assert.match(caught2.message, /config\.json/);
+    assert.ok(caught2.message.endsWith("Add the Kokoro files, or pass --no-kokoro."), caught2.message);
+
+    // With --no-kokoro the same folder without Kokoro files works.
+    fs.rmSync(path.join(modelsDir, "kokoro-v1.0"), { recursive: true, force: true });
+    const out = path.join(tmp(), "out");
+    await copyAssets({
+      dest: out, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir,
+      noKokoro: true, env: {}, offline: true, fetchFn: nf.fn,
+    });
+    const mj = JSON.parse(fs.readFileSync(path.join(out, "models", "models.json"), "utf8"));
+    assert.equal(mj.kokoro, undefined);
+    assert.equal(fs.existsSync(path.join(out, "models", "kokoro-v1.0")), false);
+    assert.equal(nf.calls(), 0);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("CLI: --no-kokoro conflicts, empty voices, unknown voice, and WEB_AGENT_KOKORO=0 precedence", () => {
+  const baseEnv = { ...process.env, WEB_AGENT_CACHE_DIR: tmp() };
+  const conflict = spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--no-kokoro", "--kokoro", "x"], {
+    encoding: "utf8", env: baseEnv,
+  });
+  assert.equal(conflict.status, 2);
+  assert.match(conflict.stderr, /--no-kokoro/);
+
+  const noVal = spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--kokoro"], {
+    encoding: "utf8", env: baseEnv,
+  });
+  assert.equal(noVal.status, 2);
+
+  const emptyVoices = spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--kokoro-voices", ""], {
+    encoding: "utf8", env: { ...baseEnv, WEB_AGENT_OFFLINE: "1" },
+  });
+  assert.equal(emptyVoices.status, 2);
+
+  const badVoice = spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--kokoro-voices", "jf_alpha"], {
+    encoding: "utf8", env: { ...baseEnv, WEB_AGENT_OFFLINE: "1" },
+  });
+  assert.equal(badVoice.status, 1);
+  assert.match(badVoice.stderr, /jf_alpha/);
+
+  // WEB_AGENT_KOKORO=0 omits Kokoro from the offline missing list; --kokoro-voices overrides it back on.
+  const offByEnv = spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--offline"], {
+    encoding: "utf8", env: { ...baseEnv, WEB_AGENT_KOKORO: "0" },
+  });
+  assert.equal(offByEnv.status, 1);
+  assert.ok(!offByEnv.stderr.includes("kokoro-v1.0"));
+
+  const overridden = spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--offline", "--kokoro-voices", "af_heart"], {
+    encoding: "utf8", env: { ...baseEnv, WEB_AGENT_KOKORO: "0" },
+  });
+  assert.equal(overridden.status, 1);
+  assert.ok(overridden.stderr.includes("kokoro-v1.0/kokoro-v1.0.onnx"));
+});
+
+test("resolveKokoroVoicesDir finds the installed kokoro-js voice files", () => {
+  const d = resolveKokoroVoicesDir();
+  assert.ok(fs.existsSync(path.join(d, "af_heart.bin")));
+  assert.ok(fs.existsSync(path.join(d, "bm_george.bin")));
 });

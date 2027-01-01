@@ -6,9 +6,9 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import {
-  availableDtypesInFiles, detectMultilingual, dtypeSuffix, findLocalModelDir,
-  isLocalSpec, parseRepoSpec, resolveAndPrepareVad, resolveAndPrepareWhisper,
-  safeFetchWithToken, safeFolderName, SUPPORTED_DTYPES, validateDtype, verifyFileHash, walkFiles,
+  availableDtypesInFiles, availableKokoroDtypesInFiles, detectMultilingual, dtypeSuffix, findLocalModelDir,
+  isLocalSpec, parseKokoroVoices, parseRepoSpec, resolveAndPrepareVad, resolveAndPrepareWhisper,
+  resolveKokoro, safeFetchWithToken, safeFolderName, SUPPORTED_DTYPES, validateDtype, verifyFileHash, walkFiles,
 } from "./model-store.mjs";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -676,3 +676,313 @@ test("safeFetchWithToken follows manual redirects and gates the Authorization he
     await srvB.close();
   }
 });
+
+// --- Kokoro ---
+
+const KOKORO_FILES = {
+  "kokoro-v1.0.onnx": Buffer.from("kokoro-fp32-weights"),
+  "tokenizer.json": Buffer.from('{"tok":1}'),
+  "tokenizer_config.json": Buffer.from('{"cfg":1}'),
+  "config.json": Buffer.from('{"model_type":"kokoro"}'),
+};
+const KOKORO_REPO_FILES = {
+  "config.json": Buffer.from('{"model_type":"kokoro"}'),
+  "tokenizer.json": Buffer.from('{"tok":1}'),
+  "tokenizer_config.json": Buffer.from('{"cfg":1}'),
+  "onnx/model.onnx": Buffer.from("kokoro-repo-fp32"),
+  "onnx/model_quantized.onnx": Buffer.from("kokoro-repo-q8"),
+  "onnx/model_quantized.onnx_data": Buffer.from("kokoro-repo-q8-data"),
+  "voices/af_heart.bin": Buffer.from("repo-af-heart"),
+};
+
+function makeFakeVoicesDir(names = ["af_heart", "bm_george"]) {
+  const dir = tmp();
+  for (const n of names) fs.writeFileSync(path.join(dir, `${n}.bin`), Buffer.from(`pkg-${n}`));
+  return dir;
+}
+
+function makeKokoroManifest(ghBase, hfBase) {
+  const m = makeManifest(hfBase);
+  m.defaultKokoro = "kokoro-v1.0";
+  m.kokoro = {
+    "kokoro-v1.0": {
+      dtype: "fp32",
+      modelFile: "kokoro-v1.0.onnx",
+      files: Object.entries(KOKORO_FILES).map(([p, b]) => (
+        p === "kokoro-v1.0.onnx"
+          ? { path: p, source: `${ghBase}/release/${p}`, bytes: b.length, sha256: sha256(b) }
+          : { path: p, repo: "acme/kokoro-repo", commit: COMMIT, bytes: b.length, sha256: sha256(b) }
+      )),
+    },
+    "kokoro-82m-v1.0": {
+      repo: "acme/kokoro-repo",
+      commit: COMMIT,
+      dtype: "fp32",
+      modelFile: "onnx/model.onnx",
+      files: ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model.onnx"].map((p) => ({
+        path: p, bytes: KOKORO_REPO_FILES[p].length, sha256: sha256(KOKORO_REPO_FILES[p]),
+      })),
+    },
+  };
+  return m;
+}
+
+test("parseKokoroVoices validates prefix, deduplicates in order, and rejects empty", () => {
+  assert.deepEqual(parseKokoroVoices("af_heart, bm_george, af_heart"), ["af_heart", "bm_george"]);
+  assert.throws(
+    () => parseKokoroVoices("jf_alpha"),
+    /voice jf_alpha is not supported: kokoro-js speaks English voices only \(af_, am_, bf_, bm_\)/,
+  );
+  assert.throws(
+    () => parseKokoroVoices(" , "),
+    (e) => e.isUsageError === true && /empty voice list/.test(e.message),
+  );
+});
+
+test("resolveKokoro default follows GitHub redirect without sending HF_TOKEN", async () => {
+  const cdnSrv = await startServer((req, res) => {
+    res.writeHead(200);
+    res.end(KOKORO_FILES["kokoro-v1.0.onnx"]);
+  });
+  const ghSrv = await startServer((req, res) => {
+    if (req.url === "/release/kokoro-v1.0.onnx") {
+      res.writeHead(302, { location: `${cdnSrv.url}/asset/kokoro-v1.0.onnx` });
+      res.end();
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  const hfSrv = await startServer(hfHandler({ repo: "acme/kokoro-repo", files: KOKORO_FILES }));
+  try {
+    const manifest = makeKokoroManifest(ghSrv.url, hfSrv.url);
+    const voicesDir = makeFakeVoicesDir(["af_heart", "bm_george"]);
+    const res = await resolveKokoro({
+      spec: "kokoro-v1.0", dtype: "fp32", voices: "af_heart,bm_george", manifest,
+      cacheDir: tmp(), endpoint: hfSrv.url, token: "hf_secret_tok",
+      kokoroVoicesDir: voicesDir, offline: false, log: () => undefined,
+    });
+    assert.equal(res.folderName, "kokoro-v1.0");
+    assert.equal(res.modelFile, "kokoro-v1.0.onnx");
+    assert.equal(res.sha256, sha256(KOKORO_FILES["kokoro-v1.0.onnx"]));
+    assert.deepEqual(res.voices, ["af_heart", "bm_george"]);
+    assert.ok(res.voiceFiles.every((vf) => vf.fromPackage));
+    assert.equal(ghSrv.requests[0].auth, undefined);
+    assert.equal(cdnSrv.requests[0].auth, undefined);
+    assert.ok(hfSrv.requests.every((r) => r.auth === "Bearer hf_secret_tok"));
+  } finally {
+    await ghSrv.close();
+    await cdnSrv.close();
+    await hfSrv.close();
+  }
+});
+
+test("resolveKokoro refuses non-fp32 on kokoro-v1.0 and uses pinned commit on kokoro-82m-v1.0 q8", async () => {
+  const hfSrv = await startServer(hfHandler({ repo: "acme/kokoro-repo", files: KOKORO_REPO_FILES }));
+  try {
+    const manifest = makeKokoroManifest("http://127.0.0.1:9", hfSrv.url);
+    await assert.rejects(
+      resolveKokoro({
+        spec: "kokoro-v1.0", dtype: "q8", manifest, cacheDir: tmp(),
+        endpoint: hfSrv.url, kokoroVoicesDir: makeFakeVoicesDir(), offline: false,
+      }),
+      /kokoro-v1\.0 has type fp32 only\. Use --kokoro kokoro-82m-v1\.0 for other types/,
+    );
+    const cacheDir = tmp();
+    const res = await resolveKokoro({
+      spec: "kokoro-82m-v1.0", dtype: "q8", voices: "af_heart,bm_george", manifest, cacheDir,
+      endpoint: hfSrv.url, kokoroVoicesDir: makeFakeVoicesDir(), offline: false, log: () => undefined,
+    });
+    assert.equal(res.modelFile, "onnx/model_quantized.onnx");
+    assert.ok(res.files.includes("onnx/model_quantized.onnx_data"));
+    assert.equal(res.commit, COMMIT);
+    // Must not call /revision/ when pinned commit is known.
+    assert.ok(hfSrv.requests.every((r) => !r.url.includes("/revision/")));
+    assert.equal(res.voiceFiles.find((v) => v.voice === "af_heart").fromPackage, false);
+    assert.equal(res.voiceFiles.find((v) => v.voice === "bm_george").fromPackage, true);
+  } finally {
+    await hfSrv.close();
+  }
+});
+
+test("resolveKokoro local folder: onnx/model.onnx, single top-level onnx, two onnx error, missing config error", async () => {
+  const voicesDir = makeFakeVoicesDir(["af_heart"]);
+  const manifest = makeKokoroManifest("http://127.0.0.1:9", "http://127.0.0.1:9");
+
+  const d1 = tmp();
+  writeDir(d1, {
+    "config.json": Buffer.from("{}"),
+    "tokenizer.json": Buffer.from("{}"),
+    "tokenizer_config.json": Buffer.from("{}"),
+    "onnx/model.onnx": Buffer.from("m1"),
+    "onnx/model.onnx_data": Buffer.from("m1d"),
+  });
+  const logs1 = [];
+  const r1 = await resolveKokoro({
+    spec: d1, dtype: "fp32", manifest, cacheDir: tmp(), endpoint: "http://127.0.0.1:9",
+    kokoroVoicesDir: voicesDir, offline: true, fetchFn: noFetch().fn, log: (l) => logs1.push(l),
+  });
+  assert.equal(r1.modelFile, "onnx/model.onnx");
+  assert.ok(r1.files.includes("onnx/model.onnx_data"));
+  assert.equal(r1.sha256, sha256(Buffer.from("m1")));
+  assert.ok(logs1.includes("local model, hashes not checked"));
+
+  const d2 = tmp();
+  writeDir(d2, {
+    "config.json": Buffer.from("{}"),
+    "tokenizer.json": Buffer.from("{}"),
+    "tokenizer_config.json": Buffer.from("{}"),
+    "custom.onnx": Buffer.from("m2"),
+  });
+  const r2 = await resolveKokoro({
+    spec: d2, dtype: "fp32", manifest, cacheDir: tmp(), endpoint: "http://127.0.0.1:9",
+    kokoroVoicesDir: voicesDir, offline: true, fetchFn: noFetch().fn, log: () => undefined,
+  });
+  assert.equal(r2.modelFile, "custom.onnx");
+
+  const dTwo = tmp();
+  writeDir(dTwo, {
+    "config.json": Buffer.from("{}"),
+    "tokenizer.json": Buffer.from("{}"),
+    "tokenizer_config.json": Buffer.from("{}"),
+    "a.onnx": Buffer.from("a"),
+    "b.onnx": Buffer.from("b"),
+  });
+  await assert.rejects(
+    resolveKokoro({
+      spec: dTwo, dtype: "fp32", manifest, cacheDir: tmp(), endpoint: "http://127.0.0.1:9",
+      kokoroVoicesDir: voicesDir, offline: true, fetchFn: noFetch().fn,
+    }),
+    /a\.onnx.*b\.onnx/,
+  );
+
+  const dMiss = tmp();
+  writeDir(dMiss, { "config.json": Buffer.from("{}"), "custom.onnx": Buffer.from("m") });
+  await assert.rejects(
+    resolveKokoro({
+      spec: dMiss, dtype: "fp32", manifest, cacheDir: tmp(), endpoint: "http://127.0.0.1:9",
+      kokoroVoicesDir: voicesDir, offline: true, fetchFn: noFetch().fn,
+    }),
+    /tokenizer\.json/,
+  );
+});
+
+test("resolveKokoro stops on missing voice in both repo/local and package", async () => {
+  const manifest = makeKokoroManifest("http://127.0.0.1:9", "http://127.0.0.1:9");
+  const d = tmp();
+  writeDir(d, {
+    "config.json": Buffer.from("{}"),
+    "tokenizer.json": Buffer.from("{}"),
+    "tokenizer_config.json": Buffer.from("{}"),
+    "custom.onnx": Buffer.from("m"),
+  });
+  await assert.rejects(
+    resolveKokoro({
+      spec: d, dtype: "fp32", voices: "af_nope", manifest, cacheDir: tmp(),
+      endpoint: "http://127.0.0.1:9", kokoroVoicesDir: makeFakeVoicesDir(["af_heart"]), offline: true,
+    }),
+    /af_nope.*af_heart/,
+  );
+});
+
+test("resolveKokoro detects damaged pinned file in cache and --models, and cleans .part on bad download", async () => {
+  const badSrv = await startServer((req, res) => {
+    res.writeHead(200);
+    res.end(Buffer.from("truncated"));
+  });
+  try {
+    const manifest = makeKokoroManifest(badSrv.url, badSrv.url);
+    const cacheDir = tmp();
+    await assert.rejects(
+      resolveKokoro({
+        spec: "kokoro-v1.0", dtype: "fp32", manifest, cacheDir, endpoint: badSrv.url,
+        kokoroVoicesDir: makeFakeVoicesDir(), offline: false,
+      }),
+      /wrong size.*kokoro-v1\.0\/kokoro-v1\.0\.onnx/,
+    );
+    assert.equal(walkFiles(cacheDir).filter((f) => f.endsWith(".part")).length, 0);
+
+    const modelsDir = tmp();
+    writeDir(path.join(modelsDir, "kokoro-v1.0"), KOKORO_FILES);
+    const tampered = path.join(modelsDir, "kokoro-v1.0", "config.json");
+    const b = Buffer.from(KOKORO_FILES["config.json"]);
+    b[0] ^= 0xff;
+    fs.writeFileSync(tampered, b);
+    await assert.rejects(
+      resolveKokoro({
+        spec: "kokoro-v1.0", dtype: "fp32", manifest, modelsDir, cacheDir: tmp(),
+        endpoint: "http://127.0.0.1:9", kokoroVoicesDir: makeFakeVoicesDir(), offline: true, fetchFn: noFetch().fn,
+      }),
+      /damaged: config\.json/,
+    );
+  } finally {
+    await badSrv.close();
+  }
+});
+
+test("availableKokoroDtypesInFiles parses onnx/model suffixes", () => {
+  assert.deepEqual(availableKokoroDtypesInFiles([
+    "onnx/model.onnx",
+    "onnx/model_fp16.onnx",
+    "onnx/model_quantized.onnx",
+    "onnx/model_q4f16.onnx",
+  ]), ["fp16", "fp32", "q4f16", "q8"]);
+});
+
+test("resolveKokoro cached repo model works offline and detects a damaged byte", async () => {
+  const hfSrv = await startServer(hfHandler({ repo: "acme/kokoro-repo", files: KOKORO_REPO_FILES }));
+  try {
+    const manifest = makeKokoroManifest("http://127.0.0.1:9", hfSrv.url);
+    const cacheDir = tmp();
+    const voicesDir = makeFakeVoicesDir(["af_heart", "bm_george"]);
+    const first = await resolveKokoro({
+      spec: "kokoro-82m-v1.0", dtype: "q8", voices: "bm_george,af_heart", manifest, cacheDir,
+      endpoint: hfSrv.url, kokoroVoicesDir: voicesDir, offline: false, log: () => undefined,
+    });
+    assert.deepEqual(first.voices, ["bm_george", "af_heart"]);
+    assert.deepEqual(first.voiceFiles.map((v) => v.voice), ["bm_george", "af_heart"]);
+
+    const nf = noFetch();
+    const offline = await resolveKokoro({
+      spec: "kokoro-82m-v1.0", dtype: "q8", voices: "af_heart,bm_george", manifest, cacheDir,
+      endpoint: hfSrv.url, kokoroVoicesDir: voicesDir, offline: true, fetchFn: nf.fn,
+    });
+    assert.equal(nf.calls(), 0);
+    assert.equal(offline.modelFile, "onnx/model_quantized.onnx");
+    assert.deepEqual(offline.missing, []);
+    assert.equal(offline.sha256, sha256(KOKORO_REPO_FILES["onnx/model_quantized.onnx"]));
+
+    const cached = path.join(cacheDir, first.folderName, "onnx/model_quantized.onnx");
+    const bad = Buffer.from(fs.readFileSync(cached));
+    bad[0] ^= 0xff;
+    fs.writeFileSync(cached, bad);
+    await assert.rejects(
+      resolveKokoro({
+        spec: "kokoro-82m-v1.0", dtype: "q8", voices: "af_heart", manifest, cacheDir,
+        endpoint: hfSrv.url, kokoroVoicesDir: voicesDir, offline: true, fetchFn: noFetch().fn,
+      }),
+      /cached file is damaged/,
+    );
+  } finally {
+    await hfSrv.close();
+  }
+});
+
+test("resolveKokoro stops when the type is not in the repo file list", async () => {
+  const entries = hfTree(KOKORO_REPO_FILES);
+  const hfSrv = await startServer(hfHandler({ repo: "acme/kokoro-repo", entries }));
+  try {
+    const manifest = makeKokoroManifest("http://127.0.0.1:9", hfSrv.url);
+    await assert.rejects(
+      resolveKokoro({
+        spec: "kokoro-82m-v1.0", dtype: "fp16", manifest, cacheDir: tmp(),
+        endpoint: hfSrv.url, kokoroVoicesDir: makeFakeVoicesDir(["af_heart"]), offline: false,
+        log: () => undefined,
+      }),
+      (e) => /onnx\/model_fp16\.onnx/.test(e.message) && /fp32/.test(e.message) && /q8/.test(e.message),
+    );
+  } finally {
+    await hfSrv.close();
+  }
+});
+
