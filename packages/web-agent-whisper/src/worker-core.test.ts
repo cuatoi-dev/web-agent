@@ -140,7 +140,7 @@ describe("createWorkerHandler", () => {
     expect(s.pipeline).not.toHaveBeenCalled();
   });
 
-  it("posts progress only on a changed percent from progress events", async () => {
+  it("posts progress only on a changed percent and never goes back", async () => {
     const s = setup();
     await s.handle({ type: "load", modelUrl: "m/", wasmUrl: "w/" });
     await s.flush();
@@ -150,7 +150,6 @@ describe("createWorkerHandler", () => {
     s.progress({ status: "progress", file: "b", loaded: 0, total: 100 });
     expect(s.posts.filter((p) => p.type === "progress")).toEqual([
       { type: "progress", pct: 50 },
-      { type: "progress", pct: 25 },
     ]);
   });
 

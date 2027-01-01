@@ -38,12 +38,29 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     for (const listener of [...listeners]) listener();
   }
 
-  const base = folderUrl(options.baseUrl ?? DEFAULT_BASE_URL, deps.baseURI());
-  const modelUrl = folderUrl(options.modelUrl ?? `${base}models/`, deps.baseURI());
-  const wasmUrl = folderUrl(options.wasmUrl ?? `${base}ort/`, deps.baseURI());
   // Kokoro unless the host sets `kokoro: false`. `undefined` or `true` uses the default folders.
   const kokoroOpts =
     options.kokoro === false ? null : options.kokoro === true || options.kokoro === undefined ? {} : options.kokoro;
+  // Without a top-level folder, fall back to the Kokoro option's folder before the default.
+  const fallbackBase =
+    kokoroOpts?.baseUrl !== undefined ? folderUrl(kokoroOpts.baseUrl, deps.baseURI()) : folderUrl(DEFAULT_BASE_URL, deps.baseURI());
+  const base = options.baseUrl !== undefined ? folderUrl(options.baseUrl, deps.baseURI()) : fallbackBase;
+  const modelUrl =
+    options.modelUrl !== undefined
+      ? folderUrl(options.modelUrl, deps.baseURI())
+      : options.baseUrl !== undefined
+        ? folderUrl(`${base}models/`, deps.baseURI())
+        : kokoroOpts?.modelUrl !== undefined
+          ? folderUrl(kokoroOpts.modelUrl, deps.baseURI())
+          : folderUrl(`${fallbackBase}models/`, deps.baseURI());
+  const wasmUrl =
+    options.wasmUrl !== undefined
+      ? folderUrl(options.wasmUrl, deps.baseURI())
+      : options.baseUrl !== undefined
+        ? folderUrl(`${base}ort/`, deps.baseURI())
+        : kokoroOpts?.wasmUrl !== undefined
+          ? folderUrl(kokoroOpts.wasmUrl, deps.baseURI())
+          : folderUrl(`${fallbackBase}ort/`, deps.baseURI());
 
   /** The folders of one runtime: the kokoro option's own folders win, then the top-level ones. */
   function folders(o: { baseUrl?: string; modelUrl?: string; wasmUrl?: string } | null): { modelUrl: string; wasmUrl: string } {
@@ -170,7 +187,8 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   }
 
   function pick(): void {
-    if (!hasVoice() && !systemVoice()) return;
+    // Until models.json is read, allow a press even without a system voice (loadPending starts the load later).
+    if (!hasVoice() && !systemVoice() && selector.isRead()) return;
     setOn(state.active(), !isOn(state.active()));
   }
 
@@ -200,6 +218,8 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     setActive: (speaker) => {
       activeSpeaker = speaker;
     },
+    setTimeout: (fn, ms) => deps.setTimeout(fn, ms),
+    clearTimeout: (id) => deps.clearTimeout(id),
   });
 
   // The one read of models.json: it brings the voice languages, the menu and the runtime hints.
@@ -226,7 +246,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
         }
         return { icon: "volume_up", label: labels.on, tooltip: labels.on, ...b };
       }
-      if (!hasVoice() && !systemVoice()) {
+      if (!hasVoice() && !systemVoice() && selector.isRead()) {
         return {
           icon: "volume_off",
           label: labels.unavailable,

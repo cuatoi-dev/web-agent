@@ -81,7 +81,7 @@ export function createWorkerHandler(
       progress_callback: (p) => {
         if (p.status !== "progress" || !p.file) return;
         files.set(p.file, { loaded: p.loaded ?? 0, total: p.total ?? 0 });
-        const pct = overallPercent(files);
+        const pct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files));
         if (pct !== lastPct) {
           lastPct = pct;
           post({ type: "progress", pct });

@@ -11,6 +11,9 @@ import {
 
 const SAY_INPUT_SCHEMA = z.object({ text: z.string() }).strict();
 
+/** Maximum time the chat or `say` waits for `models.json`. A late read still updates the menu and next sentence. */
+export const MANIFEST_WAIT_MS = 2000;
+
 /** The `say` tool: the plain one, and the one `toolProvider` builds once `models.json` is read. */
 export function createSay(deps: SayDeps): {
   plain: CustomToolDef;
@@ -54,20 +57,26 @@ export function createSay(deps: SayDeps): {
     };
   }
 
-  /** Waits for the one read of models.json, and resolves true when the turn is stopped meanwhile. */
-  function stoppedWhileReading(signal: AbortSignal): Promise<boolean> {
-    if (signal.aborted) return Promise.resolve(true);
-    return new Promise<boolean>((resolve) => {
+  /** Waits for the one read of models.json for at most MANIFEST_WAIT_MS. Does not cancel the read. */
+  function waitManifest(signal?: AbortSignal): Promise<"ready" | "timeout" | "stop"> {
+    if (deps.selector.isRead()) return Promise.resolve("ready");
+    if (signal?.aborted) return Promise.resolve("stop");
+    return new Promise<"ready" | "timeout" | "stop">((resolve) => {
       let done = false;
-      const finish = (stopped: boolean): void => {
+      const timer = deps.setTimeout
+        ? deps.setTimeout(() => finish("timeout"), MANIFEST_WAIT_MS)
+        : setTimeout(() => finish("timeout"), MANIFEST_WAIT_MS);
+      const finish = (result: "ready" | "timeout" | "stop"): void => {
         if (done) return;
         done = true;
-        signal.removeEventListener("abort", onAbort);
-        resolve(stopped);
+        if (deps.clearTimeout) deps.clearTimeout(timer);
+        else clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(result);
       };
-      const onAbort = (): void => finish(true);
-      signal.addEventListener("abort", onAbort, { once: true });
-      deps.selector.read().then(() => finish(false), () => finish(false));
+      const onAbort = (): void => finish("stop");
+      signal?.addEventListener("abort", onAbort, { once: true });
+      deps.selector.read().then(() => finish("ready"), () => finish("ready"));
     });
   }
 
@@ -76,8 +85,8 @@ export function createSay(deps: SayDeps): {
     if (t.length === 0 || t.length > deps.maxChars) {
       return { content: `Text must be 1-${deps.maxChars} characters.`, isError: true };
     }
-    // The voice models come from models.json: wait for its one read so the first sentence is not the system voice.
-    if (await stoppedWhileReading(ctx.signal)) return { content: STOPPED_TEXT, isError: true };
+    // Wait up to MANIFEST_WAIT_MS for models.json so a hanging file never blocks speech.
+    if ((await waitManifest(ctx.signal)) === "stop") return { content: STOPPED_TEXT, isError: true };
     const sessionId = ctx.sessionId ?? deps.active();
     const requested = typeof input.model === "string" ? input.model : undefined;
     let model: VoiceModel | null;
@@ -174,7 +183,7 @@ export function createSay(deps: SayDeps): {
     label: "Agent voice",
     required: false,
     load: async () => {
-      await deps.selector.read();
+      await waitManifest();
       return [makeDef(true)];
     },
   };

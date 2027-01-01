@@ -27,7 +27,11 @@ export function createVoiceSelector(o: VoiceSelectorOptions): VoiceSelector {
   function chosen(): string | undefined {
     const s = saved();
     if (s === undefined) return undefined;
-    return findLanguage(langs, s) ?? s; // the user's saved choice counts also when its voice is not copied now
+    // Before models.json is read, keep the saved choice.
+    if (manifest === undefined) return s;
+    // After models.json is read, a saved language with no usable voice counts as no choice;
+    // the saved value stays in the chat so it counts again when the voice is back.
+    return findLanguage(langs, s);
   }
 
   function current(): string | undefined {
@@ -61,6 +65,7 @@ export function createVoiceSelector(o: VoiceSelectorOptions): VoiceSelector {
 
   return {
     read,
+    isRead: () => manifest !== undefined,
     attach(p) {
       prefs = p;
     },

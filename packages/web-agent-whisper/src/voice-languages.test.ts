@@ -599,4 +599,83 @@ describe("voice languages: chat change and the system voice", () => {
     await flush();
     expect(s.engineOf("kitten-nano-en")).toBeUndefined();
   });
+
+  it("a hanging models.json times out after 2 s for toolProvider.load and say, falling back to the system voice", async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveRead: (m: PageManifest) => void = () => undefined;
+      const pending = new Promise<PageManifest>((r) => { resolveRead = r; });
+      const s = setup({}, { manifest: pending });
+      s.voice.setOn("A", true);
+
+      const loadPromise = s.voice.toolProvider.load();
+      await vi.advanceTimersByTimeAsync(2000);
+      const loadedTools = await loadPromise;
+      expect(loadedTools).toHaveLength(1);
+      expect((loadedTools[0].inputSchema as { shape?: Record<string, unknown> }).shape?.model).toBeUndefined();
+
+      const sayPromise = s.voice.sayTool.execute({ text: "Hello fallback." }, s.ctx("A"));
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+      expect(s.spoken).toHaveLength(1);
+      expect(s.spoken[0].text).toBe("Hello fallback.");
+      s.spoken[0].onend?.();
+      await expect(sayPromise).resolves.toEqual(OK);
+
+      // A late models.json still populates the voices and menu for the next sentence.
+      resolveRead(manifest([EN, VI]));
+      await flush();
+      expect(s.voice.toggle.contextChoices?.()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("models.json folder falls back to kokoro.baseUrl and kokoro.modelUrl; top-level wins", () => {
+    const readUrls: string[] = [];
+    const baseDeps = {
+      getSynthesis: () => null,
+      createUtterance: (text: string) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
+      documentLang: () => "en-US",
+      setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
+      clearTimeout: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
+      baseURI: () => "https://shop.test/cat-store/",
+      readManifest: (url: string) => { readUrls.push(url); return manifest([]); },
+      player: () => ({ play: () => Promise.resolve({ kind: "end" as const }) }),
+    };
+    createAgentVoice({ kokoro: { baseUrl: "web-agent-whisper/" } }, baseDeps);
+    createAgentVoice({ kokoro: { modelUrl: "custom/models/" } }, baseDeps);
+    createAgentVoice({ baseUrl: "top/", kokoro: { baseUrl: "kokoro-dir/" } }, baseDeps);
+    expect(readUrls).toEqual([
+      "https://shop.test/cat-store/web-agent-whisper/models/",
+      "https://shop.test/cat-store/custom/models/",
+      "https://shop.test/cat-store/top/models/",
+    ]);
+  });
+
+  it("before models.json is read, no system voice still shows off (enabled) and a press triggers load after read", async () => {
+    let resolveRead: (m: PageManifest) => void = () => undefined;
+    const pending = new Promise<PageManifest>((r) => { resolveRead = r; });
+    const s = setup({}, { manifest: pending, voices: [] });
+    const v = s.voice.toggle.view?.();
+    expect(v?.disabled).toBeUndefined();
+    expect(v?.icon).toBe("volume_off");
+    await s.voice.toggle.pick();
+    expect(s.voice.isOn("A")).toBe(true);
+    resolveRead(manifest([EN]));
+    await flush();
+    expect(s.engineOf("kitten-nano-en")?.loads).toBe(1);
+  });
+
+  it("a saved language with no usable voice counts as no choice, speaks default, and stays saved", async () => {
+    const s = setup({}, { tts: [EN] });
+    s.prefs.set(VOICE_LANGUAGE_KEY, "vi");
+    await flush();
+    const payload = { parts: [{ type: "text" as const, text: "hi" }], sessionId: "A", firstInChat: false, displayText: "hi" };
+    expect(s.voice.toggle.onUserPrompt(payload as never)).toBeUndefined();
+    expect(s.prefs.get(VOICE_LANGUAGE_KEY)).toBe("vi");
+    s.voice.setOn("A", true);
+    await s.say("Hello default.");
+    expect(s.engineOf("kitten-nano-en")?.made).toEqual(["Hello default."]);
+  });
 });

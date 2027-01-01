@@ -213,7 +213,7 @@ function buildPanelProps(
   // One voice instance per panel so the bubble and Agent page keep separate state.
   // Leave `lang` unset so the document language decides. Kokoro is the default
   // voice and uses the same relative base as dictation.
-  const voice = agentVoice({ defaultOn: false, kokoro: { baseUrl: "web-agent-whisper/" }, runtimes: [kokoroRuntime()] });
+  const voice = agentVoice({ defaultOn: false, baseUrl: "web-agent-whisper/", kokoro: { baseUrl: "web-agent-whisper/" }, runtimes: [kokoroRuntime()] });
   const dictation = whisperDictation({ baseUrl: "web-agent-whisper/" });
   // The Live button: one press starts a spoken conversation (microphone, agent voice, instructions).
   panel.attachmentProviders = [dictation, voice.toggle, liveMode({ dictation, voice })];

@@ -47,6 +47,8 @@ export interface VoiceSelectorOptions {
 /** Which voice speaks and in which language, and the language the user chose in this chat. */
 export interface VoiceSelector {
   read(): Promise<void>;
+  /** True after the one read of models.json finished (even if missing or invalid). */
+  isRead(): boolean;
   attach(prefs: SessionPreferences): void;
   /** The voice models the page can use, in the order of models.json. */
   models(): VoiceModel[];
@@ -156,4 +158,6 @@ export interface SayDeps {
   isOn(sessionId: string): boolean;
   active(): string;
   setActive(speaker: ActiveSpeaker | null): void;
+  setTimeout?(fn: () => void, ms: number): ReturnType<typeof setTimeout>;
+  clearTimeout?(id: ReturnType<typeof setTimeout>): void;
 }

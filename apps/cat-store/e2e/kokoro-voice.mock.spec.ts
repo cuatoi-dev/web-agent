@@ -492,3 +492,20 @@ test('6. voice off: the page loads no file with eSpeak code; the Kokoro chunk ha
     expect(loaded, `${f} must not load while the voice is off`).not.toContain(f);
   }
 });
+
+test('7. a hanging models.json does not block the chat', async ({ page }) => {
+  await installFakeSpeech(page);
+  await page.addInitScript(() => {
+    (window as unknown as { __WA_MOCK_SCRIPT__?: unknown }).__WA_MOCK_SCRIPT__ = () => ({
+      text: 'Answer arrived.',
+      finishReason: 'stop',
+    });
+  });
+  await page.route('**/web-agent-whisper/models/models.json', async () => {
+    // Deliberately never fulfill or abort.
+  });
+  await openPanel(page);
+  await sendChat(page, 'Hello while models.json hangs');
+  await waitForTurnComplete(page, 20_000);
+  await expect(page.locator('agent-message-view .assistant .content').last()).toContainText('Answer arrived.');
+});

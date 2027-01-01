@@ -35,10 +35,11 @@ export function createTinyasrHandler(deps: TinyasrWorkerDeps): (msg: TinyasrRequ
   async function load(msg: Extract<TinyasrRequest, { type: "load" }>): Promise<void> {
     for (const url of [msg.engineUrl, msg.modelUrl, msg.vadUrl]) deps.allow(url);
     const files = new Map<string, { loaded: number; total: number }>();
+    const expected = ["engine", "model"] as const;
     let lastPct = -1;
     const onBytes = (file: string) => (loaded: number, total: number): void => {
       files.set(file, { loaded, total });
-      const pct = overallPercent(files);
+      const pct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files, expected));
       if (pct === lastPct) return;
       lastPct = pct;
       deps.post({ type: "progress", pct });

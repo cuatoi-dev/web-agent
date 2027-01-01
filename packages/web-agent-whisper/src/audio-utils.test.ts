@@ -38,7 +38,15 @@ describe("overallPercent", () => {
   it("sums loaded over total across files", () =>
     expect(overallPercent(new Map([["a", { loaded: 50, total: 100 }], ["b", { loaded: 0, total: 300 }]]))).toBe(12));
   it("is 0 when no total is known", () => expect(overallPercent(new Map([["a", { loaded: 5, total: 0 }]]))).toBe(0));
-  it("caps at 100", () => expect(overallPercent(new Map([["a", { loaded: 500, total: 100 }]]))).toBe(100));
+  it("caps at 99 until ready", () => expect(overallPercent(new Map([["a", { loaded: 500, total: 100 }]]))).toBe(99));
+  it("stays 0 while any expected file has not reported its size", () => {
+    const files = new Map([["voices", { loaded: 5_000, total: 5_000 }]]);
+    expect(overallPercent(files, ["model", "voices"])).toBe(0);
+    files.set("model", { loaded: 5_000, total: 15_000 });
+    expect(overallPercent(files, ["model", "voices"])).toBe(50);
+    files.set("model", { loaded: 15_000, total: 15_000 });
+    expect(overallPercent(files, ["model", "voices"])).toBe(99);
+  });
 });
 
 describe("folderUrl", () => {

@@ -66,15 +66,29 @@ export function formatElapsed(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** Overall percent across files: floor(100 * Σloaded / Σtotal), 0 when no total is known, capped at 100. */
-export function overallPercent(files: Map<string, { loaded: number; total: number }>): number {
+/**
+ * Overall percent across files:
+ * - 0 until every file in `expected` (when given) has reported a positive total
+ * - floor(100 * Σloaded / Σtotal) otherwise
+ * - capped at 99 (100 is reported only together with "ready")
+ */
+export function overallPercent(
+  files: Map<string, { loaded: number; total: number }>,
+  expected?: readonly string[],
+): number {
+  if (expected && expected.length > 0) {
+    for (const name of expected) {
+      const entry = files.get(name);
+      if (!entry || entry.total <= 0) return 0;
+    }
+  }
   let loaded = 0;
   let total = 0;
   for (const f of files.values()) {
     loaded += f.loaded;
     total += f.total;
   }
-  return total > 0 ? Math.min(100, Math.floor((100 * loaded) / total)) : 0;
+  return total > 0 ? Math.min(99, Math.floor((100 * loaded) / total)) : 0;
 }
 
 /** Ensures one trailing "/" and resolves against `base` (the page URL). */

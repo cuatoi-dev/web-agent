@@ -43,7 +43,7 @@ function withLanguages(base: AttachmentProvider, key: string): AttachmentProvide
 export function mountContextMenuDemo(host: HTMLElement): void {
   const baseUrl = "web-agent-whisper/";
   const dictation = whisperDictation({ baseUrl });
-  const voice = agentVoice({ kokoro: { baseUrl }, runtimes: [kokoroRuntime()] });
+  const voice = agentVoice({ baseUrl, kokoro: { baseUrl }, runtimes: [kokoroRuntime()] });
   const plain: AttachmentProvider = {
     id: "demo-language",
     label: "Language test",
