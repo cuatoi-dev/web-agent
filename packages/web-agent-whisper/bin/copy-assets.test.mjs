@@ -903,12 +903,15 @@ test("CLI: list-models, --json, duplicate ids, conflict errors, and --stt none -
   assert.match(list.stdout, /pocket-vi/);
   assert.match(list.stdout, /pocket-zh/);
   assert.match(list.stdout, /eSpeak NG \(GPL-3\.0\)/);
+  assert.match(list.stdout, /kokoro-v1\.0\s+tts\s+kokoro\s+en\s+325\.5 MB\s+Apache-2\.0/);
+  assert.match(list.stdout, /pocket-vi\s+tts\s+pocket\s+vi\s+15\.1 MB\s+Apache-2\.0 \(CMUdict licence for en_lexicon\.js\)/);
 
   const listJson = spawnSync(process.execPath, [BIN, "list-models", "--json"], { encoding: "utf8", env: baseEnv });
   assert.equal(listJson.status, 0);
   const rows = JSON.parse(listJson.stdout);
   assert.equal(rows.length, 45);
   assert.equal(rows.find((r) => r.id === "kitten-nano-en").notes.includes("GPL-3.0"), true);
+  assert.match(rows.find((r) => r.id === "pocket-vi").licence, /CMUdict/);
   assert.ok(rows.find((r) => r.id === "whisper-base.en").bytes > 70_000_000);
   assert.ok(rows.find((r) => r.id === "kokoro-v1.0").bytes > 300_000_000);
 
@@ -919,6 +922,7 @@ test("CLI: list-models, --json, duplicate ids, conflict errors, and --stt none -
   assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--stt", "none", "--tts", "none"], { encoding: "utf8", env: baseEnv }).status, 2);
   assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--stt", "http://example.test/a.tzf.gz", "--runtime", "tinyasr", "--languages", "vi"], { encoding: "utf8", env: baseEnv }).status, 2);
   assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--tts", "pocket-vi", "--kokoro-dtype", "q8"], { encoding: "utf8", env: baseEnv }).status, 2);
+  assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--whisper", "x", "--languages", "en,,vi", "--no-kokoro"], { encoding: "utf8", env: baseEnv }).status, 2);
 });
 
 test("own-model URL hash, repo/stray-flag checks, legacy --languages warning, folder collision, https-only, and Kitten --models fallback", async () => {
@@ -1008,6 +1012,82 @@ test("own-model URL hash, repo/stray-flag checks, legacy --languages warning, fo
   // Point 9: --kokoro-dtype / --kokoro-voices with non-Kokoro --tts fails as usage error.
   assert.throws(() => buildSelection({ tts: "pocket-vi", kokoroDtype: "q8" }, m, {}), (e) => e.isUsageError && /require a Kokoro model in --tts/.test(e.message));
   assert.throws(() => buildSelection({ tts: "pocket-vi", kokoroVoices: "bm_george" }, m, {}), (e) => e.isUsageError && /require a Kokoro model in --tts/.test(e.message));
+});
+
+test("own-model runtime must match the kind, and one own model per run is allowed in --stt or --tts only", () => {
+  const m = makeManifest("https://example.test");
+  m.entries = [
+    { id: "tiny-q8", kind: "stt", runtime: "transformers", languages: ["en"], ref: "models.tiny-q8" },
+  ];
+  const usageErr = (re) => (e) => e.isUsageError && re.test(e.message);
+
+  // Every runtime has one kind: transformers and tinyasr are stt; kokoro, kitten and pocket are tts.
+  assert.throws(
+    () => buildSelection({ stt: "./pocket-folder", tts: "none", runtime: "pocket", languages: "vi" }, m, {}),
+    usageErr(/runtime "pocket" is for --tts models, not --stt/),
+  );
+  assert.throws(
+    () => buildSelection({ stt: "./kitten-folder", tts: "none", runtime: "kitten", languages: "en" }, m, {}),
+    usageErr(/runtime "kitten" is for --tts models, not --stt/),
+  );
+  assert.throws(
+    () => buildSelection({ stt: "none", tts: "./asr.tzf.gz", runtime: "tinyasr", languages: "vi" }, m, {}),
+    usageErr(/runtime "tinyasr" is for --stt models, not --tts/),
+  );
+  assert.throws(
+    () => buildSelection({ stt: "none", tts: "./whisper-folder", runtime: "transformers", languages: "en" }, m, {}),
+    usageErr(/runtime "transformers" is for --stt models, not --tts/),
+  );
+  assert.throws(
+    () => buildSelection({ stt: "https://example.test/a.tzf.gz", tts: "none", runtime: "kokoro", languages: "en" }, m, {}),
+    usageErr(/runtime "kokoro" is for --tts models, not --stt/),
+  );
+  assert.throws(
+    () => buildSelection({ stt: "acme/whisper-x", tts: "none", runtime: "kokoro", languages: "en" }, m, {}),
+    usageErr(/runtime "kokoro" is for --tts models, not --stt/),
+  );
+  assert.equal(buildSelection({ stt: "./asr", tts: "none", runtime: "transformers", languages: "en" }, m, {}).sttItems[0].runtime, "transformers");
+  assert.equal(buildSelection({ stt: "none", tts: "./voice", runtime: "pocket", languages: "vi" }, m, {}).ttsItems[0].runtime, "pocket");
+
+  // One own model per run, and this check runs before the runtime/kind check.
+  assert.throws(
+    () => buildSelection({ stt: "./asr.tzf.gz", tts: "./voice", runtime: "tinyasr", languages: "vi" }, m, {}),
+    usageErr(/only one own model is allowed per run/),
+  );
+  assert.throws(
+    () => buildSelection({ stt: "./pocket-in-stt", tts: "./pocket-in-tts", runtime: "pocket", languages: "vi" }, m, {}),
+    usageErr(/only one own model is allowed per run/),
+  );
+});
+
+test("an own model file is copied under a URL-safe name and keeps its extension", async () => {
+  const m = makeManifest("http://127.0.0.1:9");
+  const wasm = Buffer.from("tinyasr-wasm");
+  m.runtimes = {
+    tinyasr: { engine: { path: "tinyasr.wasm", bytes: wasm.length, sha256: sha256(wasm), links: ["http://127.0.0.1:9/tinyasr.wasm"] } },
+  };
+  const cacheDir = tmp();
+  writeDir(cacheDir, {
+    "silero-vad/silero_vad_v5.onnx": VAD,
+    "runtimes/tinyasr/tinyasr.wasm": wasm,
+  });
+  const srcDir = tmp();
+  writeDir(srcDir, { "a#b?c%20d.tzf.gz": Buffer.from("pack-bytes") });
+  const srcFile = path.join(srcDir, "a#b?c%20d.tzf.gz");
+  const dest = path.join(tmp(), "out");
+  const nf = neverFetch();
+  await copyAssets({
+    dest, ortDist: fakeOrt(), cacheDir, manifest: m,
+    stt: srcFile, tts: "none", runtime: "tinyasr", languages: "vi",
+    env: {}, offline: true, fetchFn: nf.fn, log: () => undefined,
+  });
+  assert.equal(nf.calls(), 0);
+  const mj = JSON.parse(fs.readFileSync(path.join(dest, "models", "models.json"), "utf8"));
+  const rel = mj.stt[0].files.model.path;
+  assert.equal(rel, "a-b-c-20d.tzf.gz");
+  assert.match(rel, /^[A-Za-z0-9._-]+$/);
+  assert.ok(fs.existsSync(path.join(dest, "models", mj.stt[0].dir, rel)));
+  assert.equal(fs.existsSync(path.join(dest, "models", mj.stt[0].dir, "a#b?c%20d.tzf.gz")), false);
 });
 
 test("downloadModels writes stt/tts/runtimes to index.json and copyAssets --models reads the pack offline", async () => {

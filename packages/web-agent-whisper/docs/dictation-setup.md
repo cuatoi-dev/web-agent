@@ -96,8 +96,9 @@ npx web-agent-whisper list-models
 ```
 
 The table lists the id, kind (`stt` or `tts`), runtime, languages, size and
-licence. Add `--json` to print the same rows as JSON. Kokoro and Kitten also
-need the package `kokoro-js`, which contains eSpeak NG (GPL-3.0).
+licence. Sizes use decimal units: 1 MB is 1,000,000 bytes. Add `--json` to
+print the same rows as JSON. Kokoro and Kitten also need the package
+`kokoro-js`, which contains eSpeak NG (GPL-3.0).
 
 ### Choose speech and voice models
 
@@ -110,18 +111,24 @@ npx web-agent-whisper copy-assets ./dist/web-agent-whisper --stt whisper-base.en
 ```
 
 For an own model, pass a local folder to `--stt` or `--tts`. For `tinyasr` you
-can also pass a `.tzf.gz` file or an `https://` link. Also pass `--runtime` and
-`--languages`:
+can also pass a `.tzf.gz` file or an `https://` link. For `transformers` and
+`kokoro` you can also pass a Hugging Face repository as `<owner>/<name>` or
+`<owner>/<name>@<ref>`. Also pass `--runtime` and `--languages`:
 
 ```bash
 npx web-agent-whisper copy-assets ./dist/web-agent-whisper --stt ./my-whisper --runtime transformers --languages en,fr
 ```
 
 The runtime is one of `transformers`, `tinyasr`, `kokoro`, `kitten` or `pocket`.
-You can pass one own model for each kind in one run. The command stops when two
-models have the same id, or when a `kitten` or `pocket` folder holds more than
-one `.onnx` file. The command does not check hashes for an own model, and prints
-`local model, hashes not checked`.
+A runtime belongs to one kind: `transformers` and `tinyasr` are for `--stt`
+models, and `kokoro`, `kitten` and `pocket` are for `--tts` models. The command
+stops with a usage error when the runtime does not match the option.
+
+You can pass one own model per run, with `--stt` or with `--tts`, but not both,
+because one `--runtime` and one `--languages` apply to the run. The command stops
+when two models have the same id, or when a `kitten` or `pocket` folder holds
+more than one `.onnx` file. The command does not check hashes for an own model,
+and prints `local model, hashes not checked`.
 
 ### Choose a model
 

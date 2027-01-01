@@ -1135,7 +1135,7 @@
       "languages": [
         "vi"
       ],
-      "licence": "Apache-2.0",
+      "licence": "Apache-2.0 (CMUdict licence for en_lexicon.js)",
       "files": [
         {
           "role": "model",

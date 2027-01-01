@@ -44,7 +44,9 @@ export function parseLanguages(value) {
   const out = [];
   for (const raw of String(value).split(",")) {
     const code = raw.trim();
-    if (!code) continue;
+    if (!code) {
+      throw usageError("--languages has an empty language code: use 2 or 3 lowercase letters separated by commas");
+    }
     if (!LANG_CODE_RE.test(code)) {
       throw usageError(`invalid language code "${code}": use 2 or 3 lowercase letters (for example en, vi, zh)`);
     }
@@ -83,6 +85,23 @@ export function deriveOwnId(spec) {
     : path.basename(path.resolve(spec));
   const stripped = base.replace(/(\.tzf\.gz|\.onnx|\.tar\.gz|\.gz)$/i, "");
   return safeFolderName(stripped);
+}
+
+/** Keep only URL-safe characters in an own model file name, keeping its extension. */
+export function safeFileName(raw) {
+  const base = path.posix.basename(String(raw));
+  const extMatch = /(\.tzf\.gz|\.tar\.gz|\.[A-Za-z0-9]+)$/i.exec(base);
+  const ext = extMatch ? extMatch[1] : "";
+  const stem = ext ? base.slice(0, -ext.length) : base;
+  const safeStem = stem
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^[.-]+/, "")
+    .replace(/[.-]+$/, "")
+    .slice(0, 96)
+    .replace(/[.-]+$/, "");
+  return `${safeStem || "model"}${ext}`;
 }
 
 /** Validate `--runtime <name>` against the 5 known runtimes. */
@@ -237,7 +256,7 @@ export async function resolveOwnModel({
     if (!parsedUrl.pathname.toLowerCase().endsWith(".tzf.gz")) {
       throw new Error(`tinyasr link must point to a .tzf.gz file: ${spec}`);
     }
-    const fileName = path.posix.basename(parsedUrl.pathname);
+    const fileName = safeFileName(path.posix.basename(parsedUrl.pathname));
     const cacheFolder = ownUrlCacheFolder(id, spec);
     const cacheTarget = assertInside(cacheDir, path.join(cacheDir, cacheFolder, fileName));
     const res = await fetchFromLinks({
@@ -268,7 +287,7 @@ export async function resolveOwnModel({
       throw new Error(`local tinyasr model must be a .tzf.gz file: ${resolvedPath}`);
     }
     log("local model, hashes not checked");
-    const fileName = path.basename(resolvedPath);
+    const fileName = safeFileName(path.basename(resolvedPath));
     const sha256 = await sha256HexFile(resolvedPath);
     return {
       id, kind, runtime, folderName: id, languages,
@@ -292,8 +311,8 @@ export async function resolveOwnModel({
     const modelSha = await sha256HexFile(path.join(resolvedPath, modelFile));
     const voicesSha = await sha256HexFile(path.join(resolvedPath, voicesFile));
     const fileResults = [
-      { role: "model", path: modelFile, srcPath: path.join(resolvedPath, modelFile), sha256: modelSha },
-      { role: "voices", path: voicesFile, srcPath: path.join(resolvedPath, voicesFile), sha256: voicesSha },
+      { role: "model", path: safeFileName(modelFile), srcPath: path.join(resolvedPath, modelFile), sha256: modelSha },
+      { role: "voices", path: safeFileName(voicesFile), srcPath: path.join(resolvedPath, voicesFile), sha256: voicesSha },
       ...tok.results,
     ];
     const filesMap = {};
@@ -322,7 +341,7 @@ export async function resolveOwnModel({
     ...(normalizeFile ? [["normalize", normalizeFile]] : []),
   ]) {
     const srcPath = path.join(resolvedPath, rel);
-    fileResults.push({ role, path: rel, srcPath, sha256: await sha256HexFile(srcPath) });
+    fileResults.push({ role, path: safeFileName(rel), srcPath, sha256: await sha256HexFile(srcPath) });
   }
   const filesMap = {};
   for (const fr of fileResults) filesMap[fr.role] = { path: fr.path, sha256: fr.sha256 };
@@ -363,8 +382,8 @@ export function listModelsData(manifest) {
 }
 
 function formatMb(bytes) {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1_000))} KB`;
 }
 
 /** Render `list-models` as a plain table with the GPL note underneath. */

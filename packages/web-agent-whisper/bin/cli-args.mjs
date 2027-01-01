@@ -19,6 +19,26 @@ function usageError(message) {
 
 const REPO_SPEC_RE = /^[^/@]+\/[^/@]+(?:@.+)?$/;
 
+const RUNTIME_KIND = {
+  transformers: "stt",
+  tinyasr: "stt",
+  kokoro: "tts",
+  kitten: "tts",
+  pocket: "tts",
+};
+
+function assertRuntimeKind(runtime, kind) {
+  const allowedKind = RUNTIME_KIND[runtime];
+  if (allowedKind !== kind) {
+    throw usageError(`runtime "${runtime}" is for --${allowedKind} models, not --${kind}`);
+  }
+}
+
+function isOwnSpec(spec, manifest) {
+  if (findManifestEntry(manifest, spec)) return false;
+  return isUrlSpec(spec) || isLocalSpec(spec) || REPO_SPEC_RE.test(spec);
+}
+
 /** Parse raw argv into `{ cmd, dest, values }`, or `{ error }` on bad syntax (exit 2). */
 export function parseCliArgs(argv) {
   let parsed;
@@ -102,6 +122,7 @@ function classifySpecs(rawList, kind, manifest, opts) {
       if (ownCount > 0) throw usageError(`only one own ${kind} model is allowed per run`);
       ownCount += 1;
       const runtime = validateRuntime(opts.runtime);
+      assertRuntimeKind(runtime, kind);
       const languages = parseLanguages(opts.languages);
       items.push({ type: "own", spec, runtime, languages, id: deriveOwnId(spec), kind });
       continue;
@@ -110,6 +131,7 @@ function classifySpecs(rawList, kind, manifest, opts) {
       if (ownCount > 0) throw usageError(`only one own ${kind} model is allowed per run`);
       ownCount += 1;
       const runtime = validateRuntime(opts.runtime);
+      assertRuntimeKind(runtime, kind);
       const languages = parseLanguages(opts.languages);
       items.push({ type: "own", spec, runtime, languages, id: deriveOwnId(spec), kind });
       continue;
@@ -118,6 +140,7 @@ function classifySpecs(rawList, kind, manifest, opts) {
       if (ownCount > 0) throw usageError(`only one own ${kind} model is allowed per run`);
       ownCount += 1;
       const runtime = validateRuntime(opts.runtime);
+      assertRuntimeKind(runtime, kind);
       if (runtime !== "transformers" && runtime !== "kokoro") {
         throw usageError(`a repository spec is supported for transformers and kokoro only; runtime "${runtime}" needs a local file, folder, or https:// link`);
       }
@@ -162,6 +185,14 @@ export function buildSelection(options, manifest, env) {
 
   if (sttList.length === 0 && ttsList.length === 0) {
     throw usageError("nothing to copy: choose at least one --stt or --tts model");
+  }
+
+  const sttWillClassify = options.stt !== undefined || sttList.length !== 1;
+  const ttsWillClassify = options.tts !== undefined || ttsList.length !== 1;
+  const sttOwnCount = sttWillClassify ? sttList.filter((s) => isOwnSpec(s, manifest)).length : 0;
+  const ttsOwnCount = ttsWillClassify ? ttsList.filter((s) => isOwnSpec(s, manifest)).length : 0;
+  if (sttOwnCount > 0 && ttsOwnCount > 0) {
+    throw usageError("only one own model is allowed per run: pass it with --stt or --tts, not both");
   }
 
   const useLegacyStt = options.stt === undefined && sttList.length === 1;

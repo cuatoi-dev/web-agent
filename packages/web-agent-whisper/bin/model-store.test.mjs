@@ -6,11 +6,11 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import {
-  availableDtypesInFiles, availableKokoroDtypesInFiles, detectMultilingual, dtypeSuffix, fetchFromLinks,
-  findLocalListEntryDir, findLocalModelDir, formatModelsTable, isLocalSpec, listModelsData, parseKokoroVoices,
-  parseRepoSpec, readOrInitIndex, resolveAndPrepareVad, resolveAndPrepareWhisper, resolveKokoro, resolveLinkUrl,
-  resolveListEntry, resolveOwnModel, resolveTinyAsrEngine, safeFetchWithToken, safeFolderName, SUPPORTED_DTYPES,
-  validateDtype, verifyFileHash, walkFiles, writeListIndex,
+  availableDtypesInFiles, availableKokoroDtypesInFiles, deriveOwnId, detectMultilingual, dtypeSuffix, fetchFromLinks,
+  findLocalListEntryDir, findLocalModelDir, formatModelsTable, isLocalSpec, listModelsData, ownUrlCacheFolder,
+  parseKokoroVoices, parseLanguages, parseRepoSpec, readOrInitIndex, resolveAndPrepareVad, resolveAndPrepareWhisper,
+  resolveKokoro, resolveLinkUrl, resolveListEntry, resolveOwnModel, resolveTinyAsrEngine, safeFetchWithToken,
+  safeFolderName, SUPPORTED_DTYPES, validateDtype, verifyFileHash, walkFiles, writeListIndex,
 } from "./model-store.mjs";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -1191,9 +1191,11 @@ test("listModelsData and formatModelsTable list every entry and the GPL note", (
     { id: "a", kind: "stt", runtime: "tinyasr", languages: ["en"], licence: "Apache-2.0", files: [{ bytes: 2048 }] },
     { id: "b", kind: "tts", runtime: "kitten", languages: ["en", "vi"], licence: "Apache-2.0", notes: "eSpeak NG (GPL-3.0)", files: [{ bytes: 1024 * 1024 }] },
     { id: "tiny-q8", kind: "stt", runtime: "transformers", languages: ["en"], licence: "MIT", ref: "models.tiny-q8" },
+    { id: "kokoro-v1.0", kind: "tts", runtime: "kokoro", languages: ["en"], licence: "Apache-2.0", files: [{ bytes: 325536041 }] },
+    { id: "whisper-base.en", kind: "stt", runtime: "transformers", languages: ["en"], licence: "MIT", files: [{ bytes: 81131503 }] },
   ];
   const rows = listModelsData(m);
-  assert.deepEqual(rows.map((r) => r.id), ["a", "b", "tiny-q8"]);
+  assert.deepEqual(rows.map((r) => r.id), ["a", "b", "tiny-q8", "kokoro-v1.0", "whisper-base.en"]);
   assert.equal(rows[0].bytes, 2048);
   assert.equal(rows[1].notes, "eSpeak NG (GPL-3.0)");
   const expectedTiny = Object.values(FILES).reduce((sum, b) => sum + b.length, 0);
@@ -1201,6 +1203,68 @@ test("listModelsData and formatModelsTable list every entry and the GPL note", (
   const table = formatModelsTable(rows);
   assert.match(table, /a\s+stt\s+tinyasr\s+en\s+2 KB\s+Apache-2\.0/);
   assert.match(table, /b\s+tts\s+kitten\s+en,vi\s+1\.0 MB\s+Apache-2\.0/);
+  assert.match(table, /kokoro-v1\.0\s+tts\s+kokoro\s+en\s+325\.5 MB\s+Apache-2\.0/);
+  assert.match(table, /whisper-base\.en\s+stt\s+transformers\s+en\s+81\.1 MB\s+MIT/);
   assert.match(table, /eSpeak NG \(GPL-3\.0\)/);
+});
+
+test("parseLanguages rejects an empty language code part", () => {
+  assert.deepEqual(parseLanguages("en,vi"), ["en", "vi"]);
+  assert.throws(() => parseLanguages("en,,vi"), (e) => e.isUsageError && /empty language code/.test(e.message));
+  assert.throws(() => parseLanguages("en,"), (e) => e.isUsageError && /empty language code/.test(e.message));
+  assert.throws(() => parseLanguages(",en"), (e) => e.isUsageError && /empty language code/.test(e.message));
+});
+
+test("own model file names are made URL-safe and keep their extension", async () => {
+  const m = makeManifest();
+  const tzDir = tmp();
+  writeDir(tzDir, { "a#b?c%20d.tzf.gz": Buffer.from("tiny-bytes") });
+  const tzFile = path.join(tzDir, "a#b?c%20d.tzf.gz");
+  const ownTz = await resolveOwnModel({
+    spec: tzFile, kind: "stt", runtime: "tinyasr", languages: ["vi"], manifest: m,
+    cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+  });
+  assert.equal(ownTz.filesMap.model.path, "a-b-c-20d.tzf.gz");
+  assert.equal(ownTz.fileResults[0].srcPath, tzFile);
+
+  const url = "https://example.test/a%20b.tzf.gz";
+  const cacheDir = tmp();
+  const folder = ownUrlCacheFolder(deriveOwnId(url), url);
+  writeDir(path.join(cacheDir, folder), { "a-20b.tzf.gz": Buffer.from("link-bytes") });
+  const ownLink = await resolveOwnModel({
+    spec: url, kind: "stt", runtime: "tinyasr", languages: ["vi"], manifest: m,
+    cacheDir, endpoint: "https://huggingface.co", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+  });
+  assert.equal(ownLink.filesMap.model.path, "a-20b.tzf.gz");
+  assert.equal(ownLink.missing.length, 0);
+
+  m.entries = [{
+    id: "kitten-nano-en", kind: "tts", runtime: "kitten", languages: ["en"],
+    files: [
+      { role: "tokenizer", path: "tokenizer.json", bytes: 9, sha256: sha256(Buffer.from('{"tok":1}')), links: ["http://127.0.0.1:9/t.json"] },
+      { role: "tokenizerConfig", path: "tokenizer_config.json", bytes: 9, sha256: sha256(Buffer.from('{"cfg":1}')), links: ["http://127.0.0.1:9/tc.json"] },
+    ],
+  }];
+  const kDir = tmp();
+  writeDir(kDir, {
+    "voice#1.onnx": Buffer.from("ko"), "speakers?1.npz": Buffer.from("kn"),
+    "tokenizer.json": Buffer.from('{"tok":1}'), "tokenizer_config.json": Buffer.from('{"cfg":1}'),
+  });
+  const ownK = await resolveOwnModel({
+    spec: kDir, kind: "tts", runtime: "kitten", languages: ["en"], manifest: m,
+    cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+  });
+  assert.equal(ownK.filesMap.model.path, "voice-1.onnx");
+  assert.equal(ownK.filesMap.voices.path, "speakers-1.npz");
+  assert.equal(ownK.filesMap.tokenizer.path, "tokenizer.json");
+
+  const pDir = tmp();
+  writeDir(pDir, { "m#odel.onnx": Buffer.from("po"), "g2p.js": Buffer.from("g") });
+  const ownP = await resolveOwnModel({
+    spec: pDir, kind: "tts", runtime: "pocket", languages: ["vi"], manifest: m,
+    cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+  });
+  assert.equal(ownP.filesMap.model.path, "m-odel.onnx");
+  assert.equal(ownP.filesMap.g2p.path, "g2p.js");
 });
 
