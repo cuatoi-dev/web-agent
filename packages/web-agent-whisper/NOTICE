@@ -64,6 +64,19 @@ size and sha256 hash.
             https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
    License: Apache License, Version 2.0
 
+5. TinyASR models and WebAssembly engine
+   Source:  https://github.com/dkaraush/tinyasr
+            https://huggingface.co/TelegramMessenger/TinyASR
+   License: Apache License, Version 2.0
+
+6. Kitten TTS 2 nano model weights
+   Source:  https://huggingface.co/KittenML/kitten-tts-2-nano
+   License: Apache License, Version 2.0
+
+7. Pocket Voices (Vietnamese v0.2.3 and Chinese)
+   Source:  https://huggingface.co/datmt24/pocket-voices
+   License: Apache License, Version 2.0
+
 The MIT License text below applies to items 2 and 3:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

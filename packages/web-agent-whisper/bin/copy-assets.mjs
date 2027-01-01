@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// web-agent-whisper copy-assets <dest> [--whisper <model>] [--whisper-dtype <type>] [--kokoro <model>] [--kokoro-dtype <type>] [--kokoro-voices <list>] [--no-kokoro] [--models <dir>] [--offline]
-// web-agent-whisper download-models <dir> [--whisper <model>] [--whisper-dtype <type>] [--kokoro <model>] [--kokoro-dtype <type>] [--kokoro-voices <list>] [--no-kokoro] [--offline]
-// Downloads (or takes from local files) the Whisper model, Silero VAD, the
-// Kokoro speech model and the ONNX Runtime files, checks every hash, and writes
-// the output folder.
+// web-agent-whisper copy-assets <dest> [--stt <list|none>] [--tts <list|none>] [--runtime <name>] [--languages <a,b>] ...
+// web-agent-whisper download-models <dir> [--stt <list|none>] [--tts <list|none>] [--runtime <name>] [--languages <a,b>] ...
+// web-agent-whisper list-models [--json]
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
+import { buildSelection, parseCliArgs, USAGE } from "./cli-args.mjs";
 import {
-  assertInside, defaultCacheDir, dirSizeBytes, formatMissing, hfEndpoint, isOffline, isValidFolderName,
-  resolveAndPrepareVad, resolveAndPrepareWhisper, resolveKokoro, writeIndex,
+  assertInside, defaultCacheDir, dirSizeBytes, formatMissing, formatModelsTable,
+  hfEndpoint, isOffline, isValidFolderName, listModelsData, resolveAndPrepareVad,
+  resolveAndPrepareWhisper, resolveKokoro, resolveListEntry, resolveOwnModel,
+  resolveTinyAsrEngine, writeListIndex,
 } from "./model-store.mjs";
 
 const require = createRequire(import.meta.url);
@@ -50,26 +50,24 @@ function requireValidFolderName(name) {
   }
 }
 
-function isKokoroEnabled(options, env) {
-  if (options.noKokoro === true) return false;
-  if (options.kokoro !== undefined || options.kokoroDtype !== undefined || options.kokoroVoices !== undefined) {
-    return true;
-  }
-  return env.WEB_AGENT_KOKORO !== "0";
-}
-
 function commonOptions(options) {
   const env = options.env ?? process.env;
   const manifest = options.manifest ?? loadManifest();
   return {
     env,
     manifest,
-    spec: options.whisper ?? env.WEB_AGENT_WHISPER_MODEL ?? manifest.defaultWhisper,
+    stt: options.stt,
+    tts: options.tts,
+    runtime: options.runtime,
+    languages: options.languages,
+    whisper: options.whisper,
     dtype: options.dtype ?? "q8",
-    kokoroEnabled: isKokoroEnabled(options, env),
-    kokoroSpec: options.kokoro ?? env.WEB_AGENT_KOKORO_MODEL ?? manifest.defaultKokoro,
+    kokoro: options.kokoro,
     kokoroDtype: options.kokoroDtype ?? "fp32",
     kokoroVoices: options.kokoroVoices ?? "af_heart",
+    noKokoro: options.noKokoro === true,
+    rawKokoroDtype: options.kokoroDtype,
+    rawKokoroVoices: options.kokoroVoices,
     kokoroVoicesDir: options.kokoroVoicesDir ?? null,
     cacheDir: options.cacheDir ?? defaultCacheDir(env),
     endpoint: hfEndpoint(env),
@@ -85,250 +83,305 @@ function throwIfMissing(missing) {
   throw new Error(`offline and these files are not in the cache:\n${formatMissing(missing)}`);
 }
 
-/** Copy the model, VAD and ONNX Runtime files into a host's web server folder. */
+async function resolveOneItem(item, o, modelsDir) {
+  if (item.runtime === "transformers") {
+    const res = await resolveAndPrepareWhisper({
+      spec: item.spec, dtype: o.dtype, manifest: o.manifest, modelsDir, cacheDir: o.cacheDir,
+      offline: o.offline, endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn, log: o.log,
+    });
+    const entry = item.entry ?? null;
+    const languages = item.languages ?? entry?.languages ?? ["en"];
+    if (item.type === "legacy-whisper" && !item.languages && res.multilingual) {
+      o.log("This model knows more languages. Name them with --languages.");
+    }
+    return {
+      kind: "stt", runtime: "transformers", id: entry ? entry.id : item.spec, spec: item.spec,
+      folderName: res.folderName, dir: res.dir, files: res.files, res, languages,
+      jsonEntry: {
+        id: entry ? entry.id : res.folderName,
+        runtime: "transformers",
+        dir: res.folderName,
+        languages,
+        files: {},
+        options: { dtype: res.dtype, multilingual: res.multilingual },
+      },
+      missing: res.missing ?? [],
+    };
+  }
+
+  if (item.runtime === "kokoro") {
+    const kokoroVoicesDir = o.kokoroVoicesDir ?? resolveKokoroVoicesDir();
+    const res = await resolveKokoro({
+      enabled: true, spec: item.spec, dtype: o.kokoroDtype, voices: o.kokoroVoices,
+      manifest: o.manifest, modelsDir, cacheDir: o.cacheDir, offline: o.offline,
+      endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn, kokoroVoicesDir, log: o.log,
+    });
+    const entry = item.entry ?? null;
+    const languages = item.languages ?? entry?.languages ?? ["en"];
+    return {
+      kind: "tts", runtime: "kokoro", id: entry ? entry.id : item.spec, spec: item.spec,
+      folderName: res.folderName, dir: res.dir, files: res.files, voiceFiles: res.voiceFiles, res, languages,
+      jsonEntry: {
+        id: entry ? entry.id : res.folderName,
+        runtime: "kokoro",
+        dir: res.folderName,
+        languages,
+        files: { model: { path: res.modelFile, sha256: res.sha256 } },
+        options: { dtype: res.dtype, voices: res.voices },
+      },
+      missing: res.missing ?? [],
+    };
+  }
+
+  const res = item.type === "manifest"
+    ? await resolveListEntry({
+      entry: item.entry, modelsDir, cacheDir: o.cacheDir, offline: o.offline,
+      endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn,
+    })
+    : await resolveOwnModel({
+      spec: item.spec, kind: item.kind, runtime: item.runtime, languages: item.languages,
+      manifest: o.manifest, modelsDir, cacheDir: o.cacheDir, offline: o.offline,
+      endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn, log: o.log,
+    });
+
+  return {
+    kind: item.kind, runtime: item.runtime, id: res.id, spec: item.spec,
+    folderName: res.folderName, fileResults: res.fileResults, res, languages: res.languages,
+    jsonEntry: {
+      id: res.id,
+      runtime: item.runtime,
+      dir: res.folderName,
+      languages: res.languages,
+      files: res.filesMap,
+    },
+    missing: res.missing ?? [],
+  };
+}
+
+function assertUniqueFolders(resolved, hasVad) {
+  const seen = new Set();
+  if (hasVad) seen.add("silero-vad");
+  for (const r of resolved) {
+    requireValidFolderName(r.folderName);
+    if (seen.has(r.folderName)) {
+      throw new Error(`duplicate model folder "${r.folderName}"`);
+    }
+    seen.add(r.folderName);
+  }
+}
+
+async function resolveSelection(o, modelsDir) {
+  const selection = buildSelection({
+    stt: o.stt, tts: o.tts, runtime: o.runtime, languages: o.languages,
+    whisper: o.whisper, kokoro: o.kokoro, noKokoro: o.noKokoro,
+    kokoroDtype: o.rawKokoroDtype, kokoroVoices: o.rawKokoroVoices,
+  }, o.manifest, o.env);
+
+  const sttResults = [];
+  for (const item of selection.sttItems) {
+    sttResults.push(await resolveOneItem(item, o, modelsDir));
+  }
+  const ttsResults = [];
+  for (const item of selection.ttsItems) {
+    ttsResults.push(await resolveOneItem(item, o, modelsDir));
+  }
+  const all = [...sttResults, ...ttsResults];
+  const needsSilero = sttResults.length > 0;
+  const firstWhisper = sttResults.find((r) => r.runtime === "transformers") ?? null;
+  const vadRes = needsSilero
+    ? await resolveAndPrepareVad({
+      manifest: o.manifest, modelsDir,
+      localModelDir: modelsDir ? null : (firstWhisper?.res.local ? firstWhisper.res.dir : null),
+      cacheDir: o.cacheDir, offline: o.offline, fetchFn: o.fetchFn,
+    })
+    : null;
+  const needsTinyAsr = all.some((r) => r.runtime === "tinyasr");
+  const tinyAsrEngine = needsTinyAsr
+    ? await resolveTinyAsrEngine({
+      manifest: o.manifest, modelsDir, cacheDir: o.cacheDir, offline: o.offline,
+      endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn,
+    })
+    : null;
+  const needsOrt = needsSilero || all.some((r) => r.runtime !== "tinyasr");
+
+  throwIfMissing([
+    ...all.flatMap((r) => r.missing),
+    ...(vadRes?.missing ?? []),
+    ...(tinyAsrEngine?.missing ?? []),
+  ]);
+  assertUniqueFolders(all, needsSilero);
+  return { sttResults, ttsResults, all, vadRes, tinyAsrEngine, needsOrt };
+}
+
+function copyModelInto(r, baseDir, root, copied, skipPackageVoices) {
+  const outDir = path.join(baseDir, r.folderName);
+  if (r.runtime === "transformers" || r.runtime === "kokoro") {
+    for (const rel of r.files) {
+      copyFile(path.join(r.dir, rel), path.join(outDir, rel), copied, root);
+    }
+    if (r.runtime === "kokoro") {
+      for (const vf of r.voiceFiles) {
+        if (skipPackageVoices && vf.fromPackage) continue;
+        copyFile(vf.path, path.join(outDir, vf.rel), copied, root);
+      }
+    }
+    return;
+  }
+  for (const fr of r.fileResults) {
+    copyFile(fr.srcPath, path.join(outDir, fr.path), copied, root);
+  }
+}
+
+/** Copy the selected models, VAD, runtime engines and ORT files into a host's web server folder. */
 export async function copyAssets(options) {
   const dest = path.resolve(options.dest);
   const ortDist = options.ortDist;
   const o = commonOptions(options);
   const modelsDir = options.modelsDir ? path.resolve(options.modelsDir) : null;
+  const { sttResults, ttsResults, all, vadRes, tinyAsrEngine, needsOrt } = await resolveSelection(o, modelsDir);
 
-  const whisperRes = await resolveAndPrepareWhisper({
-    spec: o.spec, dtype: o.dtype, manifest: o.manifest, modelsDir, cacheDir: o.cacheDir,
-    offline: o.offline, endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn, log: o.log,
-  });
-  const vadRes = await resolveAndPrepareVad({
-    manifest: o.manifest, modelsDir, localModelDir: o.modelsDir ? null : (whisperRes.local ? whisperRes.dir : null),
-    cacheDir: o.cacheDir, offline: o.offline, fetchFn: o.fetchFn,
-  });
-  const kokoroRes = await resolveKokoro({
-    enabled: o.kokoroEnabled,
-    spec: o.kokoroSpec,
-    dtype: o.kokoroDtype,
-    voices: o.kokoroVoices,
-    manifest: o.manifest,
-    modelsDir,
-    cacheDir: o.cacheDir,
-    offline: o.offline,
-    endpoint: o.endpoint,
-    token: o.token,
-    fetchFn: o.fetchFn,
-    kokoroVoicesDir: o.kokoroEnabled ? (o.kokoroVoicesDir ?? resolveKokoroVoicesDir()) : null,
-    log: o.log,
-  });
-  throwIfMissing([
-    ...(whisperRes.missing ?? []),
-    ...(vadRes.missing ?? []),
-    ...(kokoroRes?.missing ?? []),
-  ]);
-
-  for (const f of ORT_FILES) {
-    if (!fs.existsSync(path.join(ortDist, f))) {
-      throw new Error(`onnxruntime-web file missing: ${path.join(ortDist, f)}`);
+  if (needsOrt) {
+    for (const f of ORT_FILES) {
+      if (!fs.existsSync(path.join(ortDist, f))) {
+        throw new Error(`onnxruntime-web file missing: ${path.join(ortDist, f)}`);
+      }
     }
   }
 
-  requireValidFolderName(whisperRes.folderName);
   const copied = [];
-  for (const rel of whisperRes.files) {
-    copyFile(
-      path.join(whisperRes.dir, rel),
-      path.join(dest, "models", whisperRes.folderName, rel),
-      copied,
-      dest,
-    );
-  }
-  copyFile(
-    path.join(vadRes.dir, vadRes.file),
-    path.join(dest, "models", "silero-vad", "silero_vad_v5.onnx"),
-    copied,
-    dest,
-  );
-  for (const f of ORT_FILES) {
-    copyFile(path.join(ortDist, f), path.join(dest, "ort", f), copied, dest);
-  }
-
-  if (kokoroRes) {
-    requireValidFolderName(kokoroRes.folderName);
-    for (const rel of kokoroRes.files) {
-      copyFile(
-        path.join(kokoroRes.dir, rel),
-        path.join(dest, "models", kokoroRes.folderName, rel),
-        copied,
-        dest,
-      );
-    }
-    for (const vf of kokoroRes.voiceFiles) {
-      copyFile(
-        vf.path,
-        path.join(dest, "models", kokoroRes.folderName, vf.rel),
-        copied,
-        dest,
-      );
-    }
-  }
-
   const modelsDirOut = path.join(dest, "models");
-  const modelsJson = {
-    version: 1,
-    whisper: {
-      dir: whisperRes.folderName,
-      dtype: whisperRes.dtype,
-      multilingual: whisperRes.multilingual,
-    },
-    vad: { file: "silero-vad/silero_vad_v5.onnx" },
-  };
-  if (kokoroRes) {
-    modelsJson.kokoro = {
-      dir: kokoroRes.folderName,
-      file: kokoroRes.modelFile,
-      sha256: kokoroRes.sha256,
-      voices: kokoroRes.voices,
+  for (const r of all) {
+    copyModelInto(r, modelsDirOut, dest, copied, false);
+  }
+  if (vadRes) {
+    copyFile(path.join(vadRes.dir, vadRes.file), path.join(modelsDirOut, "silero-vad", "silero_vad_v5.onnx"), copied, dest);
+  }
+  if (needsOrt) {
+    for (const f of ORT_FILES) {
+      copyFile(path.join(ortDist, f), path.join(dest, "ort", f), copied, dest);
+    }
+  }
+  if (tinyAsrEngine) {
+    copyFile(tinyAsrEngine.srcPath, path.join(dest, tinyAsrEngine.rel), copied, dest);
+  }
+
+  const firstWhisper = sttResults.find((r) => r.runtime === "transformers") ?? null;
+  const firstKokoro = ttsResults.find((r) => r.runtime === "kokoro") ?? null;
+  const modelsJson = { version: 1 };
+  if (firstWhisper) {
+    modelsJson.whisper = {
+      dir: firstWhisper.folderName,
+      dtype: firstWhisper.res.dtype,
+      multilingual: firstWhisper.res.multilingual,
     };
+  }
+  if (vadRes) modelsJson.vad = { file: "silero-vad/silero_vad_v5.onnx" };
+  if (firstKokoro) {
+    modelsJson.kokoro = {
+      dir: firstKokoro.folderName,
+      file: firstKokoro.res.modelFile,
+      sha256: firstKokoro.res.sha256,
+      voices: firstKokoro.res.voices,
+    };
+  }
+  modelsJson.stt = sttResults.map((r) => r.jsonEntry);
+  modelsJson.tts = ttsResults.map((r) => r.jsonEntry);
+  if (tinyAsrEngine) {
+    modelsJson.runtimes = { tinyasr: { engine: tinyAsrEngine.rel, sha256: tinyAsrEngine.sha256 } };
   }
   const modelsJsonTarget = assertInside(dest, path.join(modelsDirOut, "models.json"));
   fs.writeFileSync(modelsJsonTarget, `${JSON.stringify(modelsJson, null, 2)}\n`);
   copied.push([modelsJsonTarget, fs.statSync(modelsJsonTarget).size]);
 
+  const activeDirs = new Set(all.map((r) => r.folderName));
+  if (vadRes) activeDirs.add("silero-vad");
   for (const e of fs.readdirSync(modelsDirOut, { withFileTypes: true })) {
-    if (!e.isDirectory()) continue;
-    if (e.name === whisperRes.folderName || e.name === "silero-vad") continue;
-    if (kokoroRes && e.name === kokoroRes.folderName) continue;
-    const dir = path.join(modelsDirOut, e.name);
-    o.log(`not used any more: ${e.name}, ${dirSizeBytes(dir)}`);
+    if (!e.isDirectory() || activeDirs.has(e.name)) continue;
+    o.log(`not used any more: ${e.name}, ${dirSizeBytes(path.join(modelsDirOut, e.name))}`);
+  }
+  const runtimesOut = path.join(dest, "runtimes");
+  if (fs.existsSync(runtimesOut)) {
+    for (const e of fs.readdirSync(runtimesOut, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue;
+      if (tinyAsrEngine && e.name === "tinyasr") continue;
+      o.log(`not used any more: runtimes/${e.name}, ${dirSizeBytes(path.join(runtimesOut, e.name))}`);
+    }
   }
   return copied;
 }
 
-/** Fill a portable folder with the model files, for use later with `--models`. */
+/** Fill a portable folder with the selected model files, for use later with `--models`. */
 export async function downloadModels(options) {
   const dest = path.resolve(options.dest);
   const o = commonOptions(options);
+  const { sttResults, ttsResults, all, vadRes, tinyAsrEngine } = await resolveSelection(o, null);
 
-  const whisperRes = await resolveAndPrepareWhisper({
-    spec: o.spec, dtype: o.dtype, manifest: o.manifest, modelsDir: null, cacheDir: o.cacheDir,
-    offline: o.offline, endpoint: o.endpoint, token: o.token, fetchFn: o.fetchFn, log: o.log,
-  });
-  const vadRes = await resolveAndPrepareVad({
-    manifest: o.manifest, modelsDir: null, localModelDir: null, cacheDir: o.cacheDir,
-    offline: o.offline, fetchFn: o.fetchFn,
-  });
-  const kokoroRes = await resolveKokoro({
-    enabled: o.kokoroEnabled,
-    spec: o.kokoroSpec,
-    dtype: o.kokoroDtype,
-    voices: o.kokoroVoices,
-    manifest: o.manifest,
-    modelsDir: null,
-    cacheDir: o.cacheDir,
-    offline: o.offline,
-    endpoint: o.endpoint,
-    token: o.token,
-    fetchFn: o.fetchFn,
-    kokoroVoicesDir: o.kokoroEnabled ? (o.kokoroVoicesDir ?? resolveKokoroVoicesDir()) : null,
-    log: o.log,
-  });
-  throwIfMissing([
-    ...(whisperRes.missing ?? []),
-    ...(vadRes.missing ?? []),
-    ...(kokoroRes?.missing ?? []),
-  ]);
-
-  requireValidFolderName(whisperRes.folderName);
   const copied = [];
-  for (const rel of whisperRes.files) {
-    copyFile(path.join(whisperRes.dir, rel), path.join(dest, whisperRes.folderName, rel), copied, dest);
+  for (const r of all) {
+    copyModelInto(r, dest, dest, copied, true);
   }
-  copyFile(
-    path.join(vadRes.dir, vadRes.file),
-    path.join(dest, "silero-vad", "silero_vad_v5.onnx"),
-    copied,
-    dest,
-  );
-  let kokoroIndexEntry;
-  if (kokoroRes) {
-    requireValidFolderName(kokoroRes.folderName);
-    for (const rel of kokoroRes.files) {
-      copyFile(path.join(kokoroRes.dir, rel), path.join(dest, kokoroRes.folderName, rel), copied, dest);
-    }
-    // Copy voices into --models only when they did NOT come from kokoro-js.
-    for (const vf of kokoroRes.voiceFiles) {
-      if (vf.fromPackage) continue;
-      copyFile(vf.path, path.join(dest, kokoroRes.folderName, vf.rel), copied, dest);
-    }
-    kokoroIndexEntry = {
-      spec: o.kokoroSpec,
-      folder: kokoroRes.folderName,
-      file: kokoroRes.modelFile,
-      sha256: kokoroRes.sha256,
-      repo: kokoroRes.repo ?? null,
-      commit: kokoroRes.commit ?? null,
-      dtype: kokoroRes.dtype,
-      voices: kokoroRes.voices,
-    };
+  if (vadRes) {
+    copyFile(path.join(vadRes.dir, vadRes.file), path.join(dest, "silero-vad", "silero_vad_v5.onnx"), copied, dest);
   }
-  writeIndex(dest, o.spec, {
-    folder: whisperRes.folderName,
-    repo: whisperRes.repo ?? null,
-    commit: whisperRes.commit ?? null,
-    dtype: whisperRes.dtype,
-  }, kokoroIndexEntry);
+  if (tinyAsrEngine) {
+    copyFile(tinyAsrEngine.srcPath, path.join(dest, tinyAsrEngine.rel), copied, dest);
+  }
+
+  const whisperEntries = sttResults
+    .filter((r) => r.runtime === "transformers")
+    .map((r) => ({
+      spec: r.spec,
+      entry: { folder: r.folderName, repo: r.res.repo ?? null, commit: r.res.commit ?? null, dtype: r.res.dtype },
+    }));
+  const firstKokoro = ttsResults.find((r) => r.runtime === "kokoro") ?? null;
+  const kokoroEntry = firstKokoro
+    ? {
+      spec: firstKokoro.spec,
+      folder: firstKokoro.folderName,
+      file: firstKokoro.res.modelFile,
+      sha256: firstKokoro.res.sha256,
+      repo: firstKokoro.res.repo ?? null,
+      commit: firstKokoro.res.commit ?? null,
+      dtype: firstKokoro.res.dtype,
+      voices: firstKokoro.res.voices,
+    }
+    : null;
+  const toIndexEntry = (r) => {
+    const out = { id: r.jsonEntry.id, runtime: r.runtime, folder: r.folderName, languages: r.languages, files: r.jsonEntry.files };
+    if (r.jsonEntry.options) out.options = r.jsonEntry.options;
+    return out;
+  };
+  writeListIndex(dest, {
+    whisperEntries,
+    vad: vadRes ? { file: "silero-vad/silero_vad_v5.onnx" } : null,
+    kokoroEntry,
+    stt: sttResults.map(toIndexEntry),
+    tts: ttsResults.map(toIndexEntry),
+    runtimes: tinyAsrEngine ? { tinyasr: { engine: tinyAsrEngine.rel, sha256: tinyAsrEngine.sha256 } } : null,
+  });
   const indexFile = assertInside(dest, path.join(dest, "index.json"));
   copied.push([indexFile, fs.statSync(indexFile).size]);
   return copied;
 }
 
-const USAGE = [
-  "usage: web-agent-whisper copy-assets <dest> [--whisper <model>] [--whisper-dtype <type>] [--kokoro <model>] [--kokoro-dtype <type>] [--kokoro-voices <list>] [--no-kokoro] [--models <dir>] [--offline]",
-  "       web-agent-whisper download-models <dir> [--whisper <model>] [--whisper-dtype <type>] [--kokoro <model>] [--kokoro-dtype <type>] [--kokoro-voices <list>] [--no-kokoro] [--offline]",
-].join("\n");
-
 export async function main(argv) {
-  let parsed;
-  try {
-    parsed = parseArgs({
-      args: argv,
-      allowPositionals: true,
-      options: {
-        whisper: { type: "string" },
-        "whisper-dtype": { type: "string" },
-        kokoro: { type: "string" },
-        "kokoro-dtype": { type: "string" },
-        "kokoro-voices": { type: "string" },
-        "no-kokoro": { type: "boolean" },
-        models: { type: "string" },
-        offline: { type: "boolean" },
-      },
-    });
-  } catch {
-    console.error(USAGE);
+  const parsed = parseCliArgs(argv);
+  if (parsed.error) {
+    console.error(parsed.error);
     return 2;
   }
-  const { positionals, values } = parsed;
-  const [cmd, dest] = positionals;
-  if ((cmd !== "copy-assets" && cmd !== "download-models") || !dest || positionals.length > 2) {
-    console.error(USAGE);
-    return 2;
-  }
-  if (cmd === "download-models" && values.models !== undefined) {
-    console.error("download-models does not accept --models");
-    console.error(USAGE);
-    return 2;
-  }
-  const hasKokoroFlag = values.kokoro !== undefined
-    || values["kokoro-dtype"] !== undefined
-    || values["kokoro-voices"] !== undefined;
-  if (values["no-kokoro"] === true && hasKokoroFlag) {
-    console.error("--no-kokoro cannot be used with --kokoro, --kokoro-dtype or --kokoro-voices");
-    console.error(USAGE);
-    return 2;
-  }
-  if (values.kokoro !== undefined && values.kokoro.length === 0) {
-    console.error("--kokoro requires a value");
-    console.error(USAGE);
-    return 2;
+  const { cmd, dest, values } = parsed;
+  if (cmd === "list-models") {
+    const rows = listModelsData(loadManifest());
+    console.log(values.json ? JSON.stringify(rows, null, 2) : formatModelsTable(rows));
+    return 0;
   }
   const common = {
     dest,
+    stt: values.stt,
+    tts: values.tts,
+    runtime: values.runtime,
+    languages: values.languages,
     whisper: values.whisper,
     dtype: values["whisper-dtype"],
     kokoro: values.kokoro,
@@ -340,11 +393,7 @@ export async function main(argv) {
   try {
     const out = path.resolve(dest);
     const copied = cmd === "copy-assets"
-      ? await copyAssets({
-        ...common,
-        modelsDir: values.models ?? process.env.WEB_AGENT_MODELS_DIR,
-        ortDist: resolveOrtDist(),
-      })
+      ? await copyAssets({ ...common, modelsDir: values.models ?? process.env.WEB_AGENT_MODELS_DIR, ortDist: resolveOrtDist() })
       : await downloadModels(common);
     let total = 0;
     for (const [p, b] of copied) {
@@ -358,6 +407,8 @@ export async function main(argv) {
     return e && e.isUsageError ? 2 : 1;
   }
 }
+
+export { USAGE };
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; });

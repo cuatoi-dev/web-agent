@@ -44,10 +44,21 @@ about 421 MB:
 | `models/models.json` | the chosen models, their types and the voice list |
 | `ort/` | `ort-wasm-simd-threaded.wasm` and `ort-wasm-simd-threaded.mjs` |
 
+The command copies the Silero file when you choose at least one `--stt` model.
+It copies the `ort/` folder when it copies Silero or a model whose runtime is
+not `tinyasr`. When both `--stt none` and `--tts none` are given, the command
+stops with a usage error because nothing would be copied.
+
 The page reads `models/models.json` to find the model folder and its type. The
 command writes this file last. Old model folders in your output folder are not
 deleted. The command names each one in its output, and you can delete it
 yourself.
+
+`models.json` keeps the fields `whisper`, `vad` and `kokoro` for earlier pages.
+It also has `stt` and `tts`, which list the chosen models in command order.
+Each entry has its `runtime`, `languages` and a `files` map of
+`{ path, sha256 }`. When the command copies the `tinyasr` engine, it writes
+`runtimes.tinyasr` with the engine path and hash.
 
 ### Options and environment variables
 
@@ -55,9 +66,13 @@ An option wins over its environment variable.
 
 | Option | Environment variable | Default | Meaning |
 |---|---|---|---|
-| `--whisper <model>` | `WEB_AGENT_WHISPER_MODEL` | `whisper-base.en` | The model to copy. See "Choose a model" below. |
+| `--stt <list>` | — | `whisper-base.en` | One or more speech model ids from `list-models`, separated by commas, or `none`. |
+| `--tts <list>` | — | `kokoro-v1.0` | One or more voice model ids from `list-models`, separated by commas, or `none`. |
+| `--runtime <name>` | — | — | The runtime of an own model: `transformers`, `tinyasr`, `kokoro`, `kitten` or `pocket`. Required with an own model. |
+| `--languages <a,b>` | — | — | Language codes of an own model, each 2 or 3 lowercase letters, separated by commas. Required with an own model. |
+| `--whisper <model>` | `WEB_AGENT_WHISPER_MODEL` | `whisper-base.en` | The model to copy. See "Choose a model" below. Cannot be combined with `--stt`. |
 | `--whisper-dtype <type>` | — | `q8` | The ONNX type. Also `fp32`, `fp16`, `int8`, `uint8`, `q4` and `q4f16`. |
-| `--kokoro <model>` | `WEB_AGENT_KOKORO_MODEL` | `kokoro-v1.0` | The Kokoro model to copy. See "Choose a Kokoro model" below. |
+| `--kokoro <model>` | `WEB_AGENT_KOKORO_MODEL` | `kokoro-v1.0` | The Kokoro model to copy. See "Choose a Kokoro model" below. Cannot be combined with `--tts`. |
 | `--kokoro-dtype <type>` | — | `fp32` | The Kokoro ONNX type. `kokoro-v1.0` supports `fp32` only; use `kokoro-82m-v1.0` for `fp16`, `q8`, `q4` and `q4f16`. |
 | `--kokoro-voices <list>` | — | `af_heart` | A comma-separated list of English voices (`af_`, `am_`, `bf_`, `bm_`). |
 | `--no-kokoro` | `WEB_AGENT_KOKORO=0` | — | Skip the Kokoro download and copy. `models.json` has no `kokoro` field. Do not combine it with another `--kokoro...` option. |
@@ -66,6 +81,47 @@ An option wins over its environment variable.
 | — | `WEB_AGENT_CACHE_DIR` | `.cache/web-agent/models` under your home folder | The cache folder. |
 | — | `HF_ENDPOINT` | `https://huggingface.co` | A Hugging Face mirror. |
 | — | `HF_TOKEN` | — | A token for a private or gated model. The command sends it only to the Hugging Face address. |
+
+`--whisper`, `--whisper-dtype`, `--kokoro`, `--kokoro-dtype`, `--kokoro-voices` and
+`--no-kokoro` still work. You cannot combine `--whisper` with `--stt`, or
+`--kokoro...` and `--no-kokoro` with `--tts`. The command stops with a usage
+error.
+
+### List the models
+
+Run the command with no folder to see every model id:
+
+```bash
+npx web-agent-whisper list-models
+```
+
+The table lists the id, kind (`stt` or `tts`), runtime, languages, size and
+licence. Add `--json` to print the same rows as JSON. Kokoro and Kitten also
+need the package `kokoro-js`, which contains eSpeak NG (GPL-3.0).
+
+### Choose speech and voice models
+
+`--stt` takes speech model ids and `--tts` takes voice model ids, separated by
+commas. The command copies them in the order you give. Use `none` to copy none
+of that kind.
+
+```bash
+npx web-agent-whisper copy-assets ./dist/web-agent-whisper --stt whisper-base.en,tinyasr-vi --tts kitten-nano-en,pocket-vi
+```
+
+For an own model, pass a local folder to `--stt` or `--tts`. For `tinyasr` you
+can also pass a `.tzf.gz` file or an `https://` link. Also pass `--runtime` and
+`--languages`:
+
+```bash
+npx web-agent-whisper copy-assets ./dist/web-agent-whisper --stt ./my-whisper --runtime transformers --languages en,fr
+```
+
+The runtime is one of `transformers`, `tinyasr`, `kokoro`, `kitten` or `pocket`.
+You can pass one own model for each kind in one run. The command stops when two
+models have the same id, or when a `kitten` or `pocket` folder holds more than
+one `.onnx` file. The command does not check hashes for an own model, and prints
+`local model, hashes not checked`.
 
 ### Choose a model
 
@@ -135,6 +191,10 @@ npx web-agent-whisper copy-assets ./dist/web-agent-whisper --models ./models-pac
 `download-models` accepts the same model options and `--offline`. Use
 `--offline` to pack a folder from an existing cache. It does not accept
 `--models`.
+
+An `index.json` in a `--models` folder lists the models it holds in `stt` and
+`tts`, each with its runtime, languages and file hashes. A folder made by an
+earlier version, which has only `models`, `vad` and `kokoro`, still works.
 
 `--models` checks the size and sha256 hash of a pinned model. For any other
 model, it checks only that the required files exist and says so.

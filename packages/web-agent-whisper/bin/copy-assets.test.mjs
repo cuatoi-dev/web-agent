@@ -7,7 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { buildSelection } from "./cli-args.mjs";
 import { copyAssets, downloadModels, ORT_FILES, resolveKokoroVoicesDir, resolveOrtDist } from "./copy-assets.mjs";
+import { findLocalListEntryDir, ownUrlCacheFolder, readOrInitIndex, resolveLinkUrl, resolveOwnModel } from "./model-store.mjs";
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), "copy-assets.mjs");
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -154,6 +156,8 @@ test("copyAssets with an empty cache downloads base.en + Silero, copies ORT file
       version: 1,
       whisper: { dir: "tiny-q8", dtype: "q8", multilingual: false },
       vad: { file: "silero-vad/silero_vad_v5.onnx" },
+      stt: [{ id: "tiny-q8", runtime: "transformers", dir: "tiny-q8", languages: ["en"], files: {}, options: { dtype: "q8", multilingual: false } }],
+      tts: [],
     });
     assert.ok(out.length >= Object.keys(FILES).length + 1 + ORT_FILES.length + 1);
     assert.equal(srv.requests.filter((u) => u === "/silero.onnx").length, 1);
@@ -814,4 +818,238 @@ test("resolveKokoroVoicesDir finds the installed kokoro-js voice files", () => {
   const d = resolveKokoroVoicesDir();
   assert.ok(fs.existsSync(path.join(d, "af_heart.bin")));
   assert.ok(fs.existsSync(path.join(d, "bm_george.bin")));
+});
+
+test("copyAssets --stt whisper-base.en,tinyasr-vi --tts kitten-nano-en,pocket-vi keeps order and copies engine once", async () => {
+  const wasm = Buffer.from("tinyasr-wasm-bin");
+  const viPack = Buffer.from("vi-pack");
+  const kitModel = Buffer.from("kit-onnx");
+  const kitVoices = Buffer.from("kit-npz");
+  const tokJ = Buffer.from('{"tok":1}');
+  const tokC = Buffer.from('{"cfg":1}');
+  const pModel = Buffer.from("pocket-vi-onnx");
+  const pG2p = Buffer.from("g2p-js");
+  const pLex = Buffer.from("lex-js");
+
+  const srv = http.createServer((req, res) => {
+    const map = {
+      "/silero.onnx": VAD,
+      "/wasm/tinyasr.wasm": wasm,
+      "/vi/vi.tzf.gz": viPack,
+      "/kit/m.onnx": kitModel,
+      "/kit/v.npz": kitVoices,
+      "/kit/tokenizer.json": tokJ,
+      "/kit/tokenizer_config.json": tokC,
+      "/pvi/m.onnx": pModel,
+      "/pvi/g2p.js": pG2p,
+      "/pvi/en_lexicon.js": pLex,
+    };
+    if (map[req.url]) { res.writeHead(200); res.end(map[req.url]); return; }
+    const tiny = /^\/acme\/tiny\/resolve\/[^/]+\/(.+)$/.exec(req.url);
+    if (tiny && FILES[tiny[1]]) { res.writeHead(200); res.end(FILES[tiny[1]]); return; }
+    res.writeHead(404); res.end("not found");
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const manifest = makeManifest(url);
+    manifest.runtimes = {
+      tinyasr: { engine: { path: "tinyasr.wasm", bytes: wasm.length, sha256: sha256(wasm), links: [`${url}/wasm/tinyasr.wasm`] } },
+    };
+    manifest.entries = [
+      { id: "tiny-q8", kind: "stt", runtime: "transformers", languages: ["en"], licence: "MIT", ref: "models.tiny-q8" },
+      { id: "tinyasr-vi", kind: "stt", runtime: "tinyasr", languages: ["vi"], licence: "Apache-2.0", files: [{ role: "model", path: "vi.tzf.gz", bytes: viPack.length, sha256: sha256(viPack), links: [`${url}/vi/vi.tzf.gz`] }] },
+      { id: "kitten-nano-en", kind: "tts", runtime: "kitten", languages: ["en"], licence: "Apache-2.0", files: [
+        { role: "model", path: "kitten_tts_2_nano_en.onnx", bytes: kitModel.length, sha256: sha256(kitModel), links: [`${url}/kit/m.onnx`] },
+        { role: "voices", path: "voices_en.npz", bytes: kitVoices.length, sha256: sha256(kitVoices), links: [`${url}/kit/v.npz`] },
+        { role: "tokenizer", path: "tokenizer.json", bytes: tokJ.length, sha256: sha256(tokJ), links: [`${url}/kit/tokenizer.json`] },
+        { role: "tokenizerConfig", path: "tokenizer_config.json", bytes: tokC.length, sha256: sha256(tokC), links: [`${url}/kit/tokenizer_config.json`] },
+      ] },
+      { id: "pocket-vi", kind: "tts", runtime: "pocket", languages: ["vi"], licence: "Apache-2.0", files: [
+        { role: "model", path: "tiny-voca-vi-v0.2.3-hnvocos-fp16.onnx", bytes: pModel.length, sha256: sha256(pModel), links: [`${url}/pvi/m.onnx`] },
+        { role: "g2p", path: "g2p.js", bytes: pG2p.length, sha256: sha256(pG2p), links: [`${url}/pvi/g2p.js`] },
+        { role: "lexicon", path: "en_lexicon.js", bytes: pLex.length, sha256: sha256(pLex), links: [`${url}/pvi/en_lexicon.js`] },
+      ] },
+    ];
+    const cacheDir = tmp();
+    const dest = path.join(tmp(), "out");
+    await copyAssets({
+      dest, ortDist: fakeOrt(), cacheDir, manifest,
+      stt: "tiny-q8,tinyasr-vi", tts: "kitten-nano-en,pocket-vi",
+      env: { HF_ENDPOINT: url }, offline: false, log: () => undefined,
+    });
+    const mj = JSON.parse(fs.readFileSync(path.join(dest, "models", "models.json"), "utf8"));
+    assert.deepEqual(mj.stt.map((e) => e.id), ["tiny-q8", "tinyasr-vi"]);
+    assert.deepEqual(mj.tts.map((e) => e.id), ["kitten-nano-en", "pocket-vi"]);
+    assert.equal(mj.runtimes.tinyasr.engine, "runtimes/tinyasr/tinyasr.wasm");
+    assert.equal(mj.runtimes.tinyasr.sha256, sha256(wasm));
+    assert.equal(mj.whisper.dir, "tiny-q8");
+    assert.equal(mj.kokoro, undefined);
+    assert.ok(fs.existsSync(path.join(dest, "runtimes", "tinyasr", "tinyasr.wasm")));
+    assert.equal(mj.tts[1].files.g2p.sha256, sha256(pG2p));
+    assert.equal(mj.tts[1].files.lexicon.sha256, sha256(pLex));
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
+});
+
+test("CLI: list-models, --json, duplicate ids, conflict errors, and --stt none --tts none", () => {
+  const baseEnv = { ...process.env, WEB_AGENT_CACHE_DIR: tmp() };
+  const list = spawnSync(process.execPath, [BIN, "list-models"], { encoding: "utf8", env: baseEnv });
+  assert.equal(list.status, 0);
+  assert.match(list.stdout, /whisper-base\.en/);
+  assert.match(list.stdout, /tinyasr-vi/);
+  assert.match(list.stdout, /kitten-nano-en/);
+  assert.match(list.stdout, /pocket-vi/);
+  assert.match(list.stdout, /pocket-zh/);
+  assert.match(list.stdout, /eSpeak NG \(GPL-3\.0\)/);
+
+  const listJson = spawnSync(process.execPath, [BIN, "list-models", "--json"], { encoding: "utf8", env: baseEnv });
+  assert.equal(listJson.status, 0);
+  const rows = JSON.parse(listJson.stdout);
+  assert.equal(rows.length, 45);
+  assert.equal(rows.find((r) => r.id === "kitten-nano-en").notes.includes("GPL-3.0"), true);
+  assert.ok(rows.find((r) => r.id === "whisper-base.en").bytes > 70_000_000);
+  assert.ok(rows.find((r) => r.id === "kokoro-v1.0").bytes > 300_000_000);
+
+  assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--stt", "tinyasr-vi,tinyasr-vi"], { encoding: "utf8", env: baseEnv }).status, 2);
+  assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--stt", "tinyasr-vi", "--tts", "tinyasr-vi"], { encoding: "utf8", env: baseEnv }).status, 2);
+  assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--whisper", "x", "--stt", "tinyasr-vi"], { encoding: "utf8", env: baseEnv }).status, 2);
+  assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--kokoro", "x", "--tts", "pocket-vi"], { encoding: "utf8", env: baseEnv }).status, 2);
+  assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--stt", "none", "--tts", "none"], { encoding: "utf8", env: baseEnv }).status, 2);
+  assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--stt", "http://example.test/a.tzf.gz", "--runtime", "tinyasr", "--languages", "vi"], { encoding: "utf8", env: baseEnv }).status, 2);
+  assert.equal(spawnSync(process.execPath, [BIN, "copy-assets", tmp(), "--tts", "pocket-vi", "--kokoro-dtype", "q8"], { encoding: "utf8", env: baseEnv }).status, 2);
+});
+
+test("own-model URL hash, repo/stray-flag checks, legacy --languages warning, folder collision, https-only, and Kitten --models fallback", async () => {
+  // Point 2: two links with same filename get distinct cache folders.
+  const a = ownUrlCacheFolder("vi", "https://host-a.example/models/vi.tzf.gz");
+  const b = ownUrlCacheFolder("vi", "https://host-b.example/models/vi.tzf.gz");
+  assert.notEqual(a, b);
+  assert.match(a, /^vi-url-[0-9a-f]{8}$/);
+
+  const m = makeManifest("https://example.test");
+  m.entries = [
+    { id: "tiny-q8", kind: "stt", runtime: "transformers", languages: ["en"], ref: "models.tiny-q8" },
+    { id: "tinyasr-vi", kind: "stt", runtime: "tinyasr", languages: ["vi"], files: [] },
+    { id: "pocket-vi", kind: "tts", runtime: "pocket", languages: ["vi"], files: [] },
+    {
+      id: "kitten-nano-en", kind: "tts", runtime: "kitten", languages: ["en"],
+      files: [
+        { role: "tokenizer", path: "tokenizer.json", bytes: 9, sha256: sha256(Buffer.from('{"tok":1}')), links: ["https://example.test/tok.json"] },
+        { role: "tokenizerConfig", path: "tokenizer_config.json", bytes: 9, sha256: sha256(Buffer.from('{"cfg":1}')), links: ["https://example.test/tokc.json"] },
+      ],
+    },
+  ];
+
+  // Point 3 & 4: repo specs require --runtime and --languages and count as own models; stray flags fail.
+  assert.throws(() => buildSelection({ stt: "acme/whisper-x" }, m, {}), (e) => e.isUsageError && /--runtime/.test(e.message));
+  assert.throws(() => buildSelection({ stt: "acme/whisper-x", runtime: "transformers" }, m, {}), (e) => e.isUsageError && /--languages/.test(e.message));
+  assert.throws(() => buildSelection({ stt: "acme/one,acme/two", runtime: "transformers", languages: "en" }, m, {}), (e) => e.isUsageError && /only one own stt model/.test(e.message));
+  assert.throws(() => buildSelection({ stt: "tinyasr-vi", tts: "none", runtime: "tinyasr" }, m, {}), (e) => e.isUsageError && /--runtime/.test(e.message));
+  assert.throws(() => buildSelection({ stt: "tinyasr-vi", tts: "none", languages: "vi" }, m, {}), (e) => e.isUsageError && /--languages/.test(e.message));
+
+  // Point 5: --languages allowed with --whisper / --kokoro; --runtime rejected; multilingual Whisper logs reminder.
+  assert.throws(() => buildSelection({ whisper: "tiny-q8", runtime: "transformers" }, m, {}), (e) => e.isUsageError && /--runtime cannot be used with --whisper or --kokoro/.test(e.message));
+  assert.throws(() => buildSelection({ kokoro: "kokoro-v1.0", runtime: "kokoro" }, m, {}), (e) => e.isUsageError && /--runtime cannot be used with --whisper or --kokoro/.test(e.message));
+  assert.deepEqual(buildSelection({ whisper: "tiny-q8", languages: "en,fr", noKokoro: true }, m, {}).sttItems[0].languages, ["en", "fr"]);
+
+  const root = tmp();
+  const wDir = path.join(root, "multi");
+  writeDir(wDir, { ...FILES, "generation_config.json": Buffer.from('{"is_multilingual":true}') });
+  writeDir(path.join(root, "silero-vad"), { "silero_vad_v5.onnx": VAD });
+  const logs = [];
+  await copyAssets({
+    dest: path.join(tmp(), "out-multi"), ortDist: fakeOrt(), cacheDir: tmp(), manifest: m,
+    whisper: wDir, noKokoro: true, env: {}, offline: true, fetchFn: neverFetch().fn, log: (l) => logs.push(l),
+  });
+  assert.ok(logs.includes("This model knows more languages. Name them with --languages."));
+
+  // Point 6: duplicate resolved folder caught before writing to dest.
+  const modelsDir = tmp();
+  writeDir(path.join(modelsDir, "tiny-q8"), { ...FILES, "model.onnx": Buffer.from("k-onnx") });
+  writeDir(path.join(modelsDir, "silero-vad"), { "silero_vad_v5.onnx": VAD });
+  m.entries[2].files = [{ role: "model", path: "model.onnx", bytes: 6, sha256: sha256(Buffer.from("k-onnx")), links: ["https://example.test/model.onnx"] }];
+  fs.writeFileSync(path.join(modelsDir, "index.json"), JSON.stringify({
+    version: 1,
+    models: { "tiny-q8": { folder: "tiny-q8", dtype: "q8" } },
+    vad: { file: "silero-vad/silero_vad_v5.onnx" },
+    tts: [{ id: "pocket-vi", runtime: "pocket", folder: "tiny-q8", languages: ["vi"], files: {} }],
+  }));
+  const never = path.join(tmp(), "never");
+  await assert.rejects(
+    copyAssets({ dest: never, ortDist: fakeOrt(), cacheDir: tmp(), manifest: m, modelsDir, stt: "tiny-q8", tts: "pocket-vi", env: {}, offline: true, fetchFn: neverFetch().fn }),
+    /duplicate model folder "tiny-q8"/,
+  );
+  assert.equal(fs.existsSync(never), false);
+
+  // Point 7: http:// rejected as usage error.
+  assert.throws(() => buildSelection({ stt: "http://example.test/vi.tzf.gz", runtime: "tinyasr", languages: "vi" }, m, {}), (e) => e.isUsageError && /only https:\/\//.test(e.message));
+
+  // Point 8: Kitten tokenizer fallback checks <modelsDir>/kitten-nano-en/ and verifies hashes.
+  const kOwn = tmp();
+  writeDir(kOwn, { "voice.onnx": Buffer.from("ko"), "speakers.npz": Buffer.from("kn") });
+  const kModels = tmp();
+  writeDir(path.join(kModels, "kitten-nano-en"), { "tokenizer.json": Buffer.from('{"tok":1}'), "tokenizer_config.json": Buffer.from('{"cfg":1}') });
+  const okK = await resolveOwnModel({
+    spec: kOwn, kind: "tts", runtime: "kitten", languages: ["en"], manifest: m, modelsDir: kModels,
+    cacheDir: tmp(), endpoint: "https://huggingface.co", offline: true, fetchFn: neverFetch().fn, log: () => undefined,
+  });
+  assert.equal(okK.filesMap.tokenizer.sha256, sha256(Buffer.from('{"tok":1}')));
+  fs.writeFileSync(path.join(kModels, "kitten-nano-en", "tokenizer.json"), Buffer.from("bad"));
+  await assert.rejects(
+    resolveOwnModel({
+      spec: kOwn, kind: "tts", runtime: "kitten", languages: ["en"], manifest: m, modelsDir: kModels,
+      cacheDir: tmp(), endpoint: "https://huggingface.co", offline: true, fetchFn: neverFetch().fn, log: () => undefined,
+    }),
+    /damaged.*tokenizer\.json/,
+  );
+
+  // Point 9: --kokoro-dtype / --kokoro-voices with non-Kokoro --tts fails as usage error.
+  assert.throws(() => buildSelection({ tts: "pocket-vi", kokoroDtype: "q8" }, m, {}), (e) => e.isUsageError && /require a Kokoro model in --tts/.test(e.message));
+  assert.throws(() => buildSelection({ tts: "pocket-vi", kokoroVoices: "bm_george" }, m, {}), (e) => e.isUsageError && /require a Kokoro model in --tts/.test(e.message));
+});
+
+test("downloadModels writes stt/tts/runtimes to index.json and copyAssets --models reads the pack offline", async () => {
+  assert.deepEqual(
+    resolveLinkUrl("https://huggingface.co/org/repo/resolve/main/a.bin", "https://mirror.test/hf"),
+    { url: "https://mirror.test/org/repo/resolve/main/a.bin", isHf: true },
+  );
+  const wasm = Buffer.from("tinyasr-wasm-bin");
+  const viPack = Buffer.from("vi-pack");
+  const srv = http.createServer((req, res) => {
+    const map = { "/silero.onnx": VAD, "/wasm/tinyasr.wasm": wasm, "/vi/vi.tzf.gz": viPack };
+    if (map[req.url]) { res.writeHead(200); res.end(map[req.url]); return; }
+    res.writeHead(404); res.end();
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const m = makeManifest(url);
+    m.runtimes = { tinyasr: { engine: { path: "tinyasr.wasm", bytes: wasm.length, sha256: sha256(wasm), links: [`${url}/wasm/tinyasr.wasm`] } } };
+    m.entries = [{
+      id: "tinyasr-vi", kind: "stt", runtime: "tinyasr", languages: ["vi"],
+      files: [{ role: "model", path: "vi.tzf.gz", bytes: viPack.length, sha256: sha256(viPack), links: [`${url}/vi/vi.tzf.gz`] }],
+    }];
+    const cacheDir = tmp();
+    const packDir = tmp();
+    await downloadModels({ dest: packDir, stt: "tinyasr-vi", tts: "none", cacheDir, manifest: m, env: { HF_ENDPOINT: url }, offline: false });
+    const idx = readOrInitIndex(packDir);
+    assert.equal(idx.stt[0].id, "tinyasr-vi");
+    assert.equal(idx.runtimes.tinyasr.sha256, sha256(wasm));
+    assert.equal(findLocalListEntryDir(packDir, "tinyasr-vi", "stt").fromIndex, true);
+
+    const out = tmp();
+    const nf = neverFetch();
+    await copyAssets({ dest: out, ortDist: fakeOrt(), stt: "tinyasr-vi", tts: "none", modelsDir: packDir, cacheDir: tmp(), manifest: m, env: {}, offline: true, fetchFn: nf.fn });
+    assert.equal(nf.calls(), 0);
+    const mj = JSON.parse(fs.readFileSync(path.join(out, "models", "models.json"), "utf8"));
+    assert.equal(mj.whisper, undefined);
+    assert.equal(mj.kokoro, undefined);
+    assert.equal(mj.vad.file, "silero-vad/silero_vad_v5.onnx");
+    assert.equal(mj.runtimes.tinyasr.engine, "runtimes/tinyasr/tinyasr.wasm");
+    assert.equal(mj.stt[0].files.model.sha256, sha256(viPack));
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
 });

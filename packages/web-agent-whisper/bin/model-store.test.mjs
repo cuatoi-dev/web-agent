@@ -6,9 +6,11 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import {
-  availableDtypesInFiles, availableKokoroDtypesInFiles, detectMultilingual, dtypeSuffix, findLocalModelDir,
-  isLocalSpec, parseKokoroVoices, parseRepoSpec, resolveAndPrepareVad, resolveAndPrepareWhisper,
-  resolveKokoro, safeFetchWithToken, safeFolderName, SUPPORTED_DTYPES, validateDtype, verifyFileHash, walkFiles,
+  availableDtypesInFiles, availableKokoroDtypesInFiles, detectMultilingual, dtypeSuffix, fetchFromLinks,
+  findLocalListEntryDir, findLocalModelDir, formatModelsTable, isLocalSpec, listModelsData, parseKokoroVoices,
+  parseRepoSpec, readOrInitIndex, resolveAndPrepareVad, resolveAndPrepareWhisper, resolveKokoro, resolveLinkUrl,
+  resolveListEntry, resolveOwnModel, resolveTinyAsrEngine, safeFetchWithToken, safeFolderName, SUPPORTED_DTYPES,
+  validateDtype, verifyFileHash, walkFiles, writeListIndex,
 } from "./model-store.mjs";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -984,5 +986,221 @@ test("resolveKokoro stops when the type is not in the repo file list", async () 
   } finally {
     await hfSrv.close();
   }
+});
+
+test("fetchFromLinks falls back on 404 or wrong hash, supports per-link bytes/sha256, and names all hosts on total failure", async () => {
+  const payloadA = Buffer.from("variant-a-bytes");
+  const payloadB = Buffer.from("variant-b-different-size");
+  let mode = "404-then-ok";
+  const srvA = await startServer((req, res) => {
+    if (mode === "404-then-ok") { res.writeHead(404); res.end("missing"); return; }
+    if (mode === "bad-then-ok") { res.writeHead(200); res.end("wrong"); return; }
+    res.writeHead(500); res.end("err");
+  });
+  const srvB = await startServer((req, res) => {
+    if (mode === "all-fail") { res.writeHead(502); res.end("down"); return; }
+    res.writeHead(200); res.end(payloadB);
+  });
+  try {
+    const fileSpec = {
+      path: "vi.tzf.gz",
+      bytes: payloadA.length,
+      sha256: sha256(payloadA),
+      links: [
+        `${srvA.url}/vi.tzf.gz`,
+        { url: `${srvB.url}/vi.tzf.gz`, bytes: payloadB.length, sha256: sha256(payloadB) },
+      ],
+    };
+    const c1 = tmp();
+    const r1 = await fetchFromLinks({
+      cacheRoot: c1, cacheTarget: path.join(c1, "vi.tzf.gz"), fileSpec, endpoint: srvB.url, token: "hf_tok", label: "vi/vi.tzf.gz",
+    });
+    assert.equal(r1.sha256, sha256(payloadB));
+    assert.equal(srvA.requests[0].auth, undefined);
+    assert.equal(srvB.requests[0].auth, "Bearer hf_tok");
+
+    // Second offline read accepts variant B hash with 0 network requests.
+    const r1Off = await fetchFromLinks({
+      cacheRoot: c1, cacheTarget: path.join(c1, "vi.tzf.gz"), fileSpec, endpoint: srvB.url, offline: true, fetchFn: noFetch().fn, label: "vi/vi.tzf.gz",
+    });
+    assert.equal(r1Off.sha256, sha256(payloadB));
+
+    mode = "bad-then-ok";
+    const c2 = tmp();
+    const r2 = await fetchFromLinks({
+      cacheRoot: c2, cacheTarget: path.join(c2, "vi.tzf.gz"), fileSpec, endpoint: srvB.url, label: "vi/vi.tzf.gz",
+    });
+    assert.equal(r2.sha256, sha256(payloadB));
+    assert.equal(walkFiles(c2).filter((f) => f.endsWith(".part")).length, 0);
+
+    mode = "all-fail";
+    const c3 = tmp();
+    await assert.rejects(
+      fetchFromLinks({
+        cacheRoot: c3, cacheTarget: path.join(c3, "vi.tzf.gz"), fileSpec, endpoint: srvB.url, label: "vi/vi.tzf.gz",
+      }),
+      (e) => e.message.includes(new URL(srvA.url).host) && e.message.includes(new URL(srvB.url).host),
+    );
+    assert.equal(walkFiles(c3).filter((f) => f.endsWith(".part")).length, 0);
+  } finally {
+    await srvA.close();
+    await srvB.close();
+  }
+});
+
+test("resolveOwnModel supports tinyasr file/link, kitten folder, pocket folder, and rejects bad inputs", async () => {
+  const m = makeManifest();
+  const tokA = Buffer.from('{"tok":1}');
+  const tokB = Buffer.from('{"cfg":1}');
+  m.entries = [{
+    id: "kitten-nano-en", kind: "tts", runtime: "kitten", languages: ["en"],
+    files: [
+      { role: "tokenizer", path: "tokenizer.json", bytes: tokA.length, sha256: sha256(tokA), links: ["http://127.0.0.1:9/t.json"] },
+      { role: "tokenizerConfig", path: "tokenizer_config.json", bytes: tokB.length, sha256: sha256(tokB), links: ["http://127.0.0.1:9/tc.json"] },
+    ],
+  }];
+
+  const tzDir = tmp();
+  const tzFile = path.join(tzDir, "my-vi.tzf.gz");
+  fs.writeFileSync(tzFile, Buffer.from("tiny-bytes"));
+  const ownTz = await resolveOwnModel({
+    spec: tzFile, kind: "stt", runtime: "tinyasr", languages: ["vi"], manifest: m,
+    cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+  });
+  assert.equal(ownTz.id, "my-vi");
+  assert.equal(ownTz.filesMap.model.sha256, sha256(Buffer.from("tiny-bytes")));
+
+  const kDir = tmp();
+  writeDir(kDir, {
+    "voice.onnx": Buffer.from("ko"), "speakers.npz": Buffer.from("kn"),
+    "tokenizer.json": tokA, "tokenizer_config.json": tokB,
+  });
+  const ownK = await resolveOwnModel({
+    spec: kDir, kind: "tts", runtime: "kitten", languages: ["en"], manifest: m,
+    cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+  });
+  assert.deepEqual(Object.keys(ownK.filesMap).sort(), ["model", "tokenizer", "tokenizerConfig", "voices"]);
+
+  const pDir = tmp();
+  writeDir(pDir, { "m.onnx": Buffer.from("po"), "g2p.js": Buffer.from("g"), "en_lexicon.js": Buffer.from("l") });
+  const ownP = await resolveOwnModel({
+    spec: pDir, kind: "tts", runtime: "pocket", languages: ["vi"], manifest: m,
+    cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+  });
+  assert.deepEqual(Object.keys(ownP.filesMap).sort(), ["g2p", "lexicon", "model"]);
+
+  const twoOnnx = tmp();
+  writeDir(twoOnnx, { "a.onnx": Buffer.from("a"), "b.onnx": Buffer.from("b"), "g2p.js": Buffer.from("g") });
+  await assert.rejects(
+    resolveOwnModel({
+      spec: twoOnnx, kind: "tts", runtime: "pocket", languages: ["vi"], manifest: m,
+      cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+    }),
+    /a\.onnx.*b\.onnx/,
+  );
+
+  await assert.rejects(
+    resolveOwnModel({
+      spec: "https://example.test/m.onnx", kind: "tts", runtime: "pocket", languages: ["vi"], manifest: m,
+      cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+    }),
+    /needs a local folder/,
+  );
+
+  await assert.rejects(
+    resolveOwnModel({
+      spec: tzFile, kind: "stt", runtime: "bogus", languages: ["vi"], manifest: m,
+      cacheDir: tmp(), endpoint: "http://127.0.0.1:9", offline: true, fetchFn: noFetch().fn, log: () => undefined,
+    }),
+    /transformers.*tinyasr.*kokoro.*kitten.*pocket/,
+  );
+});
+
+test("resolveLinkUrl rewrites huggingface.co to HF_ENDPOINT and preserves other hosts", () => {
+  assert.deepEqual(
+    resolveLinkUrl("https://huggingface.co/org/repo/resolve/main/a.bin", "https://mirror.test/hf"),
+    { url: "https://mirror.test/org/repo/resolve/main/a.bin", isHf: true },
+  );
+  assert.deepEqual(
+    resolveLinkUrl("https://raw.githubusercontent.com/a/b/c", "https://mirror.test"),
+    { url: "https://raw.githubusercontent.com/a/b/c", isHf: false },
+  );
+});
+
+test("readOrInitIndex reads an old index.json without stt/tts/runtimes", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "index.json"), JSON.stringify({
+    version: 1,
+    models: { "tiny-q8": { folder: "tiny-q8", dtype: "q8" } },
+    vad: { file: "silero-vad/silero_vad_v5.onnx" },
+  }));
+  const idx = readOrInitIndex(dir);
+  assert.equal(idx.models["tiny-q8"].folder, "tiny-q8");
+  assert.equal(idx.vad.file, "silero-vad/silero_vad_v5.onnx");
+  writeListIndex(dir, {
+    whisperEntries: [],
+    vad: idx.vad,
+    kokoroEntry: null,
+    stt: [{ id: "tinyasr-vi", runtime: "tinyasr", folder: "tinyasr-vi", languages: ["vi"], files: {} }],
+    tts: [],
+    runtimes: { tinyasr: { engine: "runtimes/tinyasr/tinyasr.wasm", sha256: "a".repeat(64) } },
+  });
+  const next = readOrInitIndex(dir);
+  assert.equal(next.models["tiny-q8"].folder, "tiny-q8");
+  assert.equal(next.stt[0].id, "tinyasr-vi");
+  assert.equal(next.runtimes.tinyasr.sha256, "a".repeat(64));
+  fs.mkdirSync(path.join(dir, "tinyasr-vi"));
+  const found = findLocalListEntryDir(dir, "tinyasr-vi", "stt");
+  assert.equal(found.fromIndex, true);
+  assert.equal(found.folder, "tinyasr-vi");
+});
+
+test("resolveTinyAsrEngine and resolveListEntry verify a tinyasr model from the cache with 0 requests", async () => {
+  const wasm = Buffer.from("tinyasr-wasm");
+  const pack = Buffer.from("vi-pack");
+  const m = makeManifest();
+  m.runtimes = {
+    tinyasr: { engine: { path: "tinyasr.wasm", bytes: wasm.length, sha256: sha256(wasm), links: ["http://127.0.0.1:9/tinyasr.wasm"] } },
+  };
+  m.entries = [{
+    id: "tinyasr-vi", kind: "stt", runtime: "tinyasr", languages: ["vi"],
+    files: [{ role: "model", path: "vi.tzf.gz", bytes: pack.length, sha256: sha256(pack), links: ["http://127.0.0.1:9/vi.tzf.gz"] }],
+  }];
+  const cacheDir = tmp();
+  const missing = await resolveTinyAsrEngine({
+    manifest: m, modelsDir: null, cacheDir, offline: true, endpoint: "http://127.0.0.1:9", token: null, fetchFn: noFetch().fn,
+  });
+  assert.equal(missing.missing.length, 1);
+  writeDir(path.join(cacheDir, "runtimes", "tinyasr"), { "tinyasr.wasm": wasm });
+  writeDir(path.join(cacheDir, "tinyasr-vi"), { "vi.tzf.gz": pack });
+  const engine = await resolveTinyAsrEngine({
+    manifest: m, modelsDir: null, cacheDir, offline: true, endpoint: "http://127.0.0.1:9", token: null, fetchFn: noFetch().fn,
+  });
+  assert.equal(engine.rel, "runtimes/tinyasr/tinyasr.wasm");
+  assert.equal(engine.sha256, sha256(wasm));
+  const entry = await resolveListEntry({
+    entry: m.entries[0], modelsDir: null, cacheDir, offline: true, endpoint: "http://127.0.0.1:9", token: null, fetchFn: noFetch().fn,
+  });
+  assert.equal(entry.filesMap.model.sha256, sha256(pack));
+  assert.equal(entry.missing.length, 0);
+});
+
+test("listModelsData and formatModelsTable list every entry and the GPL note", () => {
+  const m = makeManifest();
+  m.entries = [
+    { id: "a", kind: "stt", runtime: "tinyasr", languages: ["en"], licence: "Apache-2.0", files: [{ bytes: 2048 }] },
+    { id: "b", kind: "tts", runtime: "kitten", languages: ["en", "vi"], licence: "Apache-2.0", notes: "eSpeak NG (GPL-3.0)", files: [{ bytes: 1024 * 1024 }] },
+    { id: "tiny-q8", kind: "stt", runtime: "transformers", languages: ["en"], licence: "MIT", ref: "models.tiny-q8" },
+  ];
+  const rows = listModelsData(m);
+  assert.deepEqual(rows.map((r) => r.id), ["a", "b", "tiny-q8"]);
+  assert.equal(rows[0].bytes, 2048);
+  assert.equal(rows[1].notes, "eSpeak NG (GPL-3.0)");
+  const expectedTiny = Object.values(FILES).reduce((sum, b) => sum + b.length, 0);
+  assert.equal(rows[2].bytes, expectedTiny);
+  const table = formatModelsTable(rows);
+  assert.match(table, /a\s+stt\s+tinyasr\s+en\s+2 KB\s+Apache-2\.0/);
+  assert.match(table, /b\s+tts\s+kitten\s+en,vi\s+1\.0 MB\s+Apache-2\.0/);
+  assert.match(table, /eSpeak NG \(GPL-3\.0\)/);
 });
 

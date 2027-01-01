@@ -225,14 +225,11 @@ export interface DictationDeps {
   document: Document;
 }
 
-export type WhisperDtype = "fp32" | "fp16" | "q8" | "int8" | "uint8" | "q4" | "q4f16";
-
-/** Shape of `<modelUrl>models.json` written by `web-agent-whisper copy-assets`. */
-export interface ModelsManifest {
-  version: 1;
-  whisper: { dir: string; dtype: WhisperDtype; multilingual: boolean };
-  vad: { file: string };
-}
+import type { WhisperDtype } from "./models-manifest.types.js";
+export type {
+  ModelFileRef, ModelListEntry, ModelRuntime, ModelsManifest, RuntimeEngineEntry,
+} from "./models-manifest.types.js";
+export type { WhisperDtype };
 
 /** The slice of Transformers.js the worker uses — a fake in unit tests. */
 export interface TransformersLib {

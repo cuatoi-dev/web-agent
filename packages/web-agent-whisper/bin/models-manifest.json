@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "defaultWhisper": "whisper-base.en",
-  "defaultKokoro": "kokoro-v1.0",
+  "defaultStt": "whisper-base.en",
+  "defaultTts": "kokoro-v1.0",
   "models": {
     "whisper-base.en": {
       "repo": "onnx-community/whisper-base.en",
@@ -9,18 +9,66 @@
       "dtype": "q8",
       "multilingual": false,
       "files": [
-        { "path": "onnx/encoder_model_quantized.onnx", "bytes": 23201320, "sha256": "6e8001198c490bbae018c0044f630c2915efb826bad957006ce36152d0ab2a10" },
-        { "path": "onnx/decoder_model_merged_quantized.onnx", "bytes": 53692803, "sha256": "dd4761a3f7add26afda3512abff4706920404c2517e85a9f2ff090b0c0987909" },
-        { "path": "config.json", "bytes": 2197, "sha256": "c8a0de5ed8a083565a4319db29d0c210fda35b4d6076c2d711cae53ae00f3cb1" },
-        { "path": "generation_config.json", "bytes": 1556, "sha256": "3479b1f44a07e41db799e22599222fee5816738036def94a39841cb9cdbb4120" },
-        { "path": "preprocessor_config.json", "bytes": 339, "sha256": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d" },
-        { "path": "tokenizer.json", "bytes": 2405679, "sha256": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0" },
-        { "path": "tokenizer_config.json", "bytes": 282662, "sha256": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c" },
-        { "path": "vocab.json", "bytes": 999186, "sha256": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f" },
-        { "path": "merges.txt", "bytes": 456318, "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5" },
-        { "path": "added_tokens.json", "bytes": 34604, "sha256": "560be47bea388757f8d4cc185c5d82067426cbb6361e38016dd90ddc01ab203a" },
-        { "path": "normalizer.json", "bytes": 52666, "sha256": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd" },
-        { "path": "special_tokens_map.json", "bytes": 2173, "sha256": "98bdf3ec5b32e31575b02f64b0a32bde7c0449075d34484a7df9bdd3cdeb9fb9" }
+        {
+          "path": "onnx/encoder_model_quantized.onnx",
+          "bytes": 23201320,
+          "sha256": "6e8001198c490bbae018c0044f630c2915efb826bad957006ce36152d0ab2a10"
+        },
+        {
+          "path": "onnx/decoder_model_merged_quantized.onnx",
+          "bytes": 53692803,
+          "sha256": "dd4761a3f7add26afda3512abff4706920404c2517e85a9f2ff090b0c0987909"
+        },
+        {
+          "path": "config.json",
+          "bytes": 2197,
+          "sha256": "c8a0de5ed8a083565a4319db29d0c210fda35b4d6076c2d711cae53ae00f3cb1"
+        },
+        {
+          "path": "generation_config.json",
+          "bytes": 1556,
+          "sha256": "3479b1f44a07e41db799e22599222fee5816738036def94a39841cb9cdbb4120"
+        },
+        {
+          "path": "preprocessor_config.json",
+          "bytes": 339,
+          "sha256": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d"
+        },
+        {
+          "path": "tokenizer.json",
+          "bytes": 2405679,
+          "sha256": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0"
+        },
+        {
+          "path": "tokenizer_config.json",
+          "bytes": 282662,
+          "sha256": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c"
+        },
+        {
+          "path": "vocab.json",
+          "bytes": 999186,
+          "sha256": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f"
+        },
+        {
+          "path": "merges.txt",
+          "bytes": 456318,
+          "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+        },
+        {
+          "path": "added_tokens.json",
+          "bytes": 34604,
+          "sha256": "560be47bea388757f8d4cc185c5d82067426cbb6361e38016dd90ddc01ab203a"
+        },
+        {
+          "path": "normalizer.json",
+          "bytes": 52666,
+          "sha256": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd"
+        },
+        {
+          "path": "special_tokens_map.json",
+          "bytes": 2173,
+          "sha256": "98bdf3ec5b32e31575b02f64b0a32bde7c0449075d34484a7df9bdd3cdeb9fb9"
+        }
       ]
     },
     "whisper-tiny.en": {
@@ -29,18 +77,66 @@
       "dtype": "q8",
       "multilingual": false,
       "files": [
-        { "path": "onnx/encoder_model_quantized.onnx", "bytes": 10124993, "sha256": "e93ec822f16a8fd264e7de972ad17d615ea7334b75a52d54c50c2e18dd503a25" },
-        { "path": "onnx/decoder_model_merged_quantized.onnx", "bytes": 30718858, "sha256": "c0592d0749413c960569e1c7fb806b060d5d18f3ebad4a95cbf9a77dc6e9be52" },
-        { "path": "config.json", "bytes": 2197, "sha256": "251ea843b5901a99efa58c0b99b8052c6019aa3e7d2baf46693a1128ff606233" },
-        { "path": "generation_config.json", "bytes": 1646, "sha256": "7b2e8451ed5f118e75fdd991409d72119d21d2fef1eba9723f68fb9c57fe5dc9" },
-        { "path": "preprocessor_config.json", "bytes": 339, "sha256": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d" },
-        { "path": "tokenizer.json", "bytes": 2405679, "sha256": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0" },
-        { "path": "tokenizer_config.json", "bytes": 282662, "sha256": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c" },
-        { "path": "vocab.json", "bytes": 999186, "sha256": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f" },
-        { "path": "merges.txt", "bytes": 456318, "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5" },
-        { "path": "added_tokens.json", "bytes": 34604, "sha256": "560be47bea388757f8d4cc185c5d82067426cbb6361e38016dd90ddc01ab203a" },
-        { "path": "normalizer.json", "bytes": 52666, "sha256": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd" },
-        { "path": "special_tokens_map.json", "bytes": 2173, "sha256": "98bdf3ec5b32e31575b02f64b0a32bde7c0449075d34484a7df9bdd3cdeb9fb9" }
+        {
+          "path": "onnx/encoder_model_quantized.onnx",
+          "bytes": 10124993,
+          "sha256": "e93ec822f16a8fd264e7de972ad17d615ea7334b75a52d54c50c2e18dd503a25"
+        },
+        {
+          "path": "onnx/decoder_model_merged_quantized.onnx",
+          "bytes": 30718858,
+          "sha256": "c0592d0749413c960569e1c7fb806b060d5d18f3ebad4a95cbf9a77dc6e9be52"
+        },
+        {
+          "path": "config.json",
+          "bytes": 2197,
+          "sha256": "251ea843b5901a99efa58c0b99b8052c6019aa3e7d2baf46693a1128ff606233"
+        },
+        {
+          "path": "generation_config.json",
+          "bytes": 1646,
+          "sha256": "7b2e8451ed5f118e75fdd991409d72119d21d2fef1eba9723f68fb9c57fe5dc9"
+        },
+        {
+          "path": "preprocessor_config.json",
+          "bytes": 339,
+          "sha256": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d"
+        },
+        {
+          "path": "tokenizer.json",
+          "bytes": 2405679,
+          "sha256": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0"
+        },
+        {
+          "path": "tokenizer_config.json",
+          "bytes": 282662,
+          "sha256": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c"
+        },
+        {
+          "path": "vocab.json",
+          "bytes": 999186,
+          "sha256": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f"
+        },
+        {
+          "path": "merges.txt",
+          "bytes": 456318,
+          "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+        },
+        {
+          "path": "added_tokens.json",
+          "bytes": 34604,
+          "sha256": "560be47bea388757f8d4cc185c5d82067426cbb6361e38016dd90ddc01ab203a"
+        },
+        {
+          "path": "normalizer.json",
+          "bytes": 52666,
+          "sha256": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd"
+        },
+        {
+          "path": "special_tokens_map.json",
+          "bytes": 2173,
+          "sha256": "98bdf3ec5b32e31575b02f64b0a32bde7c0449075d34484a7df9bdd3cdeb9fb9"
+        }
       ]
     }
   },
@@ -112,5 +208,1001 @@
     "source": "https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2/src/silero_vad/data/silero_vad.onnx",
     "bytes": 2327524,
     "sha256": "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
-  }
+  },
+  "runtimes": {
+    "tinyasr": {
+      "engine": {
+        "path": "tinyasr.wasm",
+        "bytes": 885977,
+        "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
+        "links": [
+          "https://raw.githubusercontent.com/dkaraush/tinyasr/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/web/tinyasr.wasm"
+        ]
+      }
+    }
+  },
+  "entries": [
+    {
+      "id": "whisper-base.en",
+      "kind": "stt",
+      "runtime": "transformers",
+      "languages": [
+        "en"
+      ],
+      "licence": "MIT (weights), Apache-2.0 (ONNX export)",
+      "ref": "models.whisper-base.en"
+    },
+    {
+      "id": "whisper-tiny.en",
+      "kind": "stt",
+      "runtime": "transformers",
+      "languages": [
+        "en"
+      ],
+      "licence": "MIT (weights), Apache-2.0 (ONNX export)",
+      "ref": "models.whisper-tiny.en"
+    },
+    {
+      "id": "tinyasr-en",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "en",
+        "ru",
+        "uk"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "en-ru-uk.tzf.gz",
+          "bytes": 33400935,
+          "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+          "links": [
+            "https://raw.githubusercontent.com/dkaraush/tinyasr/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/models/en-ru-uk.tzf.gz",
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/en-ru-uk.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-vi",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "vi"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "vi.tzf.gz",
+          "bytes": 36794081,
+          "sha256": "3181dd5e2382c447fb09e204b90dd43f5cf93d44dab32ee20bb2b162cee139bb",
+          "links": [
+            "https://raw.githubusercontent.com/dkaraush/tinyasr/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/models/vi.tzf.gz",
+            {
+              "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/vi.tzf.gz",
+              "bytes": 36794068,
+              "sha256": "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-zh",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "zh"
+      ],
+      "name": "Chinese (Simplified, Traditional)",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "zh.tzf.gz",
+          "bytes": 37248441,
+          "sha256": "5c381dab6ed388ac485c957835e3fe0d67edaebf00c98163b0666dabab478eea",
+          "links": [
+            "https://raw.githubusercontent.com/dkaraush/tinyasr/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/models/zh.tzf.gz",
+            {
+              "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/zh.tzf.gz",
+              "bytes": 37248428,
+              "sha256": "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-am",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "am"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "am.tzf.gz",
+          "bytes": 36730123,
+          "sha256": "51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/am.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ar",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "ar"
+      ],
+      "name": "Arabic (EG, Levantine, Gulf, IQ, MA, DZ, TN, LY, SD, YE, MR)",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "ar.tzf.gz",
+          "bytes": 31288180,
+          "sha256": "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/ar.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-be",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "be"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "be.tzf.gz",
+          "bytes": 36771925,
+          "sha256": "550c75a2e67f7d9a8f9a294a30d174ea3d4e6823035ce7905581f034c406f744",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/be.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-bg-sr-hr-bs-sl-mk",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "bg",
+        "sr",
+        "hr",
+        "bs",
+        "sl",
+        "mk"
+      ],
+      "name": "Bulgarian, Serbian (Cyrillic/Latin), Croatian, Bosnian, Slovenian, Macedonian",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "bg-sr-hr-bs-sl-mk.tzf.gz",
+          "bytes": 36792910,
+          "sha256": "5a0818f88129b4ca15a6e5684901329a056661d9b8b8025d69ac8bb242d9d189",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/bg-sr-hr-bs-sl-mk.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-bn",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "bn"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "bn.tzf.gz",
+          "bytes": 35834382,
+          "sha256": "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/bn.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-el",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "el"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "el.tzf.gz",
+          "bytes": 35845004,
+          "sha256": "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/el.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-en-es-it-pt",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "es",
+        "it",
+        "pt"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "en-es-it-pt.tzf.gz",
+          "bytes": 32201841,
+          "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/en-es-it-pt.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-en-fa",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "en",
+        "fa"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "en-fa.tzf.gz",
+          "bytes": 30111631,
+          "sha256": "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/en-fa.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-en-km",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "km"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "en-km.tzf.gz",
+          "bytes": 30127841,
+          "sha256": "3c967ecf85208ef859f8610084df306b844f01a82f072aeda1413f960774d590",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/en-km.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-fa",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "fa"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "fa.tzf.gz",
+          "bytes": 35815690,
+          "sha256": "88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/fa.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-fr-de",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "fr",
+        "de"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "fr-de.tzf.gz",
+          "bytes": 32274593,
+          "sha256": "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/fr-de.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-gu-bn-pa-si-or-as",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "gu",
+        "pa",
+        "si",
+        "or",
+        "as"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "gu-bn-pa-si-or-as.tzf.gz",
+          "bytes": 38290793,
+          "sha256": "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/gu-bn-pa-si-or-as.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-he",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "he"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "he.tzf.gz",
+          "bytes": 37799563,
+          "sha256": "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/he.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-hi-mr-ur",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "hi",
+        "mr",
+        "ur"
+      ],
+      "name": "Hindi (Devanagari), Marathi (Devanagari), Urdu",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "hi-mr-ur.tzf.gz",
+          "bytes": 31845582,
+          "sha256": "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/hi-mr-ur.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-hu-fi-et",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "hu",
+        "fi",
+        "et"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "hu-fi-et.tzf.gz",
+          "bytes": 37774766,
+          "sha256": "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/hu-fi-et.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-id-ms",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "id",
+        "ms"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "id-ms.tzf.gz",
+          "bytes": 31307736,
+          "sha256": "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/id-ms.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ja",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "ja"
+      ],
+      "name": "Japanese (Hiragana, Katakana)",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "ja.tzf.gz",
+          "bytes": 38764152,
+          "sha256": "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/ja.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ka-hy",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "ka",
+        "hy"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "ka-hy.tzf.gz",
+          "bytes": 36813389,
+          "sha256": "28977ea8f4dae34968e1bc8f717dc8c34773fdbad97e5991c4fa369e22e5d73b",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/ka-hy.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-kk-ky",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "kk",
+        "ky"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "kk-ky.tzf.gz",
+          "bytes": 37766858,
+          "sha256": "9af0bc3bb49824d7c5e02a9f81118b19d5d8984af75479a8ab18e8e0ccc7bd12",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/kk-ky.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ko",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "ko"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "ko.tzf.gz",
+          "bytes": 37771646,
+          "sha256": "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/ko.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ku",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "ku"
+      ],
+      "name": "Kurdish (Kurmanji, Sorani)",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "ku.tzf.gz",
+          "bytes": 36787158,
+          "sha256": "142e1985f19571e75761fecd7d40d27d67f6c21090e4245cdebbb28205b08ae8",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/ku.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-lt-lv",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "lt",
+        "lv"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "lt-lv.tzf.gz",
+          "bytes": 36807639,
+          "sha256": "908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/lt-lv.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-mn",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "mn"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "mn.tzf.gz",
+          "bytes": 36715471,
+          "sha256": "4ad0c074a4996f2e7de27a96504b5967fb53dc218b1c701c7c7b34d87f50f295",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/mn.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-my",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "my"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "my.tzf.gz",
+          "bytes": 35838550,
+          "sha256": "d0deec7b8c745e5f66424c3b98e745d300b0c5f881372a040216dfcbdffda7ce",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/my.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-nl-sv-no-da-is-af",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "nl",
+        "sv",
+        "no",
+        "da",
+        "is",
+        "af"
+      ],
+      "name": "Dutch, Swedish, Norwegian (Bokmal, Nynorsk), Danish, Icelandic, Afrikaans",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "nl-sv-no-da-is-af.tzf.gz",
+          "bytes": 38278216,
+          "sha256": "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/nl-sv-no-da-is-af.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-pl-cs-sk",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "pl",
+        "cs",
+        "sk"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "pl-cs-sk.tzf.gz",
+          "bytes": 31813763,
+          "sha256": "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/pl-cs-sk.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ro-sq",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "ro",
+        "sq"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "ro-sq.tzf.gz",
+          "bytes": 36809390,
+          "sha256": "3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/ro-sq.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-ta-te-kn-ml",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "ta",
+        "te",
+        "kn",
+        "ml"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "ta-te-kn-ml.tzf.gz",
+          "bytes": 38749394,
+          "sha256": "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/ta-te-kn-ml.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tg",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "tg"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "tg.tzf.gz",
+          "bytes": 36742394,
+          "sha256": "362f72d70df36b7c7dfeb78b440165d2c3035468dcb39eed0997aa371ebe2f69",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/tg.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-th-lo",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "th",
+        "lo"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "th-lo.tzf.gz",
+          "bytes": 36804870,
+          "sha256": "0293cfe94a3a344c308365e348570427d6436f7bcc737da961d69eedc4c2b7d8",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/th-lo.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tk",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "tk"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "tk.tzf.gz",
+          "bytes": 36778359,
+          "sha256": "17c8a03f92f6a80f3d20536fea81b685b8fe801f7b2226c767cf0f27fb27c967",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/tk.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tr-az",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "tr",
+        "az"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "tr-az.tzf.gz",
+          "bytes": 31313496,
+          "sha256": "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/tr-az.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-tt-ba",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "tt",
+        "ba"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "tt-ba.tzf.gz",
+          "bytes": 37754681,
+          "sha256": "3417ec872ce7cd9fff0935534a01d788d05b66d5c3e1b6c84f2b46d020442052",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/tt-ba.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-uz",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "uz"
+      ],
+      "name": "Uzbek (Latin, Russian, Cyrillic)",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "uz.tzf.gz",
+          "bytes": 34192838,
+          "sha256": "28593eb4d94907077162a508c3953913e25ee1ae7e1c49888812e86e4a955546",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/uz.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinyasr-yue",
+      "kind": "stt",
+      "runtime": "tinyasr",
+      "languages": [
+        "yue"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "yue.tzf.gz",
+          "bytes": 39728127,
+          "sha256": "8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e",
+          "links": [
+            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/yue.tzf.gz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kokoro-v1.0",
+      "kind": "tts",
+      "runtime": "kokoro",
+      "languages": [
+        "en"
+      ],
+      "licence": "Apache-2.0",
+      "notes": "Kokoro and Kitten also need the package kokoro-js, which contains eSpeak NG (GPL-3.0).",
+      "ref": "kokoro.kokoro-v1.0"
+    },
+    {
+      "id": "kokoro-82m-v1.0",
+      "kind": "tts",
+      "runtime": "kokoro",
+      "languages": [
+        "en"
+      ],
+      "licence": "Apache-2.0",
+      "notes": "Kokoro and Kitten also need the package kokoro-js, which contains eSpeak NG (GPL-3.0).",
+      "ref": "kokoro.kokoro-82m-v1.0"
+    },
+    {
+      "id": "kitten-nano-en",
+      "kind": "tts",
+      "runtime": "kitten",
+      "languages": [
+        "en"
+      ],
+      "licence": "Apache-2.0",
+      "notes": "Kokoro and Kitten also need the package kokoro-js, which contains eSpeak NG (GPL-3.0).",
+      "files": [
+        {
+          "role": "model",
+          "path": "kitten_tts_2_nano_en.onnx",
+          "bytes": 17364795,
+          "sha256": "3a63a18b3f5cb1dbd99d7f53cb60fdb995e23a21e98d21f9f32d378668dab98e",
+          "links": [
+            "https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/0843ae614780b04e4260c91b601e374c4b81250d/kitten_tts_2_nano_en.onnx"
+          ]
+        },
+        {
+          "role": "voices",
+          "path": "voices_en.npz",
+          "bytes": 5224846,
+          "sha256": "8dd673489b0130f23dd32d8c8b7cd49cf454cad029eaa6f0cd8c0f386c374e3e",
+          "links": [
+            "https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/0843ae614780b04e4260c91b601e374c4b81250d/voices_en.npz"
+          ]
+        },
+        {
+          "role": "tokenizer",
+          "path": "tokenizer.json",
+          "bytes": 3497,
+          "sha256": "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34",
+          "links": [
+            "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/tokenizer.json"
+          ]
+        },
+        {
+          "role": "tokenizerConfig",
+          "path": "tokenizer_config.json",
+          "bytes": 113,
+          "sha256": "be1cb066d6ef6b074b3f15e6a6dd21ac88ff3cdaedf325f0aaed686c70f75d20",
+          "links": [
+            "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/tokenizer_config.json"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pocket-vi",
+      "kind": "tts",
+      "runtime": "pocket",
+      "languages": [
+        "vi"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "tiny-voca-vi-v0.2.3-hnvocos-fp16.onnx",
+          "bytes": 14326476,
+          "sha256": "1b4c3e192c6c0b62ca0d8c85949c1e6c30216342d7a1fa153ce8f34eedf910d5",
+          "links": [
+            "https://huggingface.co/datmt24/pocket-voices/resolve/b42bb3d1bd2a88185d1d06e3476966f345a56619/onnx/vi/tiny-voca-vi-v0.2.3-hnvocos-fp16.onnx"
+          ]
+        },
+        {
+          "role": "g2p",
+          "path": "g2p.js",
+          "bytes": 42331,
+          "sha256": "445cd28ddf9f5d393be8b0a03b20c31a5856358f5ad3d7bff85d4afca81d7f4c",
+          "links": [
+            "https://huggingface.co/datmt24/pocket-voices/resolve/b42bb3d1bd2a88185d1d06e3476966f345a56619/onnx/vi/frontend/g2p.js"
+          ]
+        },
+        {
+          "role": "lexicon",
+          "path": "en_lexicon.js",
+          "bytes": 750929,
+          "sha256": "cb97fe4e535e56efbb0f3fbc47054652bd2ed30403bd00c4c5ca5b27d90f48bb",
+          "links": [
+            "https://huggingface.co/datmt24/pocket-voices/resolve/b42bb3d1bd2a88185d1d06e3476966f345a56619/onnx/vi/frontend/en_lexicon.js"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pocket-zh",
+      "kind": "tts",
+      "runtime": "pocket",
+      "languages": [
+        "zh"
+      ],
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "role": "model",
+          "path": "model_fp16.onnx",
+          "bytes": 14340887,
+          "sha256": "09f7ca8898fe5a7911e065b628cfc554e25429210c8a6d65798e902b7d068220",
+          "links": [
+            "https://huggingface.co/datmt24/pocket-voices/resolve/b42bb3d1bd2a88185d1d06e3476966f345a56619/onnx/zh/model_fp16.onnx"
+          ]
+        },
+        {
+          "role": "g2p",
+          "path": "g2p.js",
+          "bytes": 986230,
+          "sha256": "df8a08f50798960fb8a36db492869107753a370d7700b31b2559922d71bea050",
+          "links": [
+            "https://huggingface.co/datmt24/pocket-voices/resolve/b42bb3d1bd2a88185d1d06e3476966f345a56619/onnx/zh/frontend/g2p.js"
+          ]
+        },
+        {
+          "role": "normalize",
+          "path": "normalize.js",
+          "bytes": 36896,
+          "sha256": "5eb13081de568d52c1433b5680f73d3b99d63ece94dfd93a82a52f2811f33a26",
+          "links": [
+            "https://huggingface.co/datmt24/pocket-voices/resolve/b42bb3d1bd2a88185d1d06e3476966f345a56619/onnx/zh/frontend/normalize.js"
+          ]
+        }
+      ]
+    }
+  ]
 }
