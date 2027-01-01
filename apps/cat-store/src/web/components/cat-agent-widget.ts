@@ -32,6 +32,18 @@ export class CatAgentWidget extends LitElement {
     .agent-host {
       display: contents;
     }
+    /* Where the page header wraps (below about 600px) it is taller than the
+       space above the chat and would cover the chat title, so the chat goes
+       above the sticky header (z-index 1100 in app-root.ts). On wider windows
+       the order is unchanged and the theme menu of the header stays above the
+       chat. position: relative adds no containing block for the fixed
+       launcher, panel and grip. */
+    @media (max-width: 600px) {
+      web-agent-bubble {
+        position: relative;
+        z-index: 1200;
+      }
+    }
   `;
 
   // "web-agent-bubble" is not in lib.dom's HTMLElementTagNameMap, so

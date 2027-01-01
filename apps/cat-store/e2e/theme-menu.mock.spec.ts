@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import { test, expect } from './fixtures';
-import { ARTIFACTS_DIR, chooseTheme } from './helpers';
+import { ARTIFACTS_DIR, chooseTheme, openPanel } from './helpers';
 
 test('theme menu lists every registered theme, marks the active one, and persists the choice', async ({ page }) => {
   fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
@@ -109,3 +109,21 @@ for (const order of ['tokens first', 'fixture first'] as const) {
     expect(result.mismatched).toEqual([]);
   });
 }
+
+// On a wide window the header's theme menu is above the open chat, so a row can
+// be clicked where the menu and the chat overlap.
+test('with the chat open at 1280px the theme menu opens above it and a row can be clicked', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openPanel(page);
+  await page.locator('app-root .theme-menu-button').click();
+  const item = page.locator('app-root .theme-menu-item[data-theme-id="wa2-light"]');
+  await expect(item).toBeVisible();
+  const box = (await item.boundingBox())!;
+  const top = await page.evaluate(([x, y]) => {
+    const el = document.elementFromPoint(x, y);
+    return el?.closest('app-root') !== null || el?.localName === 'app-root';
+  }, [box.x + box.width / 2, box.y + box.height / 2]);
+  expect(top).toBe(true);
+  await item.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'wa2-light');
+});

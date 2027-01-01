@@ -349,4 +349,20 @@ test.describe('touch drag (iPad landscape)', () => {
     expect(Math.round(box.height)).toBe(420);
     await shot(page, '003-min-360x420-catstore-ipad-1024x768.png');
   });
+
+  for (const width of [400, 320]) {
+    test(`18: at ${width}px the whole box and its grip are inside the window`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await openPanel(page);
+      const box = await panelBox(page);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(Math.round(box.width)).toBe(width - 40);
+      const grip = (await page.locator('web-agent-bubble .wa-resize-grip').boundingBox())!;
+      expect(grip.x).toBeGreaterThanOrEqual(0);
+      expect(grip.x + grip.width).toBeLessThanOrEqual(width);
+      expect(grip.y).toBeGreaterThanOrEqual(0);
+      await shot(page, `004-narrow-${width}-catstore.png`);
+    });
+  }
 });

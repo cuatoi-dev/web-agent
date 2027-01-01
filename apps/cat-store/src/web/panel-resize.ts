@@ -69,8 +69,9 @@ function createStyleEl(): HTMLStyleElement {
       /* Anchored to the box's top-left corner in CSS, so opening, resizing and
          dragging never read layout. The box is fixed at right 20px / bottom
          80px (bubble-shadow-template.ts), sized by the two custom properties,
-         and capped at 80vh until the user has dragged. */
-      right: calc(20px + var(--web-agent-panel-width, 480px));
+         and capped at 80vh and at the window width until the user has dragged.
+         In a narrow window the grip moves over the corner, so it stays on screen. */
+      right: min(calc(20px + min(var(--web-agent-panel-width, 480px), 100vw - 40px)), calc(100vw - ${GRIP_SIZE}px));
       bottom: calc(80px + min(var(--web-agent-panel-height, 660px), 80vh));
       z-index: 1001;
       display: none;

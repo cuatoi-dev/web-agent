@@ -40,7 +40,7 @@ export abstract class ChatPanelNotices extends ChatPanelComposer {
         class="wa-notice"
         data-tone=${spec.tone}
         role=${isError ? "alert" : "status"}
-        aria-live=${isError ? nothing : "polite"}
+        aria-live=${isError ? "" : "polite"}
       >
         ${spec.tone === "info"
           ? nothing

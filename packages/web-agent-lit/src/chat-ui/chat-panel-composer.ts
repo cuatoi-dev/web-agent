@@ -300,6 +300,37 @@ export abstract class ChatPanelComposer extends ChatPanelScreens {
     }
   }
 
+  /** The right end of the composer row: to-do list, schedule clock, context
+   *  gauge and Send or Stop. One group, so when the provider buttons wrap to a
+   *  second row the group stays whole at the right end of the last row. */
+  protected _renderComposerEnd(): unknown {
+    const todos = this._todoItems();
+    const pending = this._pendingCounts();
+    return html`<span class="composer-end">
+      ${todos.length === 0 ? "" : html`<agent-todo-indicator .items=${todos}></agent-todo-indicator>`}
+      ${pending.schedules + pending.reminders === 0
+        ? ""
+        : html`<agent-schedule-clock
+            .schedules=${pending.schedules}
+            .reminders=${pending.reminders}
+          ></agent-schedule-clock>`}
+      <agent-context-gauge
+        .percent=${this.usage.percent}
+        .tokens=${this.usage.tokens}
+        .max=${this.usage.max}
+        .warnAt=${this.config?.context?.autoCompactPercent ?? 0.75}
+        .busy=${this.compacting}
+        .disabled=${this.running || this.compacting || !this.canCompact}
+        @compact-request=${() => this.compactSession()}
+      ></agent-context-gauge>
+      ${this._showStopButton()
+        ? html`<wa-icon-button icon="stop" label="Stop" @press=${() => this.stop()}></wa-icon-button>`
+        : html`<wa-icon-button icon="send" label="Send"
+            .disabled=${!this._hasContent()}
+            @press=${() => this._handleSend()}></wa-icon-button>`}
+    </span>`;
+  }
+
   protected _handleSend() {
     this._ensureElements();
     const val = this._composerValue || "";

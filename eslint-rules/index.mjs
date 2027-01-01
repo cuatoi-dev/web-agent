@@ -18,6 +18,8 @@
 //   render     no-widget-factory-in-render, no-innerhtml-write — a widget is
 //              built as a tag by the template, and a file that renders with a
 //              Lit template does not write HTML by hand.
+//              no-nothing-in-attribute — `nothing` is a child value only;
+//              in an attribute, lit-html 1 writes "[object Object]".
 //
 // `no-path-outside-repo` applies to every linted file, tests included: a
 // relative path must not lead outside the repository.
@@ -41,6 +43,7 @@ import noCycle from "./rules/no-cycle.mjs";
 import noJsSpecifierInBundlerUnit from "./rules/no-js-specifier-in-bundler-unit.mjs";
 import noWidgetFactoryInRender from "./rules/no-widget-factory-in-render.mjs";
 import noInnerhtmlWrite from "./rules/no-innerhtml-write.mjs";
+import noNothingInAttribute from "./rules/no-nothing-in-attribute.mjs";
 import noPathOutsideRepo from "./rules/no-path-outside-repo.mjs";
 
 export default {
@@ -56,6 +59,7 @@ export default {
     "no-js-specifier-in-bundler-unit": noJsSpecifierInBundlerUnit,
     "no-widget-factory-in-render": noWidgetFactoryInRender,
     "no-innerhtml-write": noInnerhtmlWrite,
+    "no-nothing-in-attribute": noNothingInAttribute,
     "no-path-outside-repo": noPathOutsideRepo,
   },
 };

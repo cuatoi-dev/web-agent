@@ -141,6 +141,17 @@ export default tseslint.config(
     },
   },
   {
+    // `nothing` in an attribute writes "[object Object]" on lit-html 1. The
+    // packages support lit-html 1 to 3. apps/cat-store has its own lit-html 3
+    // and stays out.
+    files: ["packages/*/src/**/*.ts"],
+    ignores: ["**/*.test.ts", "**/*.spec.ts", "**/*.d.ts"],
+    plugins: { wa },
+    rules: {
+      "wa/no-nothing-in-attribute": "error",
+    },
+  },
+  {
     // The packages that render use no lit-html directive. A host built with
     // Module Federation can share `lit-html` and `lit-html/directives/*` as
     // separate modules, so a directive may come from another copy of lit-html

@@ -45,8 +45,8 @@ own shadow root" later in this page.
 This pattern needs the least setup. The embed bundle registers
 `<web-agent-bubble>` as a custom element that renders a floating chat button
 and a panel sized `var(--web-agent-panel-width, 480px)` by
-`var(--web-agent-panel-height, 660px)`, capped at `max-height: 80vh`. The panel fills
-that box.
+`var(--web-agent-panel-height, 660px)`, capped at `max-height: 80vh` and at `max-width: calc(100vw - 40px)`, so the
+panel always fits a narrow window. The panel fills that box.
 
 ### What the bubble sets
 

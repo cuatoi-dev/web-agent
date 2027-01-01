@@ -126,13 +126,13 @@ export class AgentChatPanel extends ChatPanelSuggestions {
   }
 
   updated() {
+    this._pruneEmptyAttributes();
     this._ensureElements();
     this._updateSendButtonState();
     this._lastShowStop = this._showStopButton();
     this._syncHistoryPopup();
     if (this._forceScrollToBottom || this._pinAfterRender) this._scrollToBottomQueue();
   }
-
 
   private _menuItemDefs(): PanelMenuItemDef[] {
     const defs: PanelMenuItemDef[] = [];
@@ -452,39 +452,7 @@ ${PANEL_SHELL_CSS}${PANEL_COMPOSER_CSS}${PANEL_SCREENS_CSS}
                 <div class="composer-controls">
                   ${this._resolveProviders().map((p) => this._providerButton(p))}
                   <span class="composer-spacer"></span>
-                  ${(() => {
-                    // Absent, not dimmed, when the list is empty.
-                    const todos = this._todoItems();
-                    if (todos.length === 0) return "";
-                    return html`
-                      <agent-todo-indicator .items=${todos}></agent-todo-indicator>
-                    `;
-                  })()}
-                  ${(() => {
-                    // Absent, not dimmed, when nothing is pending.
-                    const pending = this._pendingCounts();
-                    if (pending.schedules + pending.reminders === 0) return "";
-                    return html`
-                      <agent-schedule-clock
-                        .schedules=${pending.schedules}
-                        .reminders=${pending.reminders}
-                      ></agent-schedule-clock>
-                    `;
-                  })()}
-                  <agent-context-gauge
-                    .percent=${this.usage.percent}
-                    .tokens=${this.usage.tokens}
-                    .max=${this.usage.max}
-                    .warnAt=${this.config?.context?.autoCompactPercent ?? 0.75}
-                    .busy=${this.compacting}
-                    .disabled=${this.running || this.compacting || !this.canCompact}
-                    @compact-request=${() => this.compactSession()}
-                  ></agent-context-gauge>
-                  ${this._showStopButton()
-                    ? html`<wa-icon-button icon="stop" label="Stop" @press=${() => this.stop()}></wa-icon-button>`
-                    : html`<wa-icon-button icon="send" label="Send"
-                        .disabled=${!this._hasContent()}
-                        @press=${() => this._handleSend()}></wa-icon-button>`}
+                  ${this._renderComposerEnd()}
                 </div>
               </div>
               ${this._renderAttachMenu()}

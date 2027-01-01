@@ -16,6 +16,8 @@ export const BUBBLE_SHADOW_HTML = `
              fallbacks are the defaults, so a host that sets nothing is
              unaffected. The panel inside fills this box. */
           width: var(--web-agent-panel-width, 480px);
+          /* Never wider than the window: 20px stay free on both sides. */
+          max-width: calc(100vw - 40px);
           height: var(--web-agent-panel-height, 660px);
           max-height: 80vh;
           display: none;

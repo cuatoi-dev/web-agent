@@ -364,8 +364,8 @@ describe("AgentChatPanel", () => {
     // It left the header entirely.
     expect(element.querySelector(".header agent-context-gauge")).toBeNull();
 
-    // It is a direct child of the composer controls row...
-    const controls = element.querySelector(".composer-controls")!;
+    // It is a direct child of the composer end group...
+    const controls = element.querySelector(".composer-controls .composer-end")!;
     expect(gauge!.parentElement).toBe(controls);
 
     // ...and the last child but one, i.e. immediately left of send/stop.
@@ -3774,7 +3774,7 @@ describe("AgentChatPanel", () => {
       triggerStateUpdate();
       await element.updateComplete;
 
-      const controls = element.querySelector(".composer-controls")!;
+      const controls = element.querySelector(".composer-controls .composer-end")!;
       const clock = element.querySelector("agent-schedule-clock")!;
       const gauge = element.querySelector("agent-context-gauge")!;
       expect(clock.parentElement).toBe(controls);
@@ -3826,7 +3826,7 @@ describe("AgentChatPanel", () => {
     });
 
     it("does not move the gauge or the send button", async () => {
-      const controls = element.querySelector(".composer-controls")!;
+      const controls = element.querySelector(".composer-controls .composer-end")!;
       const sendBefore = controls.children[controls.children.length - 1];
 
       element.config = { scheduler: { enabled: true } };
@@ -3884,7 +3884,7 @@ describe("AgentChatPanel", () => {
 
       expect(element.querySelectorAll("agent-todo-indicator").length).toBe(1);
       const indicator = element.querySelector("agent-todo-indicator")!;
-      expect(indicator.parentElement).toBe(element.querySelector(".composer-controls")!);
+      expect(indicator.parentElement).toBe(element.querySelector(".composer-controls .composer-end")!);
     });
 
     it("sits immediately left of the schedule clock", async () => {
@@ -3894,7 +3894,7 @@ describe("AgentChatPanel", () => {
       triggerStateUpdate();
       await element.updateComplete;
 
-      const controls = element.querySelector(".composer-controls")!;
+      const controls = element.querySelector(".composer-controls .composer-end")!;
       const todo = element.querySelector("agent-todo-indicator")!;
       const clock = element.querySelector("agent-schedule-clock")!;
       const gauge = element.querySelector("agent-context-gauge")!;
@@ -3910,7 +3910,7 @@ describe("AgentChatPanel", () => {
       triggerStateUpdate();
       await element.updateComplete;
 
-      const controls = element.querySelector(".composer-controls")!;
+      const controls = element.querySelector(".composer-controls .composer-end")!;
       const todo = element.querySelector("agent-todo-indicator")!;
       const gauge = element.querySelector("agent-context-gauge")!;
       const kids = [...controls.children];

@@ -135,8 +135,8 @@ If the parent container does not have a defined height, the panel collapses.
 ```
 
 The bubble embed sizes its own container with
-`width: var(--web-agent-panel-width, 480px)`, `height: var(--web-agent-panel-height, 660px)`
-and `max-height: 80vh` (`packages/web-agent-lit/src/embed/bubble-shadow-template.ts:16-18`). Set those two
+`width: var(--web-agent-panel-width, 480px)`, `height: var(--web-agent-panel-height, 660px)`,
+`max-height: 80vh` and `max-width: calc(100vw - 40px)` (`packages/web-agent-lit/src/embed/bubble-shadow-template.ts:16-18`). Set those two
 properties on any ancestor element to change the size. A panel you mount
 yourself fills whatever container you put it in, so give that container a size.
 

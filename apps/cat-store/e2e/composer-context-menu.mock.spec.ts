@@ -233,13 +233,12 @@ for (const where of ['bubble', 'agent-page'] as const) {
           expect(checkMetrics.width, `${where} ${name} ${theme} ${width}: check size ${checkMetrics.width}`).toBeGreaterThanOrEqual(18);
           for (const row of await page.locator(ROWS).all()) {
             const box = (await row.boundingBox())!;
-            if (where === 'bubble' && width === 400) {
-              // cat-store's bubble panel is wider than 400 px; check the menu stays inside the panel.
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(width);
+            if (where === 'bubble') {
+              // The bubble panel fits the window, so the menu stays inside the panel too.
               expect(box.x).toBeGreaterThanOrEqual(panelBox.x);
               expect(box.x + box.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
-            } else {
-              expect(box.x).toBeGreaterThanOrEqual(0);
-              expect(box.x + box.width).toBeLessThanOrEqual(width);
             }
             expect(box.y).toBeGreaterThanOrEqual(0);
             expect(box.y + box.height).toBeLessThanOrEqual(800);

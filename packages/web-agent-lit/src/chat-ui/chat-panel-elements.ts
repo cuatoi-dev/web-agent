@@ -1,5 +1,5 @@
 import { REGISTRY_STYLES } from "../ui/registry-styles.js";
-import { html, nothing } from "../ui/template.js";
+import { html } from "../ui/template.js";
 import type { WaSelectDetail } from "../ui/types.js";
 import {
   type AttachmentProvider,
@@ -86,6 +86,24 @@ export abstract class ChatPanelElements extends ChatPanelState {
     return list;
   }
 
+  /** Removes an attribute that holds no value. A template cannot leave an
+   *  attribute out: `nothing` writes the text "[object Object]" in lit-html 1,
+   *  and a directive is not allowed in a package. So the template binds an
+   *  empty string, and this pass, called from `updated()`, removes it before
+   *  the browser paints. */
+  protected _pruneEmptyAttributes(): void {
+    const sites: Array<[string, string[]]> = [
+      [".composer-controls [data-attachment-provider]", ["data-badge", "data-progress", "title"]],
+      [".wa-notice", ["aria-live"]],
+      ["wa-menu.wa-attach-menu", ["anchor-id"]],
+    ];
+    for (const [selector, names] of sites) {
+      for (const el of this.querySelectorAll<HTMLElement>(selector)) {
+        for (const name of names) if (el.getAttribute(name) === "") el.removeAttribute(name);
+      }
+    }
+  }
+
   /** Renders one provider's dynamic presentation (`view()`, defaulting every
    *  field to the provider's static `icon`/`label`, not disabled, no
    *  tooltip) as a `<wa-icon-button>` template — the element persists across
@@ -128,12 +146,12 @@ export abstract class ChatPanelElements extends ChatPanelState {
     return html`<wa-icon-button
       id=${`${this._attachAnchorPrefix}-${p.id}`}
       data-attachment-provider=${p.id}
-      data-progress=${progress ?? nothing}
-      data-badge=${badge || nothing}
+      data-progress=${progress ?? ""}
+      data-badge=${badge}
       .icon=${icon}
       .label=${label}
       .disabled=${disabled}
-      title=${tooltip !== undefined ? tooltip : nothing}
+      title=${tooltip ?? ""}
       @press=${() => this._onProviderPress(p)}
     ></wa-icon-button>`;
   }
@@ -195,8 +213,9 @@ export abstract class ChatPanelElements extends ChatPanelState {
    *  `anchor-id` is bound FIRST: lit commits bindings in template order, and
    *  cat-store's AcmeMenu resolves its anchor in the `open` setter. */
   protected _renderAttachMenu(): unknown {
+    // An empty id means no anchor: `<wa-menu>` reads it as none.
     const anchor = this._attachMenuFor === null
-      ? nothing
+      ? ""
       : `${this._attachAnchorPrefix}-${this._attachMenuFor}`;
     return html`<wa-menu
       anchor-id=${anchor}

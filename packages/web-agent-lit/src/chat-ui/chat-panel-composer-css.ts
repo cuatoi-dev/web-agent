@@ -72,10 +72,21 @@ export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
         agent-chat-panel .composer-slots > [data-attachment-slot] {
           margin: 0;
         }
+        /* The buttons wrap to a second row when there is no room. The end group
+           (usage ring, Send or Stop) is never split or squeezed, and sits at the
+           right end of the last row. */
         agent-chat-panel .composer-controls {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           gap: var(--wa-padding-s, 0.25rem);
+        }
+        agent-chat-panel .composer-controls .composer-end {
+          display: flex;
+          flex: none;
+          align-items: center;
+          gap: var(--wa-padding-s, 0.25rem);
+          margin-left: auto;
         }
         agent-chat-panel .composer-controls .composer-spacer {
           flex: 1;
