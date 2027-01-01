@@ -284,6 +284,45 @@ describe("build-lib fixtures", () => {
     const pages = [{ file, body: "Use `[x](#missing)` here.\n", lineOffset: 0 }];
     expect(() => assertValidSectionLinks(pages)).not.toThrow();
   });
+
+  it("assertValidSectionLinks ignores links inside tilde and indented fences", () => {
+    const dir = mkTmp("build-lib-section-fence-");
+    const file = path.join(dir, "a.md");
+    const body = [
+      "## Alpha",
+      "",
+      "~~~",
+      "[tilde](#missing)",
+      "~~~",
+      "",
+      "1. Step",
+      "",
+      "   ```md",
+      "   [indented](#missing)",
+      "   ```",
+      "",
+      "[live](#alpha)",
+    ].join("\n");
+    const pages = [{ file, body, lineOffset: 0 }];
+    expect(() => assertValidSectionLinks(pages)).not.toThrow();
+  });
+
+  it("assertValidSectionLinks still checks a link after a fence", () => {
+    const dir = mkTmp("build-lib-section-after-fence-");
+    const file = path.join(dir, "a.md");
+    const body = ["~~~", "[in](#missing)", "~~~", "", "[out](#missing)"].join("\n");
+    const pages = [{ file, body, lineOffset: 0 }];
+    expect(() => assertValidSectionLinks(pages)).toThrow(
+      new RegExp(`${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:5: #missing`),
+    );
+  });
+
+  it("assertValidSectionLinks finds a dead link with a title", () => {
+    const dir = mkTmp("build-lib-section-title-");
+    const file = path.join(dir, "a.md");
+    const pages = [{ file, body: "## Alpha\n\n[bad](#missing \"title\")\n", lineOffset: 0 }];
+    expect(() => assertValidSectionLinks(pages)).toThrow(/#missing/);
+  });
 });
 
 describe("build-lib real-tree invariants", () => {

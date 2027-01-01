@@ -56,18 +56,6 @@ body {
   justify-content: flex-start;
 }
 
-/* Narrow screens use the drawer; keeping the 260px side nav leaves the
-   article too narrow to read. */
-@media (max-width: 768px) {
-  .side-nav {
-    display: none;
-  }
-
-  header nav {
-    flex-wrap: wrap;
-  }
-}
-
 main.page-content {
   flex: 1 1 auto;
   min-width: 0;

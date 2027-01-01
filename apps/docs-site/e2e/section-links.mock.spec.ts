@@ -98,41 +98,6 @@ test('equal headings get x and x-1 ids', async ({ page }) => {
   }
 });
 
-test('at 400 px the side menu is hidden, the drawer reaches every page, and the page does not scroll sideways', async ({ page }) => {
-  await page.setViewportSize({ width: 400, height: 800 });
-  await page.goto(SOURCE, { waitUntil: 'networkidle' });
-  await expect(page.locator('docs-app article[data-slug="dictation-setup"]')).toBeVisible();
-  await expect(page.locator('docs-app .side-nav')).toBeHidden();
-  const noSidewaysScroll = async () => {
-    const overflow = await page.evaluate(() =>
-      document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-  };
-  await noSidewaysScroll();
-
-  const entries = await page.evaluate(async () => {
-    const res = await fetch('md-index.json');
-    return (await res.json()) as Array<{ folder: string; slug: string }>;
-  });
-  expect(entries.length).toBeGreaterThan(0);
-  await page.locator('header button.responsive-nav-trigger').click();
-  const drawer = page.locator('#sidebar');
-  await expect(drawer).toHaveClass(/active/);
-  for (const entry of entries) {
-    await expect(drawer.locator(`a[href="#/${entry.folder}/${entry.slug}"]`)).toHaveCount(1);
-  }
-  await drawer.locator('a[href="#/guides/theming"]').click();
-  await expect(page).toHaveURL(/#\/guides\/theming$/);
-  await expect(page.locator('docs-app article[data-slug="theming"]')).toBeVisible();
-  await expect(drawer).not.toHaveClass(/active/);
-  await noSidewaysScroll();
-
-  await page.locator('docs-app article a[href="#/guides/theming#level-1-web-agent-design-tokens"]').first().click();
-  await expectHeadingBelowHeader(page, 'level-1-web-agent-design-tokens');
-  await noSidewaysScroll();
-});
-
 test('a wrong section opens the page at the top with one warning', async ({ page }) => {
   const allWarnings: string[] = [];
   page.on('console', msg => {

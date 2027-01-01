@@ -167,10 +167,30 @@ export function rewriteLinks(body, page, pageIndex) {
   return { body: out, warnings };
 }
 
+// Blank markdown code so a link-shaped string inside it is not checked.
+// Fences use ``` or ~~~ and can be indented (inside a list item). A fence
+// closes on a line with the same character and at least the same length.
+// Blanking keeps line numbers so a dead-link error names the right line.
 function blankCode(text) {
-  return text
-    .replace(/^```[\s\S]*?^```/gm, m => m.replace(/[^\n]/g, ' '))
-    .replace(/`[^`\n]*`/g, m => m.replace(/[^\n]/g, ' '));
+  const lines = text.split('\n');
+  let fence = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (fence) {
+      const close = line.match(/^\s*(`{3,}|~{3,})\s*$/);
+      if (close && close[1][0] === fence[0] && close[1].length >= fence.length) {
+        fence = null;
+      }
+      lines[i] = line.replace(/[^\n]/g, ' ');
+      continue;
+    }
+    const open = line.match(/^\s*(`{3,}|~{3,})/);
+    if (open) {
+      fence = open[1];
+      lines[i] = line.replace(/[^\n]/g, ' ');
+    }
+  }
+  return lines.join('\n').replace(/`[^`\n]*`/g, m => m.replace(/[^\n]/g, ' '));
 }
 
 function decodeHtmlText(html) {
@@ -207,12 +227,16 @@ export function extractHeadingIds(body) {
 }
 
 // Stop the build when a markdown link points at a section that has no heading.
+// Only inline markdown links `[text](target)` are checked; a link with an
+// optional title `[text](#a "t")` is checked through its target. Images are
+// skipped. Reference links (`[text][ref]`, `[text]`), raw `<a href>` HTML and
+// angle-bracket targets (`[text](<#a>)`) are not checked.
 export function assertValidSectionLinks(pages) {
   const byFile = new Map(pages.map(p => [path.resolve(p.file), new Set(extractHeadingIds(p.body))]));
   const errors = [];
   for (const p of pages) {
     const body = blankCode(p.body);
-    const linkRe = /(?<!!)\[([^\]]*)\]\(([^)\s]+)\)/g;
+    const linkRe = /(?<!!)\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g;
     let match;
     while ((match = linkRe.exec(body))) {
       const href = match[2];

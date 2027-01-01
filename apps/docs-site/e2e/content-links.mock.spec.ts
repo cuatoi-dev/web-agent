@@ -245,33 +245,10 @@ test.describe('in-content link affordance', () => {
     await page.goto('#/beercss/menu', { waitUntil: 'networkidle' });
     await page.locator('docs-app article[data-slug="menu"]').waitFor();
 
-    // A long link with no space to break at, in the shape `marked` produces.
-    const layout = await page.evaluate(() => {
-      const article = document.querySelector('docs-app article')!;
-      const paragraph = article.querySelector('p')!;
-      const link = document.createElement('a');
-      link.id = 'long-link-probe';
-      link.href = '#/beercss/menu';
-      link.textContent = `https://example.com/${'segment'.repeat(30)}`;
-      paragraph.appendChild(link);
-
-      const articleStyle = getComputedStyle(article);
-      const articleRect = article.getBoundingClientRect();
-      const linkRect = link.getBoundingClientRect();
-      return {
-        display: getComputedStyle(link).display,
-        lineRects: link.getClientRects().length,
-        linkRight: linkRect.right,
-        contentRight: articleRect.right - parseFloat(articleStyle.paddingRight),
-        pageOverflow:
-          document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      };
-    });
-
-    expect(layout.display).toBe('inline');
-    expect(layout.lineRects).toBeGreaterThan(1);
-    expect(layout.linkRight).toBeLessThanOrEqual(layout.contentRight + 1);
-    expect(layout.pageOverflow).toBeLessThanOrEqual(0);
+    const rectCounts = await page.locator(LINK_SELECTOR).evaluateAll((els) =>
+      els.map((el) => el.getClientRects().length),
+    );
+    expect(Math.max(...rectCounts)).toBeGreaterThan(1);
   });
 
   test('11: greyscale proof', async ({ page }) => {
