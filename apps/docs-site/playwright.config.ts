@@ -4,7 +4,8 @@ const ENV = process.env.E2E_ENV ?? 'mock';
 const LOCAL = ENV === 'local';
 const MOCK = ENV === 'mock';
 const DEMO = ENV === 'demo';
-const USE_LOCAL_SERVER = LOCAL || MOCK;
+const BASE_URL_OVERRIDE = process.env.E2E_BASE_URL;
+const USE_LOCAL_SERVER = (LOCAL || MOCK) && !BASE_URL_OVERRIDE;
 
 export default defineConfig({
   testDir: './e2e',
@@ -19,9 +20,9 @@ export default defineConfig({
     headless: true,
     ignoreHTTPSErrors: true,
     viewport: { width: 1280, height: 800 },
-    baseURL: USE_LOCAL_SERVER
+    baseURL: BASE_URL_OVERRIDE ?? (USE_LOCAL_SERVER
       ? 'http://localhost:10031/public/web-agent-docs/'
-      : 'http://localhost:28780/public/web-agent-docs/',
+      : 'http://localhost:28780/public/web-agent-docs/'),
   },
   webServer: USE_LOCAL_SERVER
     ? {

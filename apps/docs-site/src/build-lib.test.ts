@@ -8,7 +8,10 @@ import {
   assertNoDuplicateSlugs,
   rewriteLinks,
   PACKAGE_SECTIONS,
+  extractHeadingIds,
+  assertValidSectionLinks,
 } from "../scripts/build-lib.mjs";
+import { slugifyHeading } from "../scripts/slug.mjs";
 
 // Do NOT import build-static.mjs — it wipes dist/ at import time.
 
@@ -212,6 +215,75 @@ describe("build-lib fixtures", () => {
     expect(out).toContain(body);
     expect(warnings).toEqual([]);
   });
+
+  it("slugifyHeading follows GitHub rules", () => {
+    expect(slugifyHeading("2. The wa-* tag contract in full")).toBe("2-the-wa--tag-contract-in-full");
+    expect(slugifyHeading("Fenced UI — interaction policies")).toBe("fenced-ui--interaction-policies");
+    expect(slugifyHeading("The date_time_calc tool")).toBe("the-date_time_calc-tool");
+  });
+
+  it("extractHeadingIds dedupes equal headings and includes raw HTML headings", () => {
+    const body = [
+      "# Title",
+      "",
+      "## 3. Set the response headers",
+      "",
+      "## 2. The wa-* tag contract in full",
+      "",
+      "### 2.2 `<wa-button>`",
+      "",
+      "<h5>Button Variants</h5>",
+      "",
+      "## Wait",
+      "",
+      "## Wait",
+    ].join("\n");
+    expect(extractHeadingIds(body)).toEqual([
+      "title",
+      "3-set-the-response-headers",
+      "2-the-wa--tag-contract-in-full",
+      "22-wa-button",
+      "button-variants",
+      "wait",
+      "wait-1",
+    ]);
+  });
+
+  it("assertValidSectionLinks accepts in-page and cross-page links", () => {
+    const dir = mkTmp("build-lib-section-ok-");
+    const a = path.join(dir, "a.md");
+    const b = path.join(dir, "b.md");
+    const pages = [
+      { file: a, body: "## Alpha\n\n[in](#alpha)\n\n[out](./b.md#beta)\n", lineOffset: 0 },
+      { file: b, body: "## Beta\n", lineOffset: 0 },
+    ];
+    expect(() => assertValidSectionLinks(pages)).not.toThrow();
+  });
+
+  it("assertValidSectionLinks throws with file, line and link for a dead link", () => {
+    const dir = mkTmp("build-lib-section-dead-");
+    const file = path.join(dir, "a.md");
+    const pages = [{ file, body: "## Alpha\n\n[bad](#missing)\n", lineOffset: 3 }];
+    expect(() => assertValidSectionLinks(pages)).toThrow(new RegExp(`${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:6: #missing`));
+  });
+
+  it("assertValidSectionLinks rejects a dead section on a cross-page link", () => {
+    const dir = mkTmp("build-lib-section-cross-dead-");
+    const a = path.join(dir, "a.md");
+    const b = path.join(dir, "b.md");
+    const pages = [
+      { file: a, body: "[bad](./b.md#missing)\n", lineOffset: 0 },
+      { file: b, body: "## Beta\n", lineOffset: 0 },
+    ];
+    expect(() => assertValidSectionLinks(pages)).toThrow(/b\.md#missing/);
+  });
+
+  it("assertValidSectionLinks ignores a link inside inline code", () => {
+    const dir = mkTmp("build-lib-section-code-");
+    const file = path.join(dir, "a.md");
+    const pages = [{ file, body: "Use `[x](#missing)` here.\n", lineOffset: 0 }];
+    expect(() => assertValidSectionLinks(pages)).not.toThrow();
+  });
 });
 
 describe("build-lib real-tree invariants", () => {
@@ -237,5 +309,11 @@ describe("build-lib real-tree invariants", () => {
     for (const section of PACKAGE_SECTIONS) {
       expect(packagePages.some((p) => p.folder === section.folder)).toBe(true);
     }
+  });
+
+  it("every current section link resolves", () => {
+    const guidePages = collectGuidePages(REPO_SITE_CONTENT);
+    const packagePages = collectPackagePages(REPO_PACKAGES_ROOT);
+    expect(() => assertValidSectionLinks([...guidePages, ...packagePages])).not.toThrow();
   });
 });

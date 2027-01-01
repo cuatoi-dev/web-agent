@@ -4,6 +4,7 @@ import { unsafeHTML } from 'lit-html/directives/unsafe-html';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { IndexEntry } from './types';
+import { slugifyHeading } from '../../scripts/slug.mjs';
 import { applyTheme } from '@cuatoi/web-agent-lit/themes';
 
 applyTheme(document.documentElement, 'wa2-light');
@@ -32,6 +33,39 @@ function sanitizeMd(text: string): string {
   }
 }
 
+const HEADER_GAP_PX = 8;
+
+function enhanceArticleHtml(html: string, folder: string, slug: string): string {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+
+  const usedIds = new Set<string>();
+  for (const el of Array.from(template.content.querySelectorAll('[id]'))) {
+    if (!/^H[1-6]$/.test(el.tagName)) usedIds.add((el as HTMLElement).id);
+  }
+  for (const heading of Array.from(template.content.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6'))) {
+    const base = slugifyHeading(heading.textContent ?? '');
+    let id = base;
+    let n = 0;
+    while (usedIds.has(id)) {
+      n += 1;
+      id = `${base}-${n}`;
+    }
+    usedIds.add(id);
+    heading.id = id;
+  }
+
+  const route = `#/${folder}/${slug}`;
+  for (const link of Array.from(template.content.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
+    const href = link.getAttribute('href') ?? '';
+    if (href.startsWith('#') && !href.startsWith('#/')) {
+      link.setAttribute('href', `${route}${href}`);
+    }
+  }
+
+  return template.innerHTML;
+}
+
 function getIconForSlug(slug: string): string {
   const icons: Record<string, string> = {
     'index': 'home',
@@ -58,6 +92,7 @@ export class DocsApp extends LitElement {
   @property({ type: Boolean }) private _loading = false;
   @property({ type: String }) private _error = '';
   private _boundOnRoute = () => this._onRoute();
+  private _routeSeq = 0;
 
   createRenderRoot() {
     return this;
@@ -91,19 +126,27 @@ export class DocsApp extends LitElement {
 
   private _onRoute() {
     this._closeDrawerIfOpen();
-    const hash = location.hash; // e.g. '#/guides/tools'
+    const seq = ++this._routeSeq;
+    const hash = location.hash; // e.g. '#/guides/tools' or '#/guides/tools#section'
+    const withoutHash = hash.startsWith('#') ? hash.slice(1) : hash;
+    const sectionAt = withoutHash.indexOf('#');
+    const route = sectionAt === -1 ? withoutHash : withoutHash.slice(0, sectionAt);
+    const rawSection = sectionAt === -1 ? '' : withoutHash.slice(sectionAt + 1);
+    let section: string;
+    try {
+      section = decodeURIComponent(rawSection);
+    } catch {
+      section = rawSection;
+    }
     let cat = DEFAULT_CAT;
     let slug = DEFAULT_SLUG;
 
-    if (hash && hash !== '#/' && hash !== '#') {
-      const stripped = hash.startsWith('#/') ? hash.slice(2) : hash.slice(1);
+    if (route && route !== '/') {
+      const stripped = route.startsWith('/') ? route.slice(1) : route;
       const parts = stripped.split('/');
       if (parts.length >= 2 && parts[0] && parts[1]) {
         const candidateCat = parts[0];
-        // `#/lit/some-guide#2-section` is one page with a section fragment —
-        // the fragment is not part of the slug.
-        const [slugOnly] = parts[1].split('#');
-        const candidateSlug = slugOnly || parts[1];
+        const candidateSlug = parts[1];
         if (this._folders().includes(candidateCat)) {
           const exists = this._index.some(
             e => e.folder === candidateCat && e.slug === candidateSlug
@@ -137,7 +180,17 @@ export class DocsApp extends LitElement {
       if (first) { cat = 'guides'; slug = first.slug; }
     }
 
-    void this._loadContent(cat, slug);
+    if (
+      cat === this._activeCategory &&
+      slug === this._activeSlug &&
+      !this._loading &&
+      !this._error
+    ) {
+      this._scrollToSection(section, `${cat}/${slug}`);
+      return;
+    }
+
+    void this._loadContent(cat, slug, section, seq);
   }
 
   // Beer CSS only closes #sidebar via a click on a [data-ui="#sidebar"]
@@ -162,6 +215,19 @@ export class DocsApp extends LitElement {
   private _onDrawerNav = (ev: Event) => {
     const href = (ev.currentTarget as HTMLElement)?.getAttribute('href');
     if (href) location.hash = href;
+  };
+
+  private _onContentClick = (ev: Event) => {
+    const mouse = ev as MouseEvent;
+    if (mouse.defaultPrevented || mouse.button !== 0 || mouse.metaKey || mouse.ctrlKey || mouse.shiftKey || mouse.altKey) return;
+    const anchor = (ev.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') ?? '';
+    if (!href.startsWith('#/')) return;
+    if (new URL(anchor.href, location.href).hash === location.hash) {
+      ev.preventDefault();
+      this._onRoute();
+    }
   };
 
   private _defaultSlugForCat(cat: string): string {
@@ -189,24 +255,69 @@ export class DocsApp extends LitElement {
     return out;
   }
 
-  private async _loadContent(cat: string, slug: string) {
+  private async _loadContent(cat: string, slug: string, section: string, seq: number) {
     this._loading = true;
     this._error = '';
     this._activeCategory = cat;
     this._activeSlug = slug;
 
+    let html = '';
+    let failed = false;
     try {
       const res = await fetch(`content/${cat}/${slug}.md`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
-      this._contentHtml = sanitizeMd(text);
+      html = enhanceArticleHtml(sanitizeMd(text), cat, slug);
     } catch {
-      this._error = `Content not found: ${cat}/${slug}`;
-      this._contentHtml = '';
+      failed = true;
     }
 
+    if (seq !== this._routeSeq) return;
+
+    if (failed) {
+      this._error = `Content not found: ${cat}/${slug}`;
+      this._contentHtml = '';
+    } else {
+      this._contentHtml = html;
+    }
     this._loading = false;
-    window.scrollTo(0, 0);
+
+    await this.updateComplete;
+    if (seq !== this._routeSeq) return;
+
+    if (failed) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    this._scrollToSection(section, `${cat}/${slug}`);
+  }
+
+  private _scrollToSection(section: string, pageLabel: string) {
+    if (!section) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    const article = this.querySelector<HTMLElement>('main.page-content article');
+    let target: HTMLElement | null = null;
+    if (article) {
+      for (const heading of Array.from(article.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6'))) {
+        if (heading.id === section) {
+          target = heading;
+          break;
+        }
+      }
+    }
+    if (!target) {
+      window.scrollTo(0, 0);
+      console.warn(`[docs-site] Unknown section "${section}" on ${pageLabel}`);
+      return;
+    }
+    target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+    const header = document.querySelector<HTMLElement>('body > header');
+    const headerHeight = header ? header.getBoundingClientRect().height : 0;
+    const top = window.scrollY + target.getBoundingClientRect().top - headerHeight - HEADER_GAP_PX;
+    window.scrollTo(0, Math.max(0, top));
   }
 
   render() {
@@ -272,7 +383,7 @@ export class DocsApp extends LitElement {
             ? html`<p class="secondary-text">Loading…</p>`
             : this._error
             ? html`<p class="error-text">${this._error}</p>`
-            : html`<article data-cat="${this._activeCategory}" data-slug="${this._activeSlug}">${unsafeHTML(this._contentHtml)}</article>`
+            : html`<article data-cat="${this._activeCategory}" data-slug="${this._activeSlug}" @click=${this._onContentClick}>${unsafeHTML(this._contentHtml)}</article>`
           }
         </main>
       </div>

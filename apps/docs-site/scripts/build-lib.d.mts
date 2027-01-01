@@ -16,6 +16,7 @@ export interface Page {
   category: string;
   folder: string;
   order: number;
+  lineOffset: number;
 }
 
 export interface Heading {
@@ -31,7 +32,7 @@ export interface RewriteResult {
 export const GUIDE_ORDER: Record<string, number>;
 export const PACKAGE_SECTIONS: PackageSection[];
 
-export function parseFrontmatter(content: string): { title: string; body: string };
+export function parseFrontmatter(content: string): { title: string; body: string; lineOffset: number };
 export function stripMarkdown(text: string): string;
 export function extractHeadings(body: string): Heading[];
 export function extractFirstH1(body: string): string;
@@ -45,3 +46,8 @@ export function rewriteLinks(
   page: Page,
   pageIndex: Map<string, { folder: string; slug: string }>
 ): RewriteResult;
+
+export function extractHeadingIds(body: string): string[];
+export function assertValidSectionLinks(
+  pages: Array<{ file: string; body: string; lineOffset?: number }>
+): void;

@@ -3,6 +3,8 @@
 // (which runs at import time).
 import fs from 'fs';
 import path from 'path';
+import { marked } from 'marked';
+import { slugifyHeading } from './slug.mjs';
 
 // Cross-cutting guides that stay in apps/docs-site/src/content (slug → order).
 export const GUIDE_ORDER = {
@@ -27,11 +29,16 @@ export const PACKAGE_SECTIONS = [
 
 export function parseFrontmatter(content) {
   const match = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-  if (!match) return { title: '', body: content };
+  if (!match) return { title: '', body: content, lineOffset: 0 };
   const fm = match[1];
   const body = match[2];
   const titleMatch = fm.match(/^title:\s*(.+)$/m);
-  return { title: titleMatch ? titleMatch[1].trim() : '', body };
+  const prefix = match[0].slice(0, match[0].length - body.length);
+  return {
+    title: titleMatch ? titleMatch[1].trim() : '',
+    body,
+    lineOffset: prefix.split('\n').length - 1,
+  };
 }
 
 export function stripMarkdown(text) {
@@ -77,12 +84,12 @@ export function collectGuidePages(pagesDir) {
     const file = path.join(pagesDir, f);
     const slug = f.replace(/\.md$/, '');
     const raw = fs.readFileSync(file, 'utf-8');
-    const { title, body } = parseFrontmatter(raw);
+    const { title, body, lineOffset } = parseFrontmatter(raw);
     if (!title.trim()) {
       throw new Error(`Missing "title:" frontmatter: ${file}`);
     }
     return { file, slug, title, body, category: 'Guides', folder: 'guides',
-             order: GUIDE_ORDER[slug] ?? 99 };
+             order: GUIDE_ORDER[slug] ?? 99, lineOffset };
   });
 }
 
@@ -104,12 +111,12 @@ export function collectPackagePages(packagesRoot, sections = PACKAGE_SECTIONS) {
       const file = path.join(dir, f);
       const slug = f.replace(/\.md$/, '').toLowerCase();   // README.md → "readme"
       const raw = fs.readFileSync(file, 'utf-8');
-      const { title, body } = parseFrontmatter(raw);
+      const { title, body, lineOffset } = parseFrontmatter(raw);
       if (!title.trim()) {
         throw new Error(`Missing "title:" frontmatter: ${file}`);
       }
       pages.push({ file, slug, title, body, category: sec.category,
-                   folder: sec.folder, order: i + 1 });
+                   folder: sec.folder, order: i + 1, lineOffset });
     });
   }
   return pages;
@@ -158,4 +165,87 @@ export function rewriteLinks(body, page, pageIndex) {
     return text;                                                 // drop the dead link, keep the words
   });
   return { body: out, warnings };
+}
+
+function blankCode(text) {
+  return text
+    .replace(/^```[\s\S]*?^```/gm, m => m.replace(/[^\n]/g, ' '))
+    .replace(/`[^`\n]*`/g, m => m.replace(/[^\n]/g, ' '));
+}
+
+function decodeHtmlText(html) {
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#([0-9]+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
+}
+
+// Heading ids in the order the browser assigns them, using GitHub's rule.
+export function extractHeadingIds(body) {
+  const html = marked.parse(body);
+  const used = new Set();
+  const ids = [];
+  const headingRe = /<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi;
+  let match;
+  while ((match = headingRe.exec(html))) {
+    const base = slugifyHeading(decodeHtmlText(match[2]));
+    let id = base;
+    let n = 0;
+    while (used.has(id)) {
+      n += 1;
+      id = `${base}-${n}`;
+    }
+    used.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+// Stop the build when a markdown link points at a section that has no heading.
+export function assertValidSectionLinks(pages) {
+  const byFile = new Map(pages.map(p => [path.resolve(p.file), new Set(extractHeadingIds(p.body))]));
+  const errors = [];
+  for (const p of pages) {
+    const body = blankCode(p.body);
+    const linkRe = /(?<!!)\[([^\]]*)\]\(([^)\s]+)\)/g;
+    let match;
+    while ((match = linkRe.exec(body))) {
+      const href = match[2];
+      if (/^(https?:|mailto:)/.test(href)) continue;
+      if (href.startsWith('#/')) continue;
+      let targetFile = path.resolve(p.file);
+      let fragment = '';
+      if (href.startsWith('#')) {
+        fragment = href.slice(1);
+      } else {
+        const hashAt = href.indexOf('#');
+        if (hashAt === -1) continue;
+        const filePart = href.slice(0, hashAt);
+        if (!filePart.endsWith('.md')) continue;
+        fragment = href.slice(hashAt + 1);
+        targetFile = path.resolve(path.dirname(p.file), filePart);
+      }
+      const targetIds = byFile.get(targetFile);
+      if (!targetIds) continue;
+      if (!fragment) continue;
+      let section = fragment;
+      try {
+        section = decodeURIComponent(fragment);
+      } catch {
+        section = fragment;
+      }
+      if (!targetIds.has(section)) {
+        const line = body.slice(0, match.index).split('\n').length + (p.lineOffset ?? 0);
+        errors.push(`${p.file}:${line}: ${href}`);
+      }
+    }
+  }
+  if (errors.length > 0) {
+    throw new Error(`Dead section link(s):\n  ${errors.join('\n  ')}`);
+  }
 }

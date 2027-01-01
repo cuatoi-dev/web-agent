@@ -6,6 +6,7 @@ import {
   PACKAGE_SECTIONS,
   extractHeadings, extractFirstH1, prettifySlug, stripMarkdown,
   collectGuidePages, collectPackagePages, assertNoDuplicateSlugs, rewriteLinks,
+  assertValidSectionLinks,
 } from './build-lib.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -51,6 +52,17 @@ const packagePages = collectPackagePages(PACKAGES_ROOT, PACKAGE_SECTIONS);
 // Fail before anything is written to dist/: missing titles already threw
 // inside the collectors above; duplicate slugs are checked here.
 assertNoDuplicateSlugs(guidePages, packagePages);
+
+const beercssPages = fs.existsSync(BEERCSS_DIR)
+  ? fs.readdirSync(BEERCSS_DIR)
+      .filter(f => f.endsWith('.md') && !BEERCSS_SKIP.has(f))
+      .sort()
+      .map(f => {
+        const file = path.join(BEERCSS_DIR, f);
+        return { file, body: fs.readFileSync(file, 'utf-8'), lineOffset: 0 };
+      })
+  : [];
+assertValidSectionLinks([...guidePages, ...packagePages, ...beercssPages]);
 
 // pageIndex resolves relative .md links across both sources, keyed on the
 // absolute source path, so a cross-package link resolves too.
