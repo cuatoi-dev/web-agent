@@ -8,4 +8,4 @@ its three tokenizer and config files) with voice `af_heart` copied from
 `kokoro-js` with no download. Add `--kokoro`, `--kokoro-dtype`,
 `--kokoro-voices`, `--no-kokoro`, `WEB_AGENT_KOKORO_MODEL`, and
 `WEB_AGENT_KOKORO=0`. `models/models.json` and `index.json` gain a `kokoro`
-entry when Kokoro is included.
+entry when Kokoro is included. A `--models` folder without the Kokoro files now stops the command; add the files or pass `--no-kokoro`.
