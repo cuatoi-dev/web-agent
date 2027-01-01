@@ -97,9 +97,9 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
   function onMessage(msg: KokoroResponse): void {
     if (msg.type === "progress") {
       if (state !== "loading") return;
-      if (msg.total > 0) percent = Math.min(100, Math.floor((msg.loaded / msg.total) * 100));
+      if (msg.total > 0) percent = Math.max(percent, Math.min(99, Math.floor((msg.loaded / msg.total) * 100)));
       if (msg.loaded === msg.total) {
-        percent = 100;
+        percent = 99;
         armLoadTimer(READY_AFTER_LAST_BYTE_MS); // the last byte: from now on only the 120 s wait
       } else {
         armLoadTimer(STALL_MS);

@@ -154,4 +154,18 @@ describe("createKokoroEngine", () => {
     await vi.advanceTimersByTimeAsync(PIECE_LIMIT_MS + 1);
     expect(e.state()).toBe("ready"); // cancelled piece did not arm a new timer
   });
+  it("E14 progress caps at 99 until ready and never goes back", () => {
+    const { e, f } = engine();
+    e.ensureLoading();
+    f.workers[0].emit({ type: "progress", loaded: 50, total: 100 });
+    expect(e.percent()).toBe(50);
+    f.workers[0].emit({ type: "progress", loaded: 25, total: 100 });
+    expect(e.percent()).toBe(50);
+    f.workers[0].emit({ type: "progress", loaded: 100, total: 100 });
+    expect(e.percent()).toBe(99);
+    expect(e.state()).toBe("loading");
+    f.workers[0].ready();
+    expect(e.percent()).toBe(100);
+    expect(e.state()).toBe("ready");
+  });
 });
