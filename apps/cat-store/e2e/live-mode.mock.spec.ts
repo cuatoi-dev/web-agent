@@ -66,8 +66,12 @@ test('1. idle: spoken words go in the box and one message is sent', async ({ pag
   await expect(page.locator(MIC_BTN)).toHaveAttribute('disabled', '');
   await expect(live).toHaveAttribute('title', /^Live: (listening|hearing you)/);
 
-  await expect.poll(async () => (await readComposerValue(page)).toLowerCase(), { timeout: 60_000 })
-    .toContain('ask not');
+  // The text shows in the box first and is sent about 2 s later: catch it in the box or in the bubble.
+  await expect.poll(async () => {
+    const box = (await readComposerValue(page)).toLowerCase();
+    const bubbles = await page.locator(USER_BUBBLE).allInnerTexts();
+    return `${box}\n${bubbles.join('\n').toLowerCase()}`;
+  }, { timeout: 60_000 }).toContain('ask not');
 
   await expect(page.locator(USER_BUBBLE)).toHaveCount(1, { timeout: 60_000 });
   const text = (await page.locator(USER_BUBBLE).first().innerText()).toLowerCase();

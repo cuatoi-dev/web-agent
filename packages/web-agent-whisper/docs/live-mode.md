@@ -90,9 +90,8 @@ options are optional.
 |---|---|---|
 | `dictation` | none (required) | The provider that `whisperDictation()` returned. Live uses its model and its messages. |
 | `voice` | none (required) | The object that `agentVoice()` returned. |
-| `minSegmentMs` | `3000` | A piece ends at the first pause after this much speech, in milliseconds. |
-| `pauseMs` | `500` | A pause this long ends a piece, in milliseconds. |
-| `maxSegmentMs` | `8000` | The longest piece, in milliseconds. Also the silence that sends the input box, and the wait before Live sends again after you type. |
+| `pauseMs` | `500` | After a pause this long, Live transcribes what you said so far, in milliseconds. |
+| `sendAfterMs` | `2000` | After this much silence, Live sends the message, in milliseconds. If it is smaller than `pauseMs`, Live raises it to `pauseMs` and logs one warning. |
 | `idleTimeoutMs` | `300000` | Live turns off after this long with no speech, in milliseconds. `0` means never. |
 | `prompt` | The default instructions | Replaces the instructions that Live adds to each message. `""` adds none. |
 | `labels` | English strings | Replaces any button string. Missing keys keep the default. |
@@ -105,21 +104,36 @@ provider. See [Dictation options and API](./dictation-options.md).
 
 1. When Live starts, the microphone opens and the speech models load. Speech that
    you speak during the load is kept and processed after the load.
-2. Live cuts speech into pieces. A piece ends at the first pause of `pauseMs`
-   after `minSegmentMs` of speech. A longer piece is cut at `maxSegmentMs`.
-3. A short piece, such as "yes", stays open and ends after `maxSegmentMs` of
-   silence. The message is sent at the same moment.
-4. Each piece becomes text and goes into the input box. Live adds one space before
-   the text when the box needs it.
-5. After `maxSegmentMs` of silence (8 seconds by default), Live sends the message.
-   It sends only when Live added text since the last send, and the input box is
-   unchanged since Live last added text.
+2. After a pause of `pauseMs`, Live transcribes the whole message from its
+   start and puts the text in the input box. Live adds one space before the
+   text when the box needs it. After each later pause, Live transcribes the
+   whole message again and replaces its earlier text in the box with the new
+   text. The same word never appears twice.
+3. A message can hold several pauses. A pause shorter than `sendAfterMs` does
+   not end the message.
+4. Whisper reads at most 30 seconds in one pass. When a message reaches 28
+   seconds, Live cuts it at the quietest point of the last second. The left
+   side is final, and the right side starts a new part of the same message.
+5. After `sendAfterMs` of silence (2 seconds by default), Live sends the
+   message as soon as its last transcription is done. It sends only when Live
+   added text since the last send, and the input box is unchanged since Live
+   last added text. The next speech starts a new message.
+
+A long pause for thought, longer than `sendAfterMs`, sends the first half of
+your thought as its own message. Set a larger `sendAfterMs`, for example
+`5000`, if you pause often.
 
 While the text is in the box:
 
-- If you type in the box, Live does not send. It checks again after
-  `maxSegmentMs`, unless you start to speak before that.
+- If you type in the box, Live does not send. It checks again after 8 seconds,
+  unless you start to speak before that.
+- If you change a word that Live wrote, your change stays. Live adds only the
+  words that you speak later, after your text.
 - If you press Send yourself, the message is sent once and the box is empty.
+  Live does not repeat the sent text. The words that you speak later are the
+  next message.
+- If a transcription fails, Live keeps the text that is in the box, calls
+  `onError` with `"transcribe-failed"` once, and does not send that message.
 - Text that you type and never speak is never sent by Live.
 
 The instructions for the agent are hidden prompt text. They go with every message
@@ -197,6 +211,6 @@ hidden.
 | The text arrives some seconds after you speak | Whisper runs on one thread and the model needs time | See "Speed and model choice" in [Getting started with dictation](./dictation-setup.md). |
 | Live stops by itself after some minutes of silence | `idleTimeoutMs` reached its limit, and Live is off, so speaking does nothing | Press the Live button again. Set a longer `idleTimeoutMs`, or `0` for no limit. |
 | Live stops when you change chat or close the bubble | Live stops in these cases by design | Press the Live button again to start Live in the chat. |
-| Speech is sent as two messages | You were silent for longer than `maxSegmentMs` between two sentences | Pause for less time, or use a larger `maxSegmentMs`. |
+| Speech is sent as two messages | You paused for longer than `sendAfterMs` (2 seconds by default), so a long pause for thought sent the first half | Pause for less time, or set a larger `sendAfterMs`, for example `5000`. |
 | The agent's voice is in your next message | The microphone heard the speakers | Use headphones. |
 | A piece of speech is missing from the chat | The piece could not be turned into text | `onError` receives `"transcribe-failed"`. The next piece is still handled. |

@@ -81,12 +81,10 @@ export interface LiveModeOptions {
   dictation: WhisperDictationProvider;
   /** The object `agentVoice()` returned. Live turns its voice on while it runs. */
   voice: AgentVoice;
-  /** A segment ends at the first pause after this much speech. Default 3000. */
-  minSegmentMs?: number;
-  /** A pause this long ends a segment. Default 500. */
+  /** After a pause this long, Live transcribes what the user said so far. Default 500. */
   pauseMs?: number;
-  /** Longest segment, and the silence that sends the input box. Default 8000. */
-  maxSegmentMs?: number;
+  /** After this much silence, Live sends the message. Raised to `pauseMs` if smaller. Default 2000. */
+  sendAfterMs?: number;
   /** Live turns off after this long with no speech. 0 means never. Default 300000. */
   idleTimeoutMs?: number;
   /** Replaces the default instructions for the agent. "" adds none. */
@@ -353,16 +351,23 @@ export interface SpeechFrame {
 
 /** Segmenter thresholds, in milliseconds. */
 export interface SegmenterSettings {
-  minSegmentMs: number; // default 3000
   pauseMs: number; // default 500
-  maxSegmentMs: number; // default 8000
+  sendAfterMs: number; // default 2000 (raised to pauseMs if smaller)
 }
 
-/** One event from the segmenter. `start` is a 16 kHz sample offset from the stream start. */
+/** One event from the segmenter. Sample offsets are at 16 kHz from the stream start. */
 export type SegmentEvent =
   | { type: "hearing" }
-  | { type: "segment"; start: number; audio: Float32Array }
-  | { type: "break" };
+  | {
+      type: "request";
+      part: number;
+      start: number;
+      end: number;
+      speechEnd: number;
+      audio: Float32Array;
+      final: boolean;
+    }
+  | { type: "close"; part: number };
 
 /** Processes one frame. Events go to the `emit` callback passed to `createSegmenter`. */
 export type Segmenter = (audio: Float32Array, score: number) => void;
@@ -446,13 +451,18 @@ export interface MicrophoneCapture {
   stop(): Promise<void>;
 }
 
-/** The segment the segmenter is building (internal to `segmenter.ts`). */
+/** The part the segmenter is building (internal to `segmenter.ts`). */
 export interface OpenSegment {
+  id: number;
   start: number;
   parts: Float32Array[];
-  voiced: number[]; // sample offsets of the voiced frames
+  voiced: number[]; // sample offsets of confirmed voiced frames
   lastEnd: number;
   confirmed: boolean;
+  inBurst: boolean;
+  burstVoiced: number[]; // candidate voiced frames after a pause
+  burstLastEnd: number;
+  lastRequestedSpeechEnd: number;
 }
 
 /** One audio context with the nodes that read the microphone stream (internal to `capture.ts`). */

@@ -110,6 +110,9 @@ export interface ComposerApi {
    *  moves the caret to the new end only when the box was focused with the
    *  caret at the old end. */
   appendText(text: string): void;
+  /** Replace `previous` at the end of the composer box with `next`. Changes nothing and returns false
+   *  when the box does not end with `previous`. An empty `previous` appends, as appendText does. */
+  replaceEnd(previous: string, next: string): boolean;
   /** Perform the same action as pressing Send (starts a turn when idle,
    *  queues when busy, does nothing when empty with no attachment). */
   submit(): void;

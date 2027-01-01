@@ -916,6 +916,93 @@ describe("AgentChatPanel — attachment provider composer functions", () => {
     expect(sendAfter.disabled).toBe(false);
   });
 
+  it("replaceEnd replaces a matching suffix and returns true", async () => {
+    const api = await attachApi();
+    element.composerText = "typed hello";
+    await element.updateComplete;
+    expect(api.replaceEnd("hello", "hello world")).toBe(true);
+    await element.updateComplete;
+    expect(api.getText()).toBe("typed hello world");
+    expect(composerTextarea().value).toBe("typed hello world");
+  });
+
+  it("replaceEnd returns false and changes nothing when the box does not end with previous", async () => {
+    const api = await attachApi();
+    element.composerText = "edited";
+    await element.updateComplete;
+    expect(api.replaceEnd("hello", "hello world")).toBe(false);
+    await element.updateComplete;
+    expect(api.getText()).toBe("edited");
+  });
+
+  it("replaceEnd with an empty previous appends with one separating space", async () => {
+    const api = await attachApi();
+    element.composerText = "typed";
+    await element.updateComplete;
+    expect(api.replaceEnd("", "hello")).toBe(true);
+    await element.updateComplete;
+    expect(api.getText()).toBe("typed hello");
+  });
+
+  it("replaceEnd returns true without rewriting when the text is unchanged", async () => {
+    const api = await attachApi();
+    element.composerText = "same";
+    await element.updateComplete;
+    expect(api.replaceEnd("same", "same")).toBe(true);
+    await element.updateComplete;
+    expect(api.getText()).toBe("same");
+  });
+
+  it("replaceEnd keeps a caret in the middle and does not take focus", async () => {
+    const api = await attachApi();
+    element.composerText = "one two";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.setSelectionRange(1, 1);
+    expect(document.activeElement).not.toBe(box);
+    api.replaceEnd("two", "three");
+    await element.updateComplete;
+    expect(box.value).toBe("one three");
+    expect(box.selectionStart).toBe(1);
+    expect(box.selectionEnd).toBe(1);
+    expect(document.activeElement).not.toBe(box);
+  });
+
+  it("replaceEnd clamps a selection that lay inside the replaced suffix", async () => {
+    const api = await attachApi();
+    element.composerText = "one three";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.setSelectionRange(8, 8);
+    api.replaceEnd("three", "a");
+    await element.updateComplete;
+    expect(box.value).toBe("one a");
+    expect(box.selectionStart).toBeLessThanOrEqual(5);
+    expect(box.selectionEnd).toBeLessThanOrEqual(5);
+  });
+
+  it("replaceEnd moves the caret to the new end when the box is focused at the old end", async () => {
+    const api = await attachApi();
+    element.composerText = "hello";
+    await element.updateComplete;
+    const box = composerTextarea();
+    box.focus();
+    box.setSelectionRange(5, 5);
+    api.replaceEnd("hello", "hello world");
+    await element.updateComplete;
+    expect(box.selectionStart).toBe(11);
+    expect(box.selectionEnd).toBe(11);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("replaceEnd enables Send when it replaces nothing with text", async () => {
+    const api = await attachApi();
+    expect(element.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.disabled).toBe(true);
+    api.replaceEnd("", "hi");
+    await element.updateComplete;
+    expect(element.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.disabled).toBe(false);
+  });
+
   it("submit() on an empty composer with no attachment does not call session.send", async () => {
     const api = await attachApi();
     api.submit();

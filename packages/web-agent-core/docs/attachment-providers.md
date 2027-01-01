@@ -51,7 +51,7 @@ export const dateButton: AttachmentProvider = {
 
 It does not send the message.
 
-Three more functions are on the same `ComposerApi`:
+Four more functions are on the same `ComposerApi`:
 
 - `getText()` returns the text in the input now.
 - `appendText(text)` adds `text` to the end of the input. It adds one space
@@ -59,6 +59,10 @@ Three more functions are on the same `ComposerApi`:
   the caret and the selection where they were and does not move the focus.
   When the input is focused and the caret was at the end, the caret moves to
   the new end.
+- `replaceEnd(previous, next)` replaces `previous` at the end of the input with
+  `next`. It changes nothing and returns `false` when the input does not end
+  with `previous`. An empty `previous` appends, as `appendText` does. It keeps
+  the caret, selection and focus as `appendText` does.
 - `submit()` does the same thing as the Send button. It starts a turn when the
   agent is idle and queues the message when the agent is busy. It does nothing
   when the input is empty and no provider has pending data.

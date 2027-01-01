@@ -107,17 +107,17 @@ async function start() {
   const onFrame = createSegmenter((event) => {
     if (event.type === "hearing") {
       statusEl.textContent = "Hearing...";
-    } else if (event.type === "segment") {
+    } else if (event.type === "request") {
       queue.push({
         type: "segment",
         audio: event.audio,
         startMs: event.start / 16,
-        endMs: (event.start + event.audio.length) / 16,
+        endMs: event.end / 16,
       });
       void work();
-    } else {
+    } else if (event.type === "close") {
       const atMs = streamSamples / 16;
-      queue.push({ type: "break", atMs }); // after the segments before it, so the rows stay in order
+      queue.push({ type: "break", atMs }); // after the requests before it, so the rows stay in order
       void work();
       statusEl.textContent = "Listening";
     }

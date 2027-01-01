@@ -57,8 +57,9 @@ function setup(options: WhisperDictationOptions = {}, over: Partial<DictationDep
   const insertText = vi.fn();
   const getText = vi.fn(() => "");
   const appendText = vi.fn();
+  const replaceEnd = vi.fn(() => true);
   const submit = vi.fn();
-  provider.attachComposer?.({ insertText, getText, appendText, submit });
+  provider.attachComposer?.({ insertText, getText, appendText, replaceEnd, submit });
   const slot = provider.slot?.() as HTMLElement;
   return {
     provider, slot, engine, recording, stop, discard, ensureLoaded, engineDispose, audio, getUserMedia, createEngine, transcribe, insertText, state,

@@ -271,6 +271,7 @@ export abstract class ChatPanelFields extends Component {
   }, opts?: { userDisplayText?: string }): Promise<SendOutcome>;
   abstract stop(): void;
   protected abstract _appendComposerText(text: string): void;
+  protected abstract _replaceComposerEnd(previous: string, next: string): boolean;
   protected abstract _debugConfigSnapshot(): Record<string, unknown>;
   protected abstract _ensureElements(): void;
   protected abstract _ensureSession(): void;

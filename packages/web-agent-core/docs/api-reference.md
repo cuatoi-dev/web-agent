@@ -162,7 +162,7 @@ Set `endpointType: "mock"` to run a session against a script instead of a model.
 | `CompactionResult` | type | | Full result returned by `runCompaction`. See [Compaction](./compaction.md). |
 | `CompactionRowStatus` | type | | Status value for a compaction row in session messages. |
 | `CompactionStats` | type | | Token and turn counts captured during compaction. See [Compaction](./compaction.md). |
-| `ComposerApi` | type | | The composer operations (`insertText`, `getText`, `appendText`, `submit`) a provider receives through `attachComposer`. |
+| `ComposerApi` | type | | The composer operations (`insertText`, `getText`, `appendText`, `replaceEnd`, `submit`) a provider receives through `attachComposer`. |
 | `ConfirmInteractionDetail` | type | | Payload passed to `AgentConfig.confirmInteraction`. See [Configuration](./configuration.md). |
 | `ContextConfig` | type | | Context window and compaction threshold options. See [Configuration](./configuration.md). |
 | `CueKind` | type | | Kind identifier for an agent cursor cue. See [Agent cursor](./action-cue.md). |

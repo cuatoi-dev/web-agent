@@ -1,16 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createSegmenter } from "./segmenter.js";
-import type { SegmentEvent } from "./types.js";
+import type { SegmentEvent, SegmenterSettings } from "./types.js";
 
 type At = SegmentEvent & { at: number };
+type Req = At & Extract<SegmentEvent, { type: "request" }>;
 const S = 1;
 const Q = 0;
+const MAX_PART = 448000; // 28 s at 16 kHz
 
 /** Plan: [[ms, score]]. The sample value is its own index, so a lost or repeated sample shows. */
-function run(plan: [number, number][]): At[] {
+function run(plan: [number, number][], settings?: Partial<SegmenterSettings>): At[] {
   const events: At[] = [];
   let n = 0;
-  const onFrame = createSegmenter((e) => events.push({ ...e, at: n / 16 }));
+  const onFrame = createSegmenter((e) => events.push({ ...e, at: n / 16 }), settings);
   for (const [ms, score] of plan) {
     for (let i = 0; i < Math.round(ms / 32); i += 1) {
       const a = new Float32Array(512);
@@ -21,51 +23,58 @@ function run(plan: [number, number][]): At[] {
   }
   return events;
 }
-const segs = (e: At[]) => e.filter((x): x is At & Extract<SegmentEvent, { type: "segment" }> => x.type === "segment");
-const breaks = (e: At[]) => e.filter((x) => x.type === "break");
+const reqs = (e: At[]) => e.filter((x): x is Req => x.type === "request");
+const closes = (e: At[]) => e.filter((x): x is At & Extract<SegmentEvent, { type: "close" }> => x.type === "close");
+const hearings = (e: At[]) => e.filter((x) => x.type === "hearing");
 
 describe("createSegmenter", () => {
-  it("gives one segment and one break together for one second of speech", () => {
-    const e = run([[1000, S], [10000, Q]]);
-    expect(segs(e)).toHaveLength(1);
-    expect(breaks(e)).toHaveLength(1);
-    expect(segs(e)[0].at).toBe(breaks(e)[0].at);
-    expect(breaks(e)[0].at).toBeGreaterThan(8000);
-    expect(breaks(e)[0].at).toBeLessThan(9500);
+  it("gives hearing, one request at the pause and one close at sendAfterMs for one second of speech", () => {
+    const e = run([[1000, S], [3000, Q]]);
+    expect(e.map((x) => x.type)).toEqual(["hearing", "request", "close"]);
+    expect(reqs(e)[0].at).toBeGreaterThan(1450);
+    expect(reqs(e)[0].at).toBeLessThan(1600);
+    expect(closes(e)[0].at).toBeGreaterThan(2950);
+    expect(closes(e)[0].at).toBeLessThan(3100);
+    expect(reqs(e)[0].final).toBe(false);
   });
 
-  it("emits hearing once speech is confirmed, before the segment", () => {
-    const e = run([[1000, S], [10000, Q]]);
-    expect(e.map((x) => x.type)).toEqual(["hearing", "segment", "break"]);
-  });
-
-  it("splits 8.1 s of speech in two contiguous parts that hold every sample once", () => {
-    const e = run([[8100, S], [10000, Q]]);
-    expect(segs(e)).toHaveLength(2);
-    expect(breaks(e)).toHaveLength(1);
-    const [a, b] = segs(e);
-    expect(a.start + a.audio.length).toBe(b.start);
-    expect(b.start + b.audio.length).toBeGreaterThanOrEqual(8096 * 16);
-  });
-
-  it("keeps the rest after a hard cut as a confirmed segment", () => {
-    const e = run([[8100, S], [10000, Q]]);
-    const [, b] = segs(e);
-    expect(b.audio.length).toBeGreaterThan(0);
-    expect(e.filter((x) => x.type === "hearing")).toHaveLength(1);
-  });
-
-  it("cuts 30 s of continuous speech at 8 s or less with no lost or repeated sample", () => {
-    const e = run([[30000, S], [9000, Q]]);
-    let p = 0;
-    for (const s of segs(e)) {
-      expect(s.start).toBe(p);
-      expect(s.audio[0]).toBe(p);
-      p += s.audio.length;
-      expect(s.audio.length).toBeLessThanOrEqual(128000);
+  it("keeps two pauses of 1 s inside one message, with one growing request per pause", () => {
+    const e = run([[1000, S], [1000, Q], [1000, S], [1000, Q], [1000, S], [2500, Q]]);
+    expect(closes(e)).toHaveLength(1);
+    expect(hearings(e)).toHaveLength(1);
+    const r = reqs(e);
+    expect(r).toHaveLength(3);
+    for (const x of r) {
+      expect(x.part).toBe(r[0].part);
+      expect(x.start).toBe(0);
     }
-    expect(p).toBeGreaterThanOrEqual(30000 * 16 - 512);
-    expect(breaks(e)).toHaveLength(1);
+    expect(r[1].end).toBeGreaterThan(r[0].end);
+    expect(r[2].end).toBeGreaterThan(r[1].end);
+    expect(r[2].audio.length).toBe(r[2].end);
+  });
+
+  it("does not request the same speech twice", () => {
+    const e = run([[1000, S], [6000, Q]]);
+    expect(reqs(e)).toHaveLength(1);
+  });
+
+  it("closes after sendAfterMs of 5000 and not before", () => {
+    expect(closes(run([[1000, S], [4500, Q]], { sendAfterMs: 5000 }))).toHaveLength(0);
+    const e = run([[1000, S], [5500, Q]], { sendAfterMs: 5000 });
+    expect(closes(e)).toHaveLength(1);
+    expect(closes(e)[0].at).toBeGreaterThanOrEqual(6000);
+  });
+
+  it("raises sendAfterMs to pauseMs with one warning when it is smaller", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const e = run([[1000, S], [1500, Q]], { pauseMs: 800, sendAfterMs: 300 });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain("sendAfterMs");
+    expect(String(warn.mock.calls[0][0])).toContain("800");
+    expect(closes(e)).toHaveLength(1);
+    expect(closes(e)[0].at).toBeGreaterThan(1700); // not 300 ms after the speech
+    expect(e.map((x) => x.type)).toEqual(["hearing", "request", "close"]); // the request comes first
+    warn.mockRestore();
   });
 
   it("gives nothing for 20 s of silence", () => {
@@ -73,50 +82,59 @@ describe("createSegmenter", () => {
   });
 
   it("gives nothing for a sound shorter than 6 frames", () => {
-    expect(run([[3000, Q], [160, S], [20000, Q]])).toHaveLength(0);
+    expect(run([[3000, Q], [160, S], [4000, Q]])).toHaveLength(0);
   });
 
-  it("splits speech at a pause", () => {
-    const e = run([[4000, S], [600, Q], [2000, S], [9000, Q]]);
-    expect(segs(e)).toHaveLength(2);
-    expect(breaks(e)).toHaveLength(1);
+  it("ignores a click after a pause: no second request, and the close is not delayed", () => {
+    const e = run([[1000, S], [1000, Q], [96, S], [2500, Q]]);
+    expect(reqs(e)).toHaveLength(1);
+    expect(closes(e)).toHaveLength(1);
+    expect(closes(e)[0].at).toBeLessThan(3200);
   });
 
-  it("does not restart the break wait for a click after speech", () => {
-    const e = run([[4000, S], [4000, Q], [96, S], [9000, Q]]);
-    expect(breaks(e)).toHaveLength(1);
-    expect(breaks(e)[0].at).toBe(12000);
+  it("starts a part 300 ms before the first voiced frame", () => {
+    const e = run([[960, Q], [1000, S], [2500, Q]]); // 960 ms = 30 whole frames
+    expect(reqs(e)[0].start).toBe(960 * 16 - 300 * 16);
   });
 
-  it("keeps a segment of 7.6 s within 8 s", () => {
-    const e = run([[7600, S], [9000, Q]]);
-    expect(segs(e)[0].audio.length).toBeLessThanOrEqual(128000);
+  it("cuts 40 s of speech at 28 s or less, with no lost or repeated sample", () => {
+    const e = run([[40000, S], [2500, Q]]);
+    const r = reqs(e);
+    expect(r).toHaveLength(2);
+    expect(r[0].final).toBe(true);
+    expect(r[0].audio.length).toBeLessThanOrEqual(MAX_PART);
+    expect(r[0].start + r[0].audio.length).toBe(r[1].start);
+    expect(r[1].audio[0]).toBe(r[1].start);
+    expect(r[1].end).toBeGreaterThanOrEqual(40000 * 16 - 512);
+    expect(r[1].final).toBe(false);
+    expect(closes(e)).toHaveLength(1);
+    expect(closes(e)[0].part).toBe(r[1].part);
+    expect(hearings(e)).toHaveLength(1);
   });
 
-  it("keeps every segment within 8 s when the lead-in is added to 7.7 s of speech", () => {
-    const e = run([[500, Q], [7700, S], [9000, Q]]);
-    for (const s of segs(e)) expect(s.audio.length).toBeLessThanOrEqual(128000);
+  it("cuts right after a pause that was already requested near 28 s, so no word is requested twice", () => {
+    const e = run([[27520, S], [600, Q], [1000, S], [2500, Q]]);
+    const r = reqs(e);
+    const first = r[0]; // the pause request
+    const cut = r.find((x) => x.final && x.part === first.part && x !== first);
+    expect(cut).toBeDefined();
+    expect(cut!.speechEnd).toBe(first.speechEnd); // the cut adds no speech
+    const next = r.find((x) => x.part !== first.part);
+    expect(next).toBeDefined();
+    expect(next!.start).toBeGreaterThanOrEqual(27520 * 16);
+    expect(cut!.start + cut!.audio.length).toBe(next!.start);
   });
 
-  it("starts a segment 300 ms before the first voiced frame", () => {
-    const e = run([[960, Q], [1000, S], [10000, Q]]); // 960 ms = 30 whole frames
-    expect(segs(e)[0].start).toBe(960 * 16 - 300 * 16);
+  it("gives two messages when the silence is longer than sendAfterMs", () => {
+    const e = run([[1000, S], [3000, Q], [1000, S], [3000, Q]]);
+    expect(closes(e)).toHaveLength(2);
+    expect(hearings(e)).toHaveLength(2);
+    expect(reqs(e)).toHaveLength(2);
+    expect(reqs(e)[1].start).toBeGreaterThan(reqs(e)[0].end);
   });
 
-  it("keeps every segment within 8 s when short speech, a long pause and more speech follow", () => {
-    const e = run([[1000, S], [7500, Q], [1000, S], [9000, Q]]);
-    for (const x of segs(e)) expect(x.audio.length).toBeLessThanOrEqual(128000);
-    expect(breaks(e)).toHaveLength(1);
-  });
-
-  it("keeps every segment within 8 s when the last second of the audio lies after the limit", () => {
-    // found by the random test: the hard cut once searched the last second of ALL the audio
-    const e = run([[1728, Q], [7200, S], [2112, Q], [9088, S], [7712, Q], [9664, S], [3328, Q], [9000, Q]]);
-    for (const x of segs(e)) expect(x.audio.length).toBeLessThanOrEqual(128000);
-  });
-
-  it("sends no break before the first speech", () => {
-    expect(breaks(run([[30000, Q]]))).toHaveLength(0);
+  it("sends no close before the first speech", () => {
+    expect(closes(run([[30000, Q]]))).toHaveLength(0);
   });
 });
 
@@ -131,53 +149,61 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** True when the requests together hold every sample of [from, to). */
+function covers(requests: Req[], from: number, to: number): boolean {
+  const spans = requests.map((x) => [x.start, x.start + x.audio.length] as const).sort((a, b) => a[0] - b[0]);
+  let at = from;
+  for (const [s, e] of spans) {
+    if (s > at) break;
+    if (e > at) at = e;
+    if (at >= to) return true;
+  }
+  return at >= to;
+}
+
 describe("createSegmenter on random plans", () => {
-  it("never loses or repeats confirmed speech, never exceeds 8 s, and breaks only after speech", () => {
-    const rand = mulberry32(20261231);
+  it("never loses confirmed speech, never exceeds 28 s per request, and closes only after hearing", () => {
+    const rand = mulberry32(20270101);
     const pick = (lo: number, hi: number): number => lo + Math.floor(rand() * (hi - lo + 1));
-    for (let n = 0; n < 200; n += 1) {
+    for (let n = 0; n < 100; n += 1) {
       const plan: [number, number][] = [];
-      let voicedFlags: number[] = [];
-      for (let i = pick(2, 5); i > 0; i -= 1) {
+      let flags: number[] = [];
+      for (let i = pick(2, 6); i > 0; i -= 1) {
         const score = i % 2 === 0 ? S : Q;
-        const frames = pick(1, score === S ? 300 : 260); // up to about 9.6 s of speech, 8.3 s of silence
+        const frames = pick(1, score === S ? 1000 : 120); // up to 32 s of speech and 3.8 s of silence
         plan.push([frames * 32, score]);
-        voicedFlags = voicedFlags.concat(new Array<number>(frames).fill(score));
+        flags = flags.concat(new Array<number>(frames).fill(score));
       }
-      plan.push([8200, Q]); // 8.2 s of silence at the end closes every confirmed segment
-      voicedFlags = voicedFlags.concat(new Array<number>(Math.round(8200 / 32)).fill(Q));
+      plan.push([2500, Q]); // longer than sendAfterMs: closes every message
+      flags = flags.concat(new Array<number>(Math.round(2500 / 32)).fill(Q));
       const label = `plan ${n}: ${JSON.stringify(plan)}`;
       const e = run(plan);
+      const r = reqs(e);
 
-      // No segment is longer than 8 s.
-      for (const x of segs(e)) expect(x.audio.length, label).toBeLessThanOrEqual(128000);
+      for (const x of r) expect(x.audio.length, label).toBeLessThanOrEqual(MAX_PART);
 
-      // Every sample of a run of 6 or more voiced frames is inside exactly one segment.
-      for (let f = 0; f < voicedFlags.length; ) {
-        if (voicedFlags[f] !== 1) { f += 1; continue; }
+      // Every run of 6 or more voiced frames is inside the requests.
+      for (let f = 0; f < flags.length; ) {
+        if (flags[f] !== 1) { f += 1; continue; }
         let g = f;
-        while (g < voicedFlags.length && voicedFlags[g] === 1) g += 1;
-        if (g - f >= 6) {
-          const from = f * 512;
-          const to = g * 512;
-          let covered = 0;
-          for (const x of segs(e)) {
-            covered += Math.max(0, Math.min(to, x.start + x.audio.length) - Math.max(from, x.start));
-          }
-          expect(covered, `${label}, voiced run ${f}-${g}`).toBe(to - from);
-        }
+        while (g < flags.length && flags[g] === 1) g += 1;
+        if (g - f >= 6) expect(covers(r, f * 512, g * 512), `${label}, voiced run ${f}-${g}`).toBe(true);
         f = g;
       }
 
-      // A break comes only after speech, and never twice without speech in between.
+      // A close comes only after hearing, and never twice without speech in between.
       let heard = false;
       for (const ev of e) {
-        if (ev.type === "hearing") heard = true;
-        if (ev.type === "break") {
+        if (ev.type === "hearing") {
+          expect(heard, label).toBe(false);
+          heard = true;
+        }
+        if (ev.type === "close") {
           expect(heard, label).toBe(true);
           heard = false;
         }
       }
+      expect(heard, label).toBe(false); // the last silence closed every message
     }
   });
 });

@@ -111,6 +111,43 @@ export abstract class ChatPanelComposer extends ChatPanelScreens {
     }
   }
 
+  /** `ComposerApi.replaceEnd`: replace `previous` at the end of the composer
+   *  box with `next`. Returns false without touching the box when it does not
+   *  end with `previous`. An empty `previous` delegates to `_appendComposerText`.
+   *  Keeps caret, selection and focus as `_appendComposerText` does, and skips
+   *  writing when the resulting value is unchanged. */
+  protected _replaceComposerEnd(previous: string, next: string): boolean {
+    if (previous === "") {
+      this._appendComposerText(next);
+      return true;
+    }
+    const input: (HTMLElement & { value?: string }) | null = this.querySelector("#input");
+    const box = this._composerCaretBox();
+    const v = typeof box.value === "string" ? box.value : (this._composerValue || "");
+    if (!v.endsWith(previous)) return false;
+    const updated = v.slice(0, v.length - previous.length) + next;
+    if (updated === v) return true;
+
+    const root = box.getRootNode() as Document | ShadowRoot;
+    const focused = root.activeElement === box;
+    const selStart = box.selectionStart;
+    const selEnd = box.selectionEnd;
+    const selDir = box.selectionDirection ?? undefined;
+    const wasAtEnd = focused && selStart === v.length && selEnd === v.length;
+
+    this.composerText = updated;
+    if (input) input.value = updated;
+
+    if (wasAtEnd) {
+      box.setSelectionRange?.(updated.length, updated.length);
+    } else if (typeof selStart === "number" && typeof selEnd === "number") {
+      const s = Math.min(selStart, updated.length);
+      const e = Math.min(selEnd, updated.length);
+      box.setSelectionRange?.(s, e, selDir);
+    }
+    return true;
+  }
+
   /** P10 `onComposerInput` — recompute the menu from what is in the composer
    *  right now. Opens only when `/` is the FIRST character and nothing after it
    *  is whitespace; a space means the user has moved on to the argument. */

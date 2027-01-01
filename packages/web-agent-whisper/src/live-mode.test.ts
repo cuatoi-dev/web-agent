@@ -39,7 +39,7 @@ function deferred<T>(): Pending<T> {
 }
 
 async function flush(): Promise<void> {
-  for (let i = 0; i < 20; i++) await Promise.resolve();
+  for (let i = 0; i < 40; i++) await Promise.resolve();
 }
 
 const created: AttachmentProvider[] = [];
@@ -87,6 +87,7 @@ function setup(
     insertText: dictInsertText,
     getText: () => "",
     appendText: vi.fn(),
+    replaceEnd: vi.fn(() => true),
     submit: vi.fn(),
   });
   const slot = dictation.slot?.() as HTMLElement;
@@ -164,6 +165,15 @@ function setup(
     text: "",
     insertText: vi.fn((t: string) => { composer.text = composer.text ? `${composer.text} ${t}` : t; }),
     appendText: vi.fn((t: string) => { composer.text = composer.text ? `${composer.text} ${t}` : t; }),
+    replaceEnd: vi.fn((previous: string, next: string) => {
+      if (previous === "") {
+        if (next) composer.text = composer.text ? `${composer.text} ${next}` : next;
+        return true;
+      }
+      if (!composer.text.endsWith(previous)) return false;
+      composer.text = composer.text.slice(0, composer.text.length - previous.length) + next;
+      return true;
+    }),
     getText: () => composer.text,
     submit: vi.fn(() => { sent.push(composer.text); composer.text = ""; }),
   };
@@ -241,10 +251,10 @@ describe("liveMode", () => {
     await s.live.pick();
     await flush();
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
-    expect(s.composer.appendText).toHaveBeenCalledTimes(1);
-    expect(s.composer.appendText).toHaveBeenCalledWith("check my orders");
+    expect(s.composer.replaceEnd).toHaveBeenCalledTimes(1);
+    expect(s.composer.replaceEnd).toHaveBeenCalledWith("", "check my orders");
     expect(s.composer.submit).toHaveBeenCalledTimes(1);
     expect(s.sent).toEqual(["check my orders"]);
   });
@@ -254,43 +264,32 @@ describe("liveMode", () => {
     s.composer.text = "typed T";
     s.composer.submit();
     s.composer.submit.mockClear();
-    s.composer.appendText.mockClear();
+    s.composer.replaceEnd.mockClear();
     s.transcribe.mockResolvedValueOnce("A").mockResolvedValueOnce("B");
     await s.live.pick();
     await flush();
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
     expect(s.sent).toEqual(["typed T", "A", "B"]);
     expect(s.composer.insertText).not.toHaveBeenCalled();
   });
 
   it("5. typing during the pause delays the send", async () => {
-    const s = setup();
-    const d = deferred<string>();
-    s.transcribe.mockReturnValueOnce(d.promise);
-    await s.live.pick();
-    await flush();
-    s.speak(1000);
-    s.quiet(8200);
-    await flush();
-    d.resolve("A");
-    await flush();
-    // Wait: the segment and break already ran; let's delay at a second break via typing before break
     const s2 = setup();
     s2.transcribe.mockResolvedValueOnce("A");
     await s2.live.pick();
     await flush();
-    // Produce segment first (3 s speech + 0.5 s pause), then user types, then silence reaches break (8 s)
+    // Speech and a pause put the text in the box; the user types; then the silence reaches sendAfterMs.
     s2.speak(3200);
     s2.quiet(600);
     await flush();
     expect(s2.composer.text).toBe("A");
     s2.composer.text += " and more";
-    s2.quiet(7600);
+    s2.quiet(1600);
     await flush();
     expect(s2.composer.submit).not.toHaveBeenCalled();
     vi.advanceTimersByTime(7999);
@@ -311,7 +310,7 @@ describe("liveMode", () => {
     s.quiet(600);
     await flush();
     s.composer.text += " and more";
-    s.quiet(7600);
+    s.quiet(1600);
     await flush();
     expect(s.composer.submit).not.toHaveBeenCalled();
     vi.advanceTimersByTime(2000);
@@ -319,7 +318,7 @@ describe("liveMode", () => {
     vi.advanceTimersByTime(7000);
     await flush();
     expect(s.composer.submit).not.toHaveBeenCalled();
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
     expect(s.composer.submit).toHaveBeenCalledTimes(1);
     expect(s.sent).toEqual(["A and more B"]);
@@ -332,13 +331,13 @@ describe("liveMode", () => {
     await s.live.pick();
     await flush();
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
-    expect(s.composer.appendText).not.toHaveBeenCalled();
+    expect(s.composer.replaceEnd).not.toHaveBeenCalled();
     expect(s.composer.submit).not.toHaveBeenCalled();
     expect(s.composer.text).toBe("typed");
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
     expect(s.sent).toEqual(["typed A"]);
   });
@@ -352,7 +351,7 @@ describe("liveMode", () => {
     s.quiet(600);
     await flush();
     s.composer.submit(); // user pressed Send
-    s.quiet(7600);
+    s.quiet(1600);
     await flush();
     expect(s.composer.submit).toHaveBeenCalledTimes(1);
   });
@@ -364,12 +363,12 @@ describe("liveMode", () => {
     await s.live.pick();
     await flush();
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
     await s.live.pick(); // stop
     d.resolve("late");
     await flush();
-    expect(s.composer.appendText).not.toHaveBeenCalled();
+    expect(s.composer.replaceEnd).not.toHaveBeenCalled();
   });
 
   it("10. switching chat stops Live", async () => {
@@ -379,7 +378,7 @@ describe("liveMode", () => {
     await s.live.pick();
     await flush();
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
     s.live.onSessionChange?.("s2");
     await flush();
@@ -388,7 +387,7 @@ describe("liveMode", () => {
     expect(s.live.view?.().active).toBe(false);
     d.resolve("late");
     await flush();
-    expect(s.composer.appendText).not.toHaveBeenCalled();
+    expect(s.composer.replaceEnd).not.toHaveBeenCalled();
   });
 
   it("11. a press during the start releases the microphone", async () => {
@@ -576,28 +575,28 @@ describe("liveMode", () => {
     await s.live.pick();
     await flush();
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onError).toHaveBeenCalledWith({ code: "transcribe-failed", message: DEFAULT_LIVE_LABELS.transcribeFailed });
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
-    expect(s.composer.appendText).toHaveBeenCalledWith("B");
+    expect(s.composer.replaceEnd).toHaveBeenCalledWith("", "B");
   });
 
   it("23. dictation's text comes first", async () => {
     const order: string[] = [];
     const s = setup();
     s.dictInsertText.mockImplementation(() => { order.push("dictation"); });
-    s.composer.appendText.mockImplementation(() => { order.push("live"); });
+    s.composer.replaceEnd.mockImplementation(() => { order.push("live"); return true; });
     s.transcribe.mockResolvedValueOnce("dictated").mockResolvedValueOnce("spoken");
     await s.dictation.pick(); // dictation starts recording
     await flush();
     await s.live.pick(); // Live finishes dictation, then starts
     await flush();
     s.speak(1000);
-    s.quiet(8200);
+    s.quiet(2200);
     await flush();
     expect(order).toEqual(["dictation", "live"]);
   });
@@ -669,5 +668,263 @@ describe("liveMode", () => {
     const live = liveMode({ dictation: whisperDictation(), voice: agentVoice() });
     expect(live.id).toBe("live-mode");
     created.push(live);
+  });
+
+  it("29. two 1 s pauses give one message; each version replaces the text before it", async () => {
+    const s = setup();
+    const r1 = deferred<string>();
+    const r2 = deferred<string>();
+    const r3 = deferred<string>();
+    s.transcribe
+      .mockReturnValueOnce(r1.promise)
+      .mockReturnValueOnce(r2.promise)
+      .mockReturnValueOnce(r3.promise);
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(1000); await flush();
+    r1.resolve("one"); await flush();
+    expect(s.composer.text).toBe("one");
+
+    s.speak(1000); s.quiet(1000); await flush();
+    r2.resolve("one two"); await flush();
+    expect(s.composer.text).toBe("one two");
+
+    s.speak(1000); s.quiet(2200); await flush();
+    expect(s.composer.submit).not.toHaveBeenCalled();
+    r3.resolve("one two three"); await flush();
+
+    expect(s.composer.replaceEnd).toHaveBeenNthCalledWith(1, "", "one");
+    expect(s.composer.replaceEnd).toHaveBeenNthCalledWith(2, "one", "one two");
+    expect(s.composer.replaceEnd).toHaveBeenNthCalledWith(3, "one two", "one two three");
+    expect(s.sent).toEqual(["one two three"]);
+  });
+
+  it("30. the silence ending while a transcription runs sends right after it resolves", async () => {
+    const s = setup();
+    const d = deferred<string>();
+    s.transcribe.mockReturnValueOnce(d.promise);
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000);
+    s.quiet(600); // the request starts
+    await flush();
+    expect(s.transcribe).toHaveBeenCalledTimes(1);
+
+    s.quiet(1800); // sendAfterMs is reached while the request still runs
+    await flush();
+    expect(s.composer.submit).not.toHaveBeenCalled();
+
+    d.resolve("hello");
+    await flush();
+    expect(s.sent).toEqual(["hello"]);
+  });
+
+  it("31. a slow model keeps at most one waiting request per part and the order stays", async () => {
+    const s = setup();
+    const d1 = deferred<string>();
+    const d3 = deferred<string>();
+    s.transcribe.mockReturnValueOnce(d1.promise).mockReturnValueOnce(d3.promise);
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(600); await flush(); // request 1 runs
+    s.speak(1000); s.quiet(600); await flush(); // request 2 waits
+    s.speak(1000); s.quiet(2200); await flush(); // request 3 replaces request 2; the message is closed
+    expect(s.transcribe).toHaveBeenCalledTimes(1);
+
+    d1.resolve("one");
+    await flush();
+    expect(s.transcribe).toHaveBeenCalledTimes(2);
+    expect(s.composer.text).toBe("one");
+
+    d3.resolve("one two three");
+    await flush();
+    expect(s.sent).toEqual(["one two three"]);
+  });
+
+  it("32. three messages that close while the first still runs are sent in spoken order", async () => {
+    const s = setup();
+    const d1 = deferred<string>();
+    const d2 = deferred<string>();
+    const d3 = deferred<string>();
+    s.transcribe
+      .mockReturnValueOnce(d1.promise)
+      .mockReturnValueOnce(d2.promise)
+      .mockReturnValueOnce(d3.promise);
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(2200); await flush(); // message 1 closed, request running
+    s.speak(1000); s.quiet(2200); await flush(); // message 2 closed, request waiting
+    s.speak(1000); s.quiet(2200); await flush(); // message 3 closed, request waiting
+    expect(s.transcribe).toHaveBeenCalledTimes(1);
+
+    d1.resolve("first"); await flush();
+    expect(s.sent).toEqual(["first"]);
+    expect(s.transcribe).toHaveBeenCalledTimes(2);
+
+    d2.resolve("second"); await flush();
+    expect(s.sent).toEqual(["first", "second"]);
+    expect(s.transcribe).toHaveBeenCalledTimes(3);
+
+    d3.resolve("third"); await flush();
+    expect(s.sent).toEqual(["first", "second", "third"]);
+  });
+
+  it("33. an edit of a shown word stays, and only the later words are added", async () => {
+    const s = setup();
+    const d1 = deferred<string>();
+    const d2 = deferred<string>();
+    const d3 = deferred<string>();
+    s.transcribe
+      .mockReturnValueOnce(d1.promise)
+      .mockReturnValueOnce(d2.promise)
+      .mockReturnValueOnce(d3.promise);
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(600); await flush();
+    d1.resolve("hello"); await flush();
+    expect(s.composer.text).toBe("hello");
+
+    s.speak(1000); s.quiet(600); await flush(); // request 2 runs over the whole part
+    s.composer.text = "hi"; // the user changed "hello" to "hi"
+    d2.resolve("hello world"); await flush(); // replaceEnd fails: the part is split at the end of "hello"
+    expect(s.composer.text).toBe("hi");
+    expect(s.transcribe).toHaveBeenCalledTimes(3);
+
+    d3.resolve("world"); await flush();
+    expect(s.composer.text).toBe("hi world");
+    s.quiet(1600); await flush();
+    expect(s.sent).toEqual(["hi world"]);
+  });
+
+  it("34. Send pressed while speaking: the sent text is not repeated, the later words are the next message", async () => {
+    const s = setup();
+    const d1 = deferred<string>();
+    const d2 = deferred<string>();
+    const d3 = deferred<string>();
+    s.transcribe
+      .mockReturnValueOnce(d1.promise)
+      .mockReturnValueOnce(d2.promise)
+      .mockReturnValueOnce(d3.promise);
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(600); await flush();
+    d1.resolve("hello"); await flush();
+    s.speak(1000); s.quiet(600); await flush(); // request 2 runs
+    s.composer.submit(); // the user pressed Send
+    expect(s.sent).toEqual(["hello"]);
+
+    d2.resolve("hello world"); await flush(); // replaceEnd fails: the part is split
+    d3.resolve("world"); await flush();
+    expect(s.composer.text).toBe("world");
+    s.quiet(1600); await flush();
+    expect(s.sent).toEqual(["hello", "world"]);
+  });
+
+  it("35. a failed last transcription keeps the shown text, reports once and does not send", async () => {
+    const onError = vi.fn();
+    const s = setup({ onError });
+    const d1 = deferred<string>();
+    const d2 = deferred<string>();
+    s.transcribe.mockReturnValueOnce(d1.promise).mockReturnValueOnce(d2.promise);
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(600); await flush();
+    d1.resolve("partial"); await flush();
+    s.speak(1000); s.quiet(2200); await flush(); // request 2 runs; the message is closed
+    d2.reject(new Error("boom")); await flush();
+
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith({ code: "transcribe-failed", message: DEFAULT_LIVE_LABELS.transcribeFailed });
+    expect(s.composer.text).toBe("partial");
+    expect(s.composer.submit).not.toHaveBeenCalled();
+  });
+
+  it("36. a failure in the middle of a message, not followed by a retry, does not send the old text", async () => {
+    const onError = vi.fn();
+    const s = setup({ onError });
+    s.transcribe.mockResolvedValueOnce("partial").mockRejectedValueOnce(new Error("boom"));
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(600); await flush();
+    s.speak(1000); s.quiet(600); await flush(); // fails while the message is still open
+    s.quiet(1600); await flush(); // the message closes
+
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(s.composer.text).toBe("partial");
+    expect(s.composer.submit).not.toHaveBeenCalled();
+  });
+
+  it("37. speech while the model loads is transcribed once, as one pass, after the load", async () => {
+    const engLoad = deferred<void>();
+    const s = setup({}, { deferEngineLoad: engLoad });
+    s.transcribe.mockResolvedValueOnce("one two");
+    const p = s.live.pick();
+    await flush();
+    expect(s.btn().getAttribute("data-state")).toBe("loading");
+
+    s.speak(1000); s.quiet(1000); await flush();
+    s.speak(1000); s.quiet(2200); await flush();
+    expect(s.transcribe).not.toHaveBeenCalled();
+
+    engLoad.resolve();
+    await p;
+    await flush();
+    expect(s.transcribe).toHaveBeenCalledTimes(1);
+    expect(s.sent).toEqual(["one two"]);
+  });
+
+  it("38. 40 s of speech without a long pause is one message with both parts in order", async () => {
+    const s = setup();
+    s.transcribe.mockResolvedValueOnce("first half").mockResolvedValueOnce("second half");
+    await s.live.pick();
+    await flush();
+
+    s.speak(40000);
+    s.quiet(2200);
+    await flush();
+
+    expect(s.transcribe).toHaveBeenCalledTimes(2);
+    expect(s.sent).toEqual(["first half second half"]);
+  });
+
+  it("39. sendAfterMs 5000 sends after 5 s", async () => {
+    const s = setup({ sendAfterMs: 5000 });
+    s.transcribe.mockResolvedValueOnce("wait");
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000);
+    s.quiet(4500);
+    await flush();
+    expect(s.composer.submit).not.toHaveBeenCalled();
+    expect(s.composer.text).toBe("wait");
+
+    s.quiet(800);
+    await flush();
+    expect(s.sent).toEqual(["wait"]);
+  });
+
+  it("40. stop while a typing recheck waits cancels the timer and sends nothing", async () => {
+    const s = setup();
+    s.transcribe.mockResolvedValueOnce("hello");
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(600); await flush();
+    s.composer.text = "hello edited";
+    s.quiet(1600); await flush(); // the recheck timer starts
+    await s.live.pick(); // stop
+    vi.advanceTimersByTime(10000);
+    await flush();
+    expect(s.composer.submit).not.toHaveBeenCalled();
+    expect(s.composer.text).toBe("hello edited");
   });
 });

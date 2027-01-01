@@ -43,9 +43,6 @@ export interface VoiceLink {
 /** Live's states, in the plan's words. */
 export type LiveState = "off" | "starting" | "loading" | "silent" | "hearing";
 
-/** One item of Live's queue, in spoken order. */
-export type LiveQueueItem = { kind: "segment"; audio: Float32Array } | { kind: "break" };
-
 /** What Live needs from the browser and the other providers — fakes in unit tests. */
 export interface LiveDeps {
   dictation: DictationLink;
@@ -65,6 +62,45 @@ export interface LiveDeps {
   document: Document;
 }
 
+/** One pending or running transcription request for a part. */
+export interface LiveRequest {
+  audio: Float32Array;
+  start: number;
+  end: number;
+  speechEnd: number;
+  final: boolean;
+}
+
+/** One contiguous slice of a spoken message. */
+export interface LivePart {
+  segId: number;
+  start: number;
+  shown: string;
+  shownEnd: number;
+  requestedSpeechEnd: number;
+  final: boolean;
+  pending: LiveRequest | null;
+  split: { at: number; next: LivePart } | null;
+}
+
+/** One spoken message, made of one or more parts in spoken order. */
+export interface LiveMessage {
+  parts: LivePart[];
+  partBySegId: Map<number, LivePart>;
+  closed: boolean;
+  done: boolean;
+  spoken: boolean;
+  lastFailed: boolean;
+  waitingRecheck: boolean;
+}
+
+/** The single transcription currently in flight. */
+export interface LiveRunning {
+  message: LiveMessage;
+  part: LivePart;
+  req: LiveRequest;
+}
+
 /** One Live run, from a press to stop(). A run that is not the current one does nothing. */
 export interface LiveRun {
   /** The chat Live started in. */
@@ -74,14 +110,19 @@ export interface LiveRun {
   /** True once the microphone is open: stop() then restores the voice and dictation. */
   micOpen: boolean;
   unsubs: Array<() => void>;
-  queue: LiveQueueItem[];
+  messages: LiveMessage[];
+  bySegmentPart: Map<number, LiveMessage>;
+  running: LiveRunning | null;
   working: boolean;
-  /** Text was added since the last send. */
-  spoken: boolean;
-  /** The box text right after Live last added text or saw typing. */
+  /** Set when a waiting-recheck message is merged into upcoming speech. */
+  carriedSpoken: boolean;
+  /** The box text right after Live last wrote text, submitted, or saw typing. */
   seen: string;
   /** Dictation's recording that Live finished; the queue waits for it first. */
   dictationDone: Promise<void>;
+  /** Resolves when model loading finishes, fails (after stop), or Live stops. */
+  loadDone: Promise<void>;
+  resolveLoad: () => void;
   /** The voice state before Live, and the press count then. */
   remembered: boolean;
   picksAtStart: number;

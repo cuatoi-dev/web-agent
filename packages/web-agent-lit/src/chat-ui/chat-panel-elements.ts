@@ -227,6 +227,7 @@ export abstract class ChatPanelElements extends ChatPanelState {
       insertText: (text: string) => this._insertComposerText(text),
       getText: () => this._getComposerText(),
       appendText: (text: string) => this._appendComposerText(text),
+      replaceEnd: (previous: string, next: string) => this._replaceComposerEnd(previous, next),
       submit: () => this._handleSend(),
     });
   }

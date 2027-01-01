@@ -154,6 +154,37 @@ describe("AcmeTextArea direct value binding (cat-store)", () => {
     expect(fakeShadow.activeElement).toBe(inner);
     expect(inner.getRootNode()).toBe(document);
   });
+
+  /** `ComposerApi.replaceEnd` writes a shorter value on the same line. The shadow
+   *  `<textarea>` must follow, with no Material `value` re-render. */
+  it("a shorter programmatic value on the same line reaches the shadow <textarea>", async () => {
+    const { host, field } = mountField();
+    const holder = document.createElement("div");
+    const inner = document.createElement("textarea");
+    holder.appendChild(inner);
+    document.body.appendChild(holder);
+    const fakeShadow = {
+      querySelector: (sel: string) => (sel === "textarea" ? inner : null),
+      get activeElement() {
+        return document.activeElement === inner ? inner : null;
+      },
+    };
+    Object.defineProperty(field, "shadowRoot", { configurable: true, get: () => fakeShadow });
+    await field.updateComplete;
+
+    host.value = "hello world today";
+    await host.updateComplete;
+    inner.focus();
+    const requestUpdate = vi.spyOn(field as unknown as { requestUpdate(): void }, "requestUpdate");
+
+    host.value = "hello world";
+    await host.updateComplete;
+
+    expect(inner.value).toBe("hello world");
+    expect(host.value).toBe("hello world");
+    expect(requestUpdate.mock.calls.filter((c) => c[0] === "value")).toHaveLength(0);
+    expect(fakeShadow.activeElement).toBe(inner);
+  });
 });
 
 /** `<md-ripple>` runs a 450 ms press animation plus a 375 ms opacity
