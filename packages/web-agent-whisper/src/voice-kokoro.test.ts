@@ -469,4 +469,15 @@ describe("agentVoice with kokoro", () => {
     await expect(t.say("Hello.")).resolves.toEqual(OFF);
     expect(t.p.f.workers).toHaveLength(0);
   });
+
+  it("K31 kokoro unset uses Kokoro with the default folders", () => {
+    const t = setup({});
+    t.turnOn();
+    expect(t.p.f.workers).toHaveLength(1);
+    expect(t.p.worker().posted[0]).toEqual({
+      type: "load",
+      modelUrl: "https://shop.test/web-agent-whisper/models/",
+      wasmUrl: "https://shop.test/web-agent-whisper/ort/",
+    });
+  });
 });

@@ -69,7 +69,10 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
     if (state !== "loading") return;
     endWorker("failed", reason);
     state = "failed";
-    console.warn(`[web-agent-whisper] The natural voice could not load (${reason}). The system voice speaks instead.`);
+    console.warn(
+      `[web-agent-whisper] The natural voice could not load (${reason}). The system voice speaks instead. ` +
+        "Run web-agent-whisper copy-assets to add the Kokoro files, or set agentVoice({ kokoro: false }) to use the system voice.",
+    );
     settle?.("failed");
     settle = null;
     notify();

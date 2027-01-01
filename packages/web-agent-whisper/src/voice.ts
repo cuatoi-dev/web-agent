@@ -63,9 +63,11 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   let warnedUnknownVoice = false;
   let activeSpeaker: ActiveSpeaker | null = null;
 
-  // Kokoro, only when the host sets `kokoro`. With `kokoro` unset or false, deps.kokoro is never called,
-  // and every line below that reads `engine` is skipped: today's code path, unchanged.
-  const kokoroOpts = options.kokoro === true ? {} : options.kokoro || null;
+  // Kokoro unless the host sets `kokoro: false`. With `false`, deps.kokoro is never called, and every
+  // line below that reads `engine` is skipped: the system-voice code path, unchanged. `undefined` or
+  // `true` uses the default folders; an object overrides them.
+  const kokoroOpts =
+    options.kokoro === false ? null : options.kokoro === true || options.kokoro === undefined ? {} : options.kokoro;
   // A const, so that every closure below sees it narrowed.
   const engine: KokoroEngine | null = kokoroOpts ? kokoroEngineFor(kokoroOpts) : null;
   function kokoroEngineFor(o: AgentVoiceKokoroOptions): KokoroEngine {

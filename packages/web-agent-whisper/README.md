@@ -8,8 +8,9 @@ Voice dictation and agent speech for the web-agent chat composer.
   multilingual one. Dictation never sends the message, and no audio leaves the
   page.
 - **Agent voice (`agentVoice`)** — adds a speaker button and a `say` tool that
-  speaks short updates with the browser's `speechSynthesis` engine and installed
-  local voices only.
+  speaks short updates with the Kokoro model in a Web Worker, from your own web
+  server. The browser's `speechSynthesis` engine speaks when the model cannot
+  load, or when you set `kokoro: false`.
 - **Live mode (`liveMode`)** — adds a button for a spoken conversation. It uses
   the dictation model and Silero speech detection, turns the agent voice on, and
   adds short instructions for the agent. A pause sends what the user said.
@@ -21,7 +22,8 @@ npm install @cuatoi/web-agent-core @cuatoi/web-agent-lit @cuatoi/web-agent-whisp
 ```
 
 The model files are not in the npm package. The `copy-assets` command downloads
-Whisper `base.en` and Silero VAD, or takes them from a local folder. See
+Whisper `base.en`, Silero VAD and the Kokoro voice, or takes them from a local
+folder. See
 [Getting started with dictation](docs/dictation-setup.md).
 
 ## Use it
@@ -34,6 +36,17 @@ npx web-agent-whisper copy-assets ./dist/web-agent-whisper
 
 To use another model, add `--whisper <model>`, for example
 `--whisper onnx-community/whisper-small.en`, or a local folder.
+
+Add these two response headers to your web server, on every response:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Without them the speech models use one thread. [Getting started with dictation](docs/dictation-setup.md#3-set-the-response-headers)
+has examples for Express, nginx, Caddy and the webpack development server, the
+measured times and what the headers can block.
 
 Add the button to the chat panel:
 
@@ -52,6 +65,9 @@ const voice = agentVoice({ defaultOn: false });
 panel.attachmentProviders = [whisperDictation({ baseUrl: "/web-agent-whisper/" }), voice.toggle];
 panel.tools = [voice.sayTool];
 ```
+
+The voice uses Kokoro by default. `agentVoice({ kokoro: false })` uses the browser's
+`speechSynthesis` engine only.
 
 Add live mode, a spoken conversation with the agent. One button turns on the
 microphone, the agent voice and short instructions for the agent. A pause sends
@@ -80,8 +96,8 @@ The page must use HTTPS or `localhost`. If it sends a Content Security Policy,
   problems.
 - [Dictation options and API](docs/dictation-options.md) — options, labels, error
   codes and exported names.
-- [Agent voice](docs/agent-voice.md) — the `say` tool, the speaker button,
-  options, errors, voice selection and browser limits.
+- [Agent voice](docs/agent-voice.md) — the Kokoro voice, the system voice, the
+  `say` tool, the speaker button, options, errors, the licence and browser limits.
 - [Live voice conversation](docs/live-mode.md) — the button states, every option,
   the pause send, stop cases, headphones, privacy and common problems.
 

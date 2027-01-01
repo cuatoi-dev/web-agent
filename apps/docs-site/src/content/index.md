@@ -27,6 +27,6 @@ tools it can call, and change how it looks.
 7. **[Troubleshooting](./troubleshooting.md)**: Common issues and fixes.
 8. **[Lit-HTML Host Binding](../../../../packages/web-agent-lit/docs/lit-html-binding.md)**: How to wire the agent embed to lit-html 1.x or 3.x using a build-time alias; the docs-site itself is the worked Lit 1 reference.
 9. **[Voice dictation](../../../../packages/web-agent-whisper/docs/dictation-setup.md)**: Add a microphone button to the chat input.
-10. **[Agent voice](../../../../packages/web-agent-whisper/docs/agent-voice.md)**: Let the agent speak short updates with the `say` tool and a speaker button.
+10. **[Agent voice](../../../../packages/web-agent-whisper/docs/agent-voice.md)**: Let the agent speak short updates with the `say` tool and a speaker button, with the Kokoro voice from your own web server.
 
 Use the sidebar navigation to explore these sections.

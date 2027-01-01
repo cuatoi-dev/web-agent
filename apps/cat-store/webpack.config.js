@@ -33,6 +33,34 @@ module.exports = {
     splitChunks: {
       chunks: 'all',
       cacheGroups: {
+        // The speech libraries run only inside the Web Workers. The page loads
+        // vendors.js at start, so each library gets its own named file here and
+        // stays out of vendors.js. A page that never turns the voice on loads
+        // none of them, and a dictation-only page does not download the Kokoro
+        // code (kokoro-js and phonemizer, about 1.4 MB).
+        //
+        // The names must not equal the workers' webpackChunkName values
+        // ("kokoro" and "transformers"): webpack rejects a split chunk whose
+        // name matches an existing chunk that is not its parent (SplitChunksPlugin
+        // "conflicts with existing chunk" error).
+        kokoroLib: {
+          test: /[\\/]node_modules[\\/](?:kokoro-js|phonemizer)[\\/]/,
+          name: 'kokoro-lib',
+          chunks: 'all',
+          priority: 30,
+        },
+        transformersLib: {
+          test: /[\\/]node_modules[\\/]@huggingface[\\/](?:transformers|jinja)[\\/]/,
+          name: 'transformers-lib',
+          chunks: 'all',
+          priority: 30,
+        },
+        onnxruntimeLib: {
+          test: /[\\/]node_modules[\\/](?:onnxruntime-web|onnxruntime-common)[\\/]/,
+          name: 'onnxruntime-lib',
+          chunks: 'all',
+          priority: 30,
+        },
         vendors: {
           test: /[\\/]node_modules[\\/]/,
           name: 'vendors',

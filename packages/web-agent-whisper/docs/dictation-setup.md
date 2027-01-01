@@ -176,7 +176,135 @@ models-pack/
 `kokoro-js` 1.2.1 contains all 28 English voices, so a voice file is only
 required under `--models <dir>` when it is not in `kokoro-js`.
 
-## 3. Add the microphone button
+## 3. Set the response headers
+
+Add these two response headers to your web server:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Send them with every response: the page, the JavaScript files, the worker files
+and the frame pages.
+
+The browser gives the speech models more threads only when the page is
+cross-origin isolated. A page is cross-origin isolated when both headers are on
+the page and on every file it loads. Without the headers speech still works,
+but Whisper and Kokoro use one thread. The headers are required for normal
+speed, not required to work.
+
+A page with `Cross-Origin-Embedder-Policy: require-corp` refuses a worker file
+that does not have the same header. If only the page has the headers,
+`crossOriginIsolated` is `true` but the workers do not start, and the user sees
+"Speech model failed to load."
+
+Copy the example for your server.
+
+### Express
+
+```js
+app.use((req, res, next) => {
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+  next();
+});
+```
+
+Add this before your routes and your `express.static` call.
+
+### nginx
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name example.com;
+    root /var/www/example;
+
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Cross-Origin-Embedder-Policy "require-corp" always;
+}
+```
+
+`always` sends the headers on every response, including a redirect and a 404.
+
+### Caddy
+
+```caddyfile
+example.com {
+  root * ./dist
+  file_server
+  header {
+    Cross-Origin-Opener-Policy "same-origin"
+    Cross-Origin-Embedder-Policy "require-corp"
+  }
+}
+```
+
+### webpack development server
+
+```js
+devServer: {
+  headers: {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+  },
+}
+```
+
+### Check the headers
+
+1. Open the page in the browser. In the browser console, type
+   `crossOriginIsolated` and press Enter. The result is `true`.
+2. Run `curl -I` on the page URL and on one worker file URL. Each response has
+   both headers.
+
+```bash
+curl -I https://example.com/
+curl -I https://example.com/main.js
+```
+
+### What the headers can block
+
+`Cross-Origin-Embedder-Policy: require-corp` blocks a file from another origin
+when that server does not allow it. A file from another origin loads only when
+its server sends `Cross-Origin-Resource-Policy: cross-origin`, or when the page
+requests it with `crossorigin` and the server allows your origin with
+`Access-Control-Allow-Origin`. A frame from another origin must send the same
+headers.
+
+`Cross-Origin-Opener-Policy: same-origin` also separates your page from windows
+it opens or that open it. A sign-in popup that sends its result back through
+`window.opener` or `window.postMessage` stops working. Send the user to the
+sign-in page in the same tab instead, or use a server-side redirect.
+
+Check the page after you add the headers. Third-party images, scripts, frames and
+sign-in popups are the usual breakage.
+
+### Measured times
+
+| Test | No headers, one thread | Both headers on every response, four threads |
+|---|---|---|
+| Whisper, time to the first text in Live mode | 14.0 s | 7.3 s |
+| Whisper, first start after the page opens | 14.7 to 18.0 s | 10.1 to 12.5 s |
+| Kokoro, time to the first sound, with a cold model | 19.8 s | 12.9 s |
+| Kokoro, pause between two sentences | 6.0 to 6.3 s | 1.7 to 2.7 s |
+
+With both headers on the page only, `crossOriginIsolated` is `true` but the
+workers do not start: "Speech model failed to load." appears instead of a time.
+
+The times were measured on a Linux computer with 12 CPU threads and no graphics
+card, in Chrome, with `whisper-base.en` of type `q8` and `kokoro-v1.0` of type
+`fp32`. The Whisper test pressed the Live button after the models were loaded
+and measured the time until the first text appeared in the input box; the first
+piece of speech ends about 5 seconds after the press. The Kokoro test measured
+the time from the `say` call to the first sound. Slower computers need longer.
+
+With both headers on the page and on every file, Whisper uses up to 4 threads,
+or half of the CPU threads rounded up when that is less. Kokoro uses the same
+rule.
+
+## 4. Add the microphone button
 
 ```ts
 import { whisperDictation } from "@cuatoi/web-agent-whisper";
@@ -200,7 +328,7 @@ warning.
 The model loads on the first press of the button, not when the page opens. The
 user can speak while it loads.
 
-## 4. Add the webpack setting
+## 5. Add the webpack setting
 
 ```js
 resolve: { conditionNames: ["onnxruntime-web-use-extern-wasm", "import", "module", "browser", "default"] }
@@ -209,7 +337,7 @@ resolve: { conditionNames: ["onnxruntime-web-use-extern-wasm", "import", "module
 Without this setting dictation still works, but webpack adds an unused 20 MB
 `.wasm` file to the build output. The page never loads that file.
 
-## 5. Check the page
+## 6. Check the page
 
 - **HTTPS.** Browsers give microphone access only to an HTTPS page or to
   `localhost`.
@@ -291,41 +419,10 @@ provider.
 
 ### Use more threads
 
-Whisper uses one thread by default. The browser gives it more threads only when
-the page is cross-origin isolated. Send these two response headers with the page
-and with every JavaScript file of the page, including the worker files:
-
-```text
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
-
-A page with `Cross-Origin-Embedder-Policy: require-corp` refuses a worker file that
-does not have the same header. If only the page has the headers, `crossOriginIsolated`
-is true but the workers do not start, and the user sees "Speech model failed to
-load."
-
-With the headers on the page and on every file, Whisper uses up to 4 threads, or
-half of the CPU threads rounded up when that is less.
-
-The headers can block third-party content on your page. A file from another origin
-loads only when its server sends `Cross-Origin-Resource-Policy: cross-origin`, or
-when your page requests it with `crossorigin` and the server allows your origin
-with `Access-Control-Allow-Origin`. Check the page after you add the headers.
-
-A test with `whisper-base.en` on the same computer and Live mode shows the effect.
-The test pressed the Live button after the models were loaded, and measured the
-time until the first text appeared in the input box. The first piece of speech
-ends about 5 seconds after the press.
-
-| Headers | `crossOriginIsolated` | Time to the first text |
-|---|---|---|
-| None | false | 14.0 s |
-| On the page and on every file | true | 7.3 s |
-| On the page only | true | None. "Speech model failed to load." |
-
-The first start after the page opens takes longer, because the models load first.
-It took 14.7 to 18.0 s without the headers and 10.1 to 12.5 s with them.
+Whisper and Kokoro use one thread by default. The browser gives them more threads
+only when the page is cross-origin isolated. Send the two response headers in
+[step 3](#3-set-the-response-headers) with every response. That step has the
+server examples, the check, what the headers can block and the measured times.
 
 Live mode sends a piece of speech after the pause, so the speed decides when the
 text arrives. More threads make it arrive sooner.

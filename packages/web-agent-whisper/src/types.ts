@@ -143,7 +143,8 @@ export interface AgentVoiceOptions {
   onError?: (info: AgentVoiceErrorInfo) => void;
   /**
    * Speak with the Kokoro model in a worker. All files come from the host's own web server. The system
-   * voice speaks only when the model cannot load. `true` uses the defaults. Default `false`.
+   * voice speaks only when the model cannot load. `true` uses the defaults. Default `true`; set `false`
+   * to use the system voice only.
    */
   kokoro?: boolean | AgentVoiceKokoroOptions;
 }

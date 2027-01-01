@@ -33,7 +33,7 @@ function setup(
     addEventListener: (_type, l) => { listeners.add(l); },
     removeEventListener: (_type, l) => { listeners.delete(l); },
   };
-  const voice = createAgentVoice(options, {
+  const voice = createAgentVoice({ kokoro: false, ...options }, {
     getSynthesis: () => (over.noEngine ? null : synthesis),
     createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
     documentLang: () => over.documentLang ?? "en-US",

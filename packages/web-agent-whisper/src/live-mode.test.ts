@@ -101,7 +101,7 @@ function setup(
     addEventListener: (_t, l) => { synthesisListeners.add(l); },
     removeEventListener: (_t, l) => { synthesisListeners.delete(l); },
   };
-  const voice = createAgentVoice({}, {
+  const voice = createAgentVoice({ kokoro: false }, {
     getSynthesis: () => (over.noEngine ? null : synthesis),
     createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
     documentLang: () => "en-US",
@@ -663,9 +663,9 @@ describe("liveMode", () => {
   });
 
   it("28. liveMode rejects foreign objects", () => {
-    expect(() => liveMode({ dictation: {} as never, voice: agentVoice() })).toThrow(TypeError);
+    expect(() => liveMode({ dictation: {} as never, voice: agentVoice({ kokoro: false }) })).toThrow(TypeError);
     expect(() => liveMode({ dictation: whisperDictation(), voice: {} as never })).toThrow(TypeError);
-    const live = liveMode({ dictation: whisperDictation(), voice: agentVoice() });
+    const live = liveMode({ dictation: whisperDictation(), voice: agentVoice({ kokoro: false }) });
     expect(live.id).toBe("live-mode");
     created.push(live);
   });

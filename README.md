@@ -25,7 +25,8 @@ your own model endpoint. It ships as the `@cuatoi/web-agent-*` npm packages.
 - **Voice dictation, agent voice and live mode.** `@cuatoi/web-agent-whisper` adds a
   microphone button (Whisper turns English speech into text in the browser, with
   no audio leaving the page), an optional `agentVoice()` speaker button with a
-  `say` tool using installed local browser voices, and an optional `liveMode()`
+  `say` tool that speaks with the Kokoro model from your own web server (the
+  browser's own voice when the model cannot load), and an optional `liveMode()`
   button that starts a spoken conversation and sends each piece after a pause.
 - **Your design system.** Every colour, font and spacing value is a `--wa-*`
   theme token, and the set of UI primitives is a build-time seam.
@@ -43,7 +44,7 @@ your own model endpoint. It ships as the `@cuatoi/web-agent-*` npm packages.
 | [`@cuatoi/web-agent-mcp`](packages/web-agent-mcp/README.md) | Tools from remote Model Context Protocol (MCP) servers, loaded through the `ToolProvider` seam. |
 | [`@cuatoi/web-agent-openapi`](packages/web-agent-openapi/README.md) | API-call tools generated from an OpenAPI 3.x document, limited to the operations you list. |
 | [`@cuatoi/web-agent-charting`](packages/web-agent-charting/README.md) | Chart.js tools, a chart skill and lit-html chart blocks. |
-| [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/README.md) | Voice dictation with Whisper (`base.en` by default, configurable), `agentVoice()` (`say` tool and speaker button using local browser voices), and `liveMode()` (a spoken conversation from one button). |
+| [`@cuatoi/web-agent-whisper`](packages/web-agent-whisper/README.md) | Voice dictation with Whisper (`base.en` by default, configurable), `agentVoice()` (`say` tool and speaker button with the Kokoro voice, or the browser's voice), and `liveMode()` (a spoken conversation from one button). |
 | [`@cuatoi/web-agent-browser`](packages/web-agent-browser/README.md) | A Chrome Manifest V3 extension toolkit: a brand folder becomes a loadable extension. |
 
 ## Install

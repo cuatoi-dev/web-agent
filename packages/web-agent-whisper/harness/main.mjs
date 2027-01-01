@@ -6,13 +6,14 @@ if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
 const errors = [];
 const voiceErrors = [];
 const labels = q.get("labels") === "fr" ? { dictate: "Dicter", stop: "Arrêter la dictée", listening: "Écoute..." } : undefined;
-// ?kokoro=1 turns Kokoro on; ?kokoro-base=/x/ and ?kokoro-voice=af_bella pass the options.
+// Kokoro is on by default; ?kokoro=0 uses the system voice only. ?kokoro-base=/x/ and
+// ?kokoro-voice=af_bella pass the options.
 function kokoroOption() {
-  if (q.get("kokoro") !== "1") return {};
+  if (q.get("kokoro") === "0") return { kokoro: false };
   const o = {};
   if (q.get("kokoro-base")) o.baseUrl = q.get("kokoro-base");
   if (q.get("kokoro-voice")) o.voice = q.get("kokoro-voice");
-  return { kokoro: Object.keys(o).length ? o : true };
+  return Object.keys(o).length ? { kokoro: o } : {};
 }
 
 // ?tap=1 keeps every buffer the page plays, with its start and end time, for the live proof.

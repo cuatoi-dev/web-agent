@@ -191,13 +191,15 @@ the Content Security Policy blocks WebAssembly.
 ## Agent voice button is disabled or does not speak
 
 **Symptom:** The speaker button is disabled with the tooltip "Agent voice is not
-available on this computer", or `say` returns "Speech is not available on this
-computer."
+available on this computer", the agent answers in text, or `say` returns
+"Speech is not available on this computer."
 
-**Cause:** The browser exposes no local voice matching the page language. On
-Linux, Chrome also requires `--enable-speech-dispatcher` and `speech-dispatcher`
-with a local synthesizer such as `espeak-ng`. Browsers also block speech until
-the user interacts with the page once.
+**Cause:** With `kokoro: false`, the browser exposes no local voice matching the
+page language. On Linux, Chrome also requires `--enable-speech-dispatcher` and
+`speech-dispatcher` with a local synthesizer such as `espeak-ng`. With the
+default Kokoro voice, a missing Kokoro model file or folder makes the page fall
+back to the system voice. Browsers also block speech until the user interacts
+with the page once.
 
 **Fix:** See [Agent voice](../../../../packages/web-agent-whisper/docs/agent-voice.md#browser-limits).
 

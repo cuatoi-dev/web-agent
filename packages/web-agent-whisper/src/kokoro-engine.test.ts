@@ -43,6 +43,9 @@ describe("createKokoroEngine", () => {
     expect(e.state()).toBe("failed");
     expect(f.workers[0].terminated).toBe(true);
     expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0]?.[0] ?? "");
+    expect(message).toContain("web-agent-whisper copy-assets");
+    expect(message).toContain("kokoro: false");
     expect(e.ensureLoading()).toBe(2);
     expect(f.workers).toHaveLength(2);
   });

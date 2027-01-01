@@ -3,6 +3,7 @@ import path from 'path';
 import { test, expect } from './fixtures';
 import { ARTIFACTS_DIR, chooseTheme, gotoAgentPage, openPanel, sendChat, waitForTurnComplete } from './helpers';
 import { installFakeSpeech } from './fake-speech';
+import { withoutKokoro } from './without-kokoro';
 import type { Page } from '@playwright/test';
 import type { ProviderCallOptions } from '@cuatoi/web-agent-core';
 import type { ChatPanelProbe } from './dom-types';
@@ -12,6 +13,10 @@ const SPEAKER_BTN = `${SPEAKER} > md-icon-button`;
 
 test.describe.configure({ mode: 'serial' });
 test.skip(process.env.E2E_ENV !== 'mock', 'mock tier is mock-only');
+
+test.beforeEach(async ({ page }) => {
+  await withoutKokoro(page);
+});
 
 async function installSayMockScript(page: Page, spokenText: string, finalReply: string) {
   const sayScript = function sayScript(opts: ProviderCallOptions) {
@@ -211,21 +216,20 @@ test('scenario 5: voice state is per chat', async ({ page }) => {
   await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn off agent voice');
 });
 
-test('scenario 6: no local voice disables button with tooltip and say returns unavailable error', async ({ page }) => {
+test('scenario 6: no local voice keeps the speaker enabled for Kokoro; say falls back and reports unavailable', async ({ page }) => {
   await installFakeSpeech(page, []);
   await installSayMockScript(page, 'No voice available.', 'Could not speak.');
 
   await openPanel(page);
-  await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Agent voice is not available on this computer');
-  // Material's md-icon-button is a custom element, so Playwright's toBeDisabled
-  // does not recognise its host `disabled` attribute; assert the attribute and
-  // the tooltip title.
-  await expect(page.locator(SPEAKER_BTN)).toHaveAttribute('disabled', '');
+  // Kokoro is configured, so the button is never disabled, also with no system voice.
+  await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn on agent voice');
+  await expect(page.locator(SPEAKER_BTN)).not.toHaveAttribute('disabled', '');
   await page.locator(SPEAKER).click();
-  await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Agent voice is not available on this computer');
+  // The Kokoro load fails at once (withoutKokoro), then the voice is on and failed.
+  await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn off agent voice');
   await page.locator(SPEAKER).hover();
-  await shotPanel(page, 'agent-voice-disabled-dark.png', 'wa2-dark');
-  await shotPanel(page, 'agent-voice-disabled-light.png', 'wa2-light');
+  await shotPanel(page, 'agent-voice-nosysvoice-dark.png', 'wa2-dark');
+  await shotPanel(page, 'agent-voice-nosysvoice-light.png', 'wa2-light');
 
   await sendChat(page, 'Speak now.');
   // say() waits up to VOICE_LIST_TIMEOUT_MS (5000 ms) for voiceschanged.

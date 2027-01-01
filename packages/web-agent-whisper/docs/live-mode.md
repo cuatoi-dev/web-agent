@@ -13,7 +13,8 @@ agent works, you can speak again. The next message waits in the queue.
 Live uses the same Whisper model as dictation. The browser finds speech with
 Silero voice detection and turns each piece into text with Whisper. Audio stays
 in the page. Live sends the message as text, through the endpoint you configured
-for the agent.
+for the agent. The agent voice is Kokoro by default, and it starts loading when
+Live turns the voice on. Live does not wait for it.
 
 ## Before you start
 
@@ -23,9 +24,11 @@ Live needs the dictation model files and the same page setup. Do the steps in
 1. Install `@cuatoi/web-agent-core`, `@cuatoi/web-agent-lit`,
    `@cuatoi/web-agent-whisper` and `lit-html`.
 2. Copy the model files with `web-agent-whisper copy-assets`.
-3. Add the webpack `resolve.conditionNames` setting.
-4. Serve the page on HTTPS or `localhost`.
-5. Allow WebAssembly in the Content Security Policy.
+3. Set the two response headers in step 3 of
+   [Getting started with dictation](./dictation-setup.md#3-set-the-response-headers).
+4. Add the webpack `resolve.conditionNames` setting.
+5. Serve the page on HTTPS or `localhost`.
+6. Allow WebAssembly in the Content Security Policy.
 
 Your bundler adds the speech detection worker and the audio worklet to your build
 output. Deploy these files with your JavaScript. The model and runtime files come
@@ -206,8 +209,8 @@ hidden.
 | "Microphone access is blocked." | The user or a browser policy refused the microphone | Allow the microphone in the site settings, then press the Live button again. |
 | "No microphone found." | The browser found no microphone, or the microphone was unplugged | Connect a microphone, then press the Live button again. |
 | "Speech model failed to load." with Retry | A model file under `baseUrl` is missing, or `models.json` is missing or invalid | Repeat the `copy-assets` step and check `baseUrl`. Press Retry to start Live again. |
-| "Speech model failed to load." after you added the `Cross-Origin-Embedder-Policy` header | Only the page has the header | Send the headers with every JavaScript file too. See "Use more threads" in [Getting started with dictation](./dictation-setup.md). |
-| The agent answers in text when it should speak | The browser has no local voice, or the speaker button is off | See [Agent voice](./agent-voice.md). |
+| "Speech model failed to load." after you added the `Cross-Origin-Embedder-Policy` header | Only the page has the header | Send the headers with every response. See [Set the response headers](./dictation-setup.md#3-set-the-response-headers). |
+| The agent answers in text when it should speak | The speaker button is off, the Kokoro model cannot load and the browser has no local voice, or the model was not copied with copy-assets | See [Agent voice](./agent-voice.md). |
 | The text arrives some seconds after you speak | Whisper runs on one thread and the model needs time | See "Speed and model choice" in [Getting started with dictation](./dictation-setup.md). |
 | Live stops by itself after some minutes of silence | `idleTimeoutMs` reached its limit, and Live is off, so speaking does nothing | Press the Live button again. Set a longer `idleTimeoutMs`, or `0` for no limit. |
 | Live stops when you change chat or close the bubble | Live stops in these cases by design | Press the Live button again to start Live in the chat. |

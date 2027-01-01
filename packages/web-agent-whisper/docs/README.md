@@ -14,8 +14,8 @@ All the work happens in the browser. No audio leaves the page, and no request
 leaves your own web server. The default model understands English only.
 
 The package also adds the agent voice: a `say` tool that speaks short updates
-with the browser's speech engine, and a speaker button that turns it on and off
-for the current chat.
+with the Kokoro model, and a speaker button that turns it on and off for the
+current chat. When Kokoro cannot load, the browser's own speech engine speaks.
 
 Live mode adds a button that starts a spoken conversation: it opens the
 microphone, turns the agent voice on, and sends each piece of speech after a
@@ -25,8 +25,8 @@ pause.
 
 | Page | What it covers |
 |---|---|
-| [Getting started with dictation](./dictation-setup.md) | Install, copy the model files to your web server, add the button, the webpack setting, the Content Security Policy, offline networks and common problems |
-| [Agent voice](./agent-voice.md) | The `say` tool, the speaker button, every option and the exported names |
+| [Getting started with dictation](./dictation-setup.md) | Install, copy the model files to your web server, set the response headers, add the button, the webpack setting, the Content Security Policy, offline networks and common problems |
+| [Agent voice](./agent-voice.md) | The `say` tool, the speaker button, the Kokoro voice, the system voice, every option and the exported names |
 | [Live voice conversation](./live-mode.md) | One button for a spoken conversation: setup, button states, every option, the pause send, stop cases, headphones, privacy and common problems |
 | [Dictation options and API](./dictation-options.md) | Every option, label and error code, what each state looks like, and the exported names |
 

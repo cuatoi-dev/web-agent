@@ -210,8 +210,9 @@ function buildPanelProps(
   // Relative path so assets resolve both at the site root (:10030, :20030,
   // :11030) and behind Caddy's /cat-store/ subpath (:28780/cat-store/).
   // One voice instance per panel so the bubble and Agent page keep separate state.
-  // Leave `lang` unset so the document language decides.
-  const voice = agentVoice({ defaultOn: false });
+  // Leave `lang` unset so the document language decides. Kokoro is the default
+  // voice and uses the same relative base as dictation.
+  const voice = agentVoice({ defaultOn: false, kokoro: { baseUrl: "web-agent-whisper/" } });
   const dictation = whisperDictation({ baseUrl: "web-agent-whisper/" });
   // The Live button: one press starts a spoken conversation (microphone, agent voice, instructions).
   panel.attachmentProviders = [dictation, voice.toggle, liveMode({ dictation, voice })];

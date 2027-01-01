@@ -3,6 +3,7 @@ import path from 'node:path';
 import { test, expect } from './fixtures';
 import { openPanel, submitComposer } from './helpers';
 import { installFakeSpeech } from './fake-speech';
+import { withoutKokoro } from './without-kokoro';
 import {
   activeSessionId, installMicRecorder, installMockAgent, installMockHold, isRunning, makeClipDir,
   missingModelFiles, modelRequests, readComposerValue, releaseHold, setMicDenied, trackStates, writeClip,
@@ -32,6 +33,10 @@ const skipReason = process.env.E2E_ENV !== 'mock'
     ? `Speech model files are missing under apps/cat-store/dist/web/web-agent-whisper: ${missing.join(', ')}. Run pnpm --filter @web-agent/cat-store copy-whisper-assets (web-agent-whisper copy-assets) to copy them. These tests never download model files.`
     : '';
 test.skip(skipReason !== '', skipReason);
+
+test.beforeEach(async ({ page }) => {
+  await withoutKokoro(page);
+});
 
 // The Whisper worker logs this one error on purpose when models.json is missing (test 6, phase 2).
 test.use({ consoleErrorExtraAllowlist: ['models.json is missing or invalid'] });
@@ -234,7 +239,7 @@ test('5. cold: speech spoken while the models load is transcribed', async ({ pag
   await installMockAgent(page);
   await page.route('**/web-agent-whisper/models/models.json', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 12_000));
-    await route.continue();
+    await route.fallback();
   });
   await openPanel(page);
 
@@ -259,7 +264,7 @@ test('6. failure: microphone denied, then model files missing and Retry works', 
   let blocked = true;
   await page.route('**/web-agent-whisper/models/models.json', async (route) => {
     if (blocked) await route.fulfill({ status: 404, body: 'missing' });
-    else await route.continue();
+    else await route.fallback();
   });
   await openPanel(page);
 
@@ -326,7 +331,7 @@ test('7. offline: every request stays on the origin and test 1 passes', async ({
       return;
     }
     requestedPaths.push(parsed.pathname);
-    await route.continue();
+    await route.fallback();
   });
   await openPanel(page);
 
