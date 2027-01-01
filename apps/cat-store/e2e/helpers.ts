@@ -31,7 +31,7 @@ const DESCRIBE_PATH = '/api/orders/describe';
 /** Pages that already have the counter init-script registered. */
 const describeCounterInstalled = new WeakSet<Page>();
 
-async function installDescribeCounter(page: Page) {
+export async function installDescribeCounter(page: Page) {
   if (describeCounterInstalled.has(page)) return;
   describeCounterInstalled.add(page);
   // Runs before page scripts in EVERY document of this page, so each navigation

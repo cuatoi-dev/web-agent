@@ -63,6 +63,28 @@ the LLM routes described in [providers.md](../../packages/web-agent-core/docs/pr
 - Local dev server: `http://localhost:10030/`
 - Backend server (direct): `http://localhost:20030/`
 
+### Isolation headers
+
+Every response from the server and from the Webpack dev server sends these two
+headers:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+The headers make the page cross-origin isolated, so the speech models use up to
+4 threads. The servers send them on every response: the page, the generative UI
+frame, the JavaScript and `.wasm` files, the redirect and the 404 response. See
+the [dictation guide](../../packages/web-agent-whisper/docs/dictation-setup.md)
+for why the headers are needed.
+
+With `Cross-Origin-Embedder-Policy: require-corp`, a file from another origin
+loads only when that server sends `Cross-Origin-Resource-Policy: cross-origin`,
+or when the page requests it with `crossorigin` and the server allows the
+page's origin with `Access-Control-Allow-Origin`. A generated page can
+therefore show an image from another website only when that website allows it.
+
 ## REST orders API
 
 - `GET /api/orders` — query orders (JSON `q` param, DataQuery-style); returns

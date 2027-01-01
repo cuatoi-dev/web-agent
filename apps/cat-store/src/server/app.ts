@@ -15,6 +15,17 @@ export function createApp(
   staticDir: string = path.resolve(process.cwd(), "dist/web")
 ): Express {
   const app = express();
+
+  // Cross-origin isolation for the speech models (README, "Isolation headers").
+  // EVERY response needs both headers — the page, the genui frame, the
+  // JavaScript and .wasm files, the redirect, the error and the 404 — so this
+  // runs before the body parser, every route and the static handler.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+    next();
+  });
+
   app.use(express.json());
 
   // 1. Backend API routes take precedence

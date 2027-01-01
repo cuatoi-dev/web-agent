@@ -123,6 +123,14 @@ module.exports = {
     ],
     port: 10030,
     open: false,
+    // Cross-origin isolation: the same two values src/server/app.ts sends.
+    // webpack-dev-server applies them in a middleware that runs before the
+    // dev middleware, the proxy and the static handler, so every response
+    // carries them, including a proxied response and a 404.
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+    },
     // /api/orders, /api/es-orders, /mcp and /genui go to the local Express
     // server; the LLM proxy paths keep hitting the reverse proxy on :30000
     // (serves the demo + proxies the LLM providers with injected auth).
