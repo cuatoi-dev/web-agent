@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTranscript, folderUrl, formatElapsed, isSilent, overallPercent } from "./audio-utils.js";
+import { cleanTranscript, folderUrl, formatElapsed, isSilent, overallPercent, shortenSilences } from "./audio-utils.js";
 
 describe("isSilent", () => {
   it("is true for digital silence", () => expect(isSilent(new Float32Array(16000))).toBe(true));
@@ -48,4 +48,72 @@ describe("folderUrl", () => {
   });
   it("keeps an absolute folder URL", () =>
     expect(folderUrl("https://cdn.test/x/", "https://h.test/")).toBe("https://cdn.test/x/"));
+});
+
+/** Audio whose sample value is its own absolute index, so a lost, moved or repeated sample shows. */
+function ramp(start: number, length: number): Float32Array {
+  return Float32Array.from({ length }, (_, i) => start + i);
+}
+
+describe("shortenSilences", () => {
+  const SPAN_A: [number, number] = [4800, 20000];
+
+  it("returns the same audio when there is no speech span", () => {
+    const a = ramp(0, 30000);
+    expect(shortenSilences(a, 0, [])).toBe(a);
+  });
+
+  it("returns the same audio for one span with a lead and a trail", () => {
+    const a = ramp(0, 28000); // lead 4800, trail 8000
+    expect(shortenSilences(a, 0, [SPAN_A])).toBe(a);
+  });
+
+  it("keeps a gap of exactly 500 ms and shortens one of 501 ms by one sample", () => {
+    const a = ramp(0, 60000);
+    expect(shortenSilences(a, 0, [SPAN_A, [28000, 40000]])).toBe(a); // gap 8000
+    const b = shortenSilences(a, 0, [SPAN_A, [28001, 40000]]); // gap 8001
+    expect(b.length).toBe(a.length - 1);
+  });
+
+  it("keeps 250 ms on each side of one long gap and drops the middle", () => {
+    const a = ramp(0, 60000);
+    const out = shortenSilences(a, 0, [SPAN_A, [44000, 52000]]); // gap 24000 (1.5 s)
+    expect(out.length).toBe(60000 - 16000);
+    expect(out[20000 + 3999]).toBe(20000 + 3999); // last kept sample of the first 250 ms
+    expect(out[20000 + 4000]).toBe(44000 - 4000); // first kept sample of the last 250 ms
+  });
+
+  it("shortens two gaps and leaves a short one between them", () => {
+    const a = ramp(0, 100000);
+    const spans: Array<[number, number]> = [[4800, 10000], [30000, 34000], [40000, 60000], [90000, 92000]];
+    // gaps: 20000 (shorten), 6000 (keep), 30000 (shorten)
+    const out = shortenSilences(a, 0, spans);
+    expect(out.length).toBe(100000 - (20000 - 8000) - (30000 - 8000));
+  });
+
+  it("delivers every sample of every span unchanged and in order", () => {
+    const a = ramp(1000, 90000);
+    const spans: Array<[number, number]> = [[5800, 12000], [35000, 41000], [70000, 80000]];
+    const out = shortenSilences(a, 1000, spans);
+    for (let i = 1; i < out.length; i += 1) expect(out[i]).toBeGreaterThan(out[i - 1]);
+    const present = new Set(out);
+    for (const [s, e] of spans) for (let t = s; t < e; t += 1) expect(present.has(t), `sample ${t}`).toBe(true);
+    expect(out[0]).toBe(1000); // the lead stays
+    expect(out[out.length - 1]).toBe(1000 + 90000 - 1); // the trail stays
+  });
+
+  it("shortens a long silent lead when a part starts inside a gap", () => {
+    const a = ramp(10000, 40000); // the part starts at 10000; the next speech starts at 40000
+    const out = shortenSilences(a, 10000, [[40000, 49000]]);
+    expect(out.length).toBe(40000 - (30000 - 8000));
+    expect(out[0]).toBe(10000);
+    expect(out[4000]).toBe(40000 - 4000);
+  });
+
+  it("handles a part cut at 28 s", () => {
+    const a = ramp(0, 448000);
+    const out = shortenSilences(a, 0, [[4800, 200000], [300000, 440000]]); // gap 100000
+    expect(out.length).toBe(448000 - (100000 - 8000));
+    expect(out[out.length - 1]).toBe(447999);
+  });
 });

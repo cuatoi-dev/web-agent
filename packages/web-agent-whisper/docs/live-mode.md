@@ -213,4 +213,5 @@ hidden.
 | Live stops when you change chat or close the bubble | Live stops in these cases by design | Press the Live button again to start Live in the chat. |
 | Speech is sent as two messages | You paused for longer than `sendAfterMs` (2 seconds by default), so a long pause for thought sent the first half | Pause for less time, or set a larger `sendAfterMs`, for example `5000`. |
 | The agent's voice is in your next message | The microphone heard the speakers | Use headphones. |
-| A piece of speech is missing from the chat | The piece could not be turned into text | `onError` receives `"transcribe-failed"`. The next piece is still handled. |
+| Some words of your speech are missing from the chat | The speech model can leave out quiet or unclear words. This gives no error | Speak closer to the microphone, or say the words again. |
+| A whole part of a message is missing, and `onError` received `"transcribe-failed"` | The speech model failed on that part | The text already in the input box stays, and Live does not send that message. The next message is still handled. |

@@ -286,6 +286,26 @@ test('6. failure: microphone denied, then model files missing and Retry works', 
   await expect(live).toHaveAttribute('data-state', 'off');
 });
 
+test('8. a silence of 1.5 s inside a message keeps the words of both phrases in one message', async ({ page }) => {
+  test.setTimeout(180_000);
+  writeClip(CLIP_FILE, 'gap');
+  await installMockAgent(page);
+  await openPanel(page);
+
+  const live = page.locator(LIVE);
+  await live.click();
+  await expect(live).toHaveAttribute('data-state', LOADED, { timeout: 90_000 });
+
+  await expect(page.locator(USER_BUBBLE)).toHaveCount(1, { timeout: 90_000 });
+  const text = (await page.locator(USER_BUBBLE).first().innerText()).toLowerCase();
+  expect(text).toContain('fellow'); // first phrase
+  expect(text).toContain('ask not'); // the words after the silence: the model can drop them without the fix
+  await expect(page.locator(USER_BUBBLE)).toHaveCount(1);
+
+  await live.click();
+  await expect(live).toHaveAttribute('data-state', 'off');
+});
+
 test('7. offline: every request stays on the origin and test 1 passes', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   writeClip(CLIP_FILE, 'A');

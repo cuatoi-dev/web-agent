@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { ChatPanelProbe, ComposerInputProbe } from './dom-types';
 
-export type ClipName = 'A' | 'B' | 'silence' | 'once';
+export type ClipName = 'A' | 'B' | 'gap' | 'silence' | 'once';
 
 const RATE = 16000;
 const bytes = (seconds: number): number => Math.round(seconds * RATE) * 2; // PCM bytes
@@ -63,6 +63,12 @@ export function writeClip(file: string, name: ClipName): void {
     writeWav(file, fmt, [
       data.subarray(bytes(0.10), bytes(2.10)), silence(9),
       data.subarray(bytes(8.10), bytes(10.50)), silence(9),
+    ]);
+  else if (name === 'gap')
+    // two phrases with 1.5 s of silence between them: one message, and the model must keep both
+    writeWav(file, fmt, [
+      data.subarray(bytes(0.30), bytes(2.00)), silence(1.5),
+      data.subarray(bytes(3.30), bytes(4.30)), silence(9),
     ]);
   else if (name === 'once') writeWav(file, fmt, [data, silence(60)]);
   else writeWav(file, fmt, [silence(12)]);

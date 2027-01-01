@@ -912,6 +912,52 @@ describe("liveMode", () => {
     expect(s.sent).toEqual(["wait"]);
   });
 
+  it("41. a silence of 1.5 s inside a message is shortened in the audio that goes to the model", async () => {
+    const s = setup();
+    s.transcribe.mockResolvedValueOnce("one").mockResolvedValueOnce("one two");
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(600); await flush(); // request 1: no gap in it
+    s.quiet(900); // 47 silent frames in all
+    s.speak(1000); s.quiet(600); await flush(); // request 2: one gap of 24064 samples
+    expect(s.transcribe).toHaveBeenCalledTimes(2);
+
+    const first = s.transcribe.mock.calls[0][0].length;
+    const second = s.transcribe.mock.calls[1][0].length;
+    const lastEnd = (31 + 47 + 31) * 512;
+    expect(first).toBe(31 * 512 + 8000); // speech and the 500 ms trail, unchanged
+    expect(second).toBe(lastEnd + 8000 - (47 * 512 - 8000)); // the gap keeps 250 ms on each side
+  });
+
+  it("42. typed text that waits for a closed message goes with the next message, also when its words are empty", async () => {
+    const s = setup();
+    const d2 = deferred<string>();
+    const d3 = deferred<string>();
+    s.transcribe
+      .mockResolvedValueOnce("A")
+      .mockReturnValueOnce(d2.promise)
+      .mockReturnValueOnce(d3.promise);
+    await s.live.pick();
+    await flush();
+
+    s.speak(1000); s.quiet(600); await flush(); // "A" is in the box
+    expect(s.composer.text).toBe("A");
+    s.speak(1000); s.quiet(600); await flush(); // request 2 runs
+    s.quiet(1600); await flush(); // message 1 closes while request 2 runs
+    s.composer.text = "A typed"; // the user types
+    s.speak(1000); s.quiet(600); await flush(); // message 2 opens; its request waits
+    s.quiet(1600); await flush(); // message 2 closes
+
+    d2.resolve(""); await flush(); // message 1 ends: the box changed, message 2 is open, so message 2 carries the text
+    expect(s.composer.submit).not.toHaveBeenCalled();
+    d3.resolve(""); await flush(); // message 2 has no words either
+    expect(s.composer.submit).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(8000);
+    await flush();
+    expect(s.sent).toEqual(["A typed"]);
+  });
+
   it("40. stop while a typing recheck waits cancels the timer and sends nothing", async () => {
     const s = setup();
     s.transcribe.mockResolvedValueOnce("hello");

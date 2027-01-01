@@ -20,6 +20,46 @@ export function cleanTranscript(text: string): string {
   return t;
 }
 
+const SHORTEN_OVER = 8000; // a gap longer than 500 ms at 16 kHz is shortened
+const SHORTEN_KEEP = 4000; // 250 ms of the gap stay on each side
+
+/**
+ * The copy of `audio` that goes to the speech model. `start` is the absolute sample of `audio[0]`; `speech`
+ * holds the voiced spans as absolute [start, end] samples. In every gap between two spans that is longer than
+ * 500 ms, the first and the last 250 ms stay and the middle is dropped: the model loses words after a long
+ * silence. Samples outside the gaps (the lead, the trail, every voiced sample) arrive unchanged and in order.
+ * Returns `audio` itself when no gap is long.
+ */
+export function shortenSilences(
+  audio: Float32Array,
+  start: number,
+  speech: ReadonlyArray<readonly [number, number]>,
+): Float32Array {
+  const cuts: Array<[number, number]> = []; // relative [from, to) ranges to drop
+  // The start of the audio counts as the end of a span: a part that starts inside a gap has a long silent lead.
+  const edges: Array<readonly [number, number]> = speech.length > 0 ? [[start, start], ...speech] : [];
+  for (let i = 0; i + 1 < edges.length; i += 1) {
+    const gapStart = edges[i][1];
+    const gapEnd = edges[i + 1][0];
+    if (gapEnd - gapStart <= SHORTEN_OVER) continue;
+    const from = Math.max(0, gapStart + SHORTEN_KEEP - start);
+    const to = Math.min(audio.length, gapEnd - SHORTEN_KEEP - start);
+    if (to > from) cuts.push([from, to]);
+  }
+  if (cuts.length === 0) return audio;
+  const dropped = cuts.reduce((n, [a, b]) => n + (b - a), 0);
+  const out = new Float32Array(audio.length - dropped);
+  let read = 0;
+  let write = 0;
+  for (const [a, b] of cuts) {
+    out.set(audio.subarray(read, a), write);
+    write += a - read;
+    read = b;
+  }
+  out.set(audio.subarray(read), write);
+  return out;
+}
+
 /** 0 → "0:00", 7 → "0:07", 125 → "2:05". Input in whole seconds. */
 export function formatElapsed(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));

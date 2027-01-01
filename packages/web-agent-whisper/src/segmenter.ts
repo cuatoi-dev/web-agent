@@ -20,6 +20,22 @@ function join(parts: Float32Array[]): Float32Array {
   return out;
 }
 
+const SPAN_GAP = 500 * MS;
+
+/** Voiced frames (by start sample) inside [from, to) as spans; a gap of 500 ms or less joins two spans. */
+function speechSpans(voiced: number[], from: number, to: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const t of voiced) {
+    const s = Math.max(t, from);
+    const e = Math.min(t + FRAME, to);
+    if (e <= s) continue;
+    const last = out[out.length - 1];
+    if (last && s - last[1] <= SPAN_GAP) last[1] = e;
+    else out.push([s, e]);
+  }
+  return out;
+}
+
 /** Resolve segmenter timings and warn once when `sendAfterMs` is smaller than `pauseMs`. */
 export function resolveSegmenterSettings(
   settings: Partial<SegmenterSettings> = {},
@@ -78,6 +94,7 @@ export function createSegmenter(
       end,
       speechEnd: s.lastEnd,
       audio: all.slice(0, end - s.start),
+      speech: speechSpans(s.voiced, s.start, end),
       final,
     });
   }
@@ -138,6 +155,7 @@ export function createSegmenter(
       end: leftEnd,
       speechEnd: leftSpeechEnd,
       audio: all.slice(0, cut),
+      speech: speechSpans(s.voiced, s.start, leftEnd),
       final: true,
     });
     seg = {

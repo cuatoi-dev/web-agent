@@ -365,6 +365,8 @@ export type SegmentEvent =
       end: number;
       speechEnd: number;
       audio: Float32Array;
+      /** Voiced spans as [start, end] samples; voiced frames with a gap of 500 ms or less are merged. */
+      speech: Array<[number, number]>;
       final: boolean;
     }
   | { type: "close"; part: number };

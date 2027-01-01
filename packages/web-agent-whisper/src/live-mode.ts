@@ -1,8 +1,9 @@
 import { HIDDEN_PROMPT_TEXT_KEY } from "@cuatoi/web-agent-core";
 import type { AttachmentProvider, AttachmentProviderView, ComposerApi, MessagePart } from "@cuatoi/web-agent-core";
-import { formatElapsed } from "./audio-utils.js";
+import { formatElapsed, shortenSilences } from "./audio-utils.js";
 import { DEFAULT_LIVE_LABELS, DEFAULT_LIVE_PROMPT } from "./labels.js";
 import { createLiveButton, LIVE_PROVIDER_ID } from "./live-button.js";
+import { createPart, requestFrom } from "./live-request.js";
 import { createSegmenter, resolveSegmenterSettings } from "./segmenter.js";
 import type { LiveDeps, LiveMessage, LivePart, LiveRequest, LiveRun, LiveState } from "./live.types.js";
 import type {
@@ -16,19 +17,6 @@ const RECHECK_MS = 8000; // recheck delay after user typing
 
 /** The stop() of every Live provider on this page that is not off. Starting one stops the others. */
 const running = new Set<() => void>();
-
-function createPart(segId: number, start: number): LivePart {
-  return {
-    segId,
-    start,
-    shown: "",
-    shownEnd: start,
-    requestedSpeechEnd: 0,
-    final: false,
-    pending: null,
-    split: null,
-  };
-}
 
 export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): AttachmentProvider {
   const labels: LiveModeLabels = { ...DEFAULT_LIVE_LABELS, ...(options.labels ?? {}) };
@@ -203,20 +191,12 @@ export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): Attach
     const queued = p.pending;
     p.pending = null;
     p.final = true;
-    const nextReq = queued && queued.speechEnd > cut ? queued : req;
-    const sliceFrom = Math.max(0, cut - nextReq.start);
-    const remainder = sliceFrom > 0 ? nextReq.audio.slice(sliceFrom) : nextReq.audio;
-    if (nextReq.speechEnd > cut && remainder.length > 0) {
+    const nextReq = requestFrom(queued && queued.speechEnd > cut ? queued : req, cut);
+    if (nextReq.speechEnd > cut && nextReq.audio.length > 0) {
       const p2 = createPart(p.segId, cut);
       p2.requestedSpeechEnd = nextReq.speechEnd;
       p2.final = nextReq.final;
-      p2.pending = {
-        audio: remainder,
-        start: cut,
-        end: nextReq.end,
-        speechEnd: nextReq.speechEnd,
-        final: nextReq.final,
-      };
+      p2.pending = nextReq;
       const idx = m.parts.indexOf(p);
       m.parts.splice(idx + 1, 0, p2);
       p.split = { at: cut, next: p2 };
@@ -380,26 +360,16 @@ export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): Attach
       }
       // Follow any edit/Send split chain so new audio lands in the live tail of this part.
       while (p.split) p = p.split.next;
-      const sliceFrom = Math.max(0, p.start - ev.start);
-      const audio = sliceFrom > 0 ? ev.audio.slice(sliceFrom) : ev.audio;
-      if (audio.length === 0 || ev.speechEnd <= p.requestedSpeechEnd) {
-        if (ev.final) p.final = true;
-        return;
-      }
-      p.requestedSpeechEnd = ev.speechEnd;
       if (ev.final) p.final = true;
-      p.pending = {
-        audio,
-        start: p.start,
-        end: ev.end,
-        speechEnd: ev.speechEnd,
-        final: p.final,
-      };
+      const req = requestFrom(ev, p.start);
+      if (req.audio.length === 0 || ev.speechEnd <= p.requestedSpeechEnd) return;
+      p.requestedSpeechEnd = ev.speechEnd;
+      p.pending = { audio: req.audio, start: req.start, end: ev.end, speechEnd: ev.speechEnd, speech: req.speech, final: p.final };
       void work(me);
       return;
     }
     // close
-    const m = me.bySegmentPart.get(ev.part) ?? me.messages.find((other) => !other.closed);
+    const m = me.bySegmentPart.get(ev.part); // the segmenter always requests a part before it closes it
     if (!m) return;
     m.closed = true;
     trySend(me, m);
@@ -418,7 +388,7 @@ export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): Attach
         me.running = { message: m, part: p, req };
         let text: string;
         try {
-          text = await deps.transcribe(req.audio);
+          text = await deps.transcribe(shortenSilences(req.audio, req.start, req.speech));
         } catch {
           if (run !== me) break; // Live was stopped since: drop it
           me.running = null;

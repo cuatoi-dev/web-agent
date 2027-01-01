@@ -68,6 +68,8 @@ export interface LiveRequest {
   start: number;
   end: number;
   speechEnd: number;
+  /** Voiced spans as [start, end] samples in the original sound. */
+  speech: Array<[number, number]>;
   final: boolean;
 }
 

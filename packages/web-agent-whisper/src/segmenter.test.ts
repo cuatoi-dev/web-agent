@@ -133,6 +133,30 @@ describe("createSegmenter", () => {
     expect(reqs(e)[1].start).toBeGreaterThan(reqs(e)[0].end);
   });
 
+  it("gives the voiced spans: a gap of 500 ms or less joins two spans, a longer one splits them", () => {
+    const joined = run([[1000, S], [400, Q], [1000, S], [2500, Q]]); // 13 silent frames: a gap of 416 ms
+    expect(reqs(joined)).toHaveLength(1);
+    expect(reqs(joined)[0].speech).toEqual([[0, (31 + 13 + 31) * 512]]);
+    const split = reqs(run([[1000, S], [1500, Q], [1000, S], [600, Q]]));
+    expect(split).toHaveLength(2);
+    expect(split[0].speech).toEqual([[0, 31 * 512]]);
+    expect(split[1].speech).toEqual([[0, 31 * 512], [(31 + 47) * 512, (31 + 47 + 31) * 512]]);
+  });
+
+  it("does not count a click as a speech span", () => {
+    const e = run([[1000, S], [1000, Q], [96, S], [2500, Q]]);
+    expect(reqs(e)).toHaveLength(1);
+    expect(reqs(e)[0].speech).toEqual([[0, 31 * 512]]);
+  });
+
+  it("cuts the spans at the 28 s cut: the left ones end at the cut, the right ones start at it", () => {
+    const r = reqs(run([[40000, S], [2500, Q]]));
+    expect(r).toHaveLength(2);
+    expect(r[0].speech).toEqual([[0, r[0].end]]);
+    expect(r[1].speech[0][0]).toBe(r[1].start);
+    expect(r[1].speech[r[1].speech.length - 1][1]).toBe(r[1].speechEnd);
+  });
+
   it("sends no close before the first speech", () => {
     expect(closes(run([[30000, Q]]))).toHaveLength(0);
   });
@@ -181,6 +205,24 @@ describe("createSegmenter on random plans", () => {
       const r = reqs(e);
 
       for (const x of r) expect(x.audio.length, label).toBeLessThanOrEqual(MAX_PART);
+
+      // The spans lie inside the request, in order, and are more than 500 ms apart.
+      for (const x of r) {
+        for (let i = 0; i < x.speech.length; i += 1) {
+          const [s, end] = x.speech[i];
+          expect(s, label).toBeGreaterThanOrEqual(x.start);
+          expect(end, label).toBeLessThanOrEqual(x.end);
+          expect(end, label).toBeGreaterThan(s);
+          if (i > 0) expect(s - x.speech[i - 1][1], label).toBeGreaterThan(8000);
+        }
+      }
+
+      // The segmenter requests every part before it closes it (Live relies on this).
+      const requested = new Set<number>();
+      for (const ev of e) {
+        if (ev.type === "request") requested.add(ev.part);
+        if (ev.type === "close") expect(requested.has(ev.part), `${label}: close of part ${ev.part}`).toBe(true);
+      }
 
       // Every run of 6 or more voiced frames is inside the requests.
       for (let f = 0; f < flags.length; ) {
