@@ -1,4 +1,5 @@
-import type { WhisperEngine, WhisperEngineError, WorkerLike, WorkerResponse } from "./types.js";
+import type { WhisperModelSpec } from "./models-manifest.types.js";
+import type { WhisperEngine, WhisperEngineError, WorkerLike, WorkerRequest, WorkerResponse } from "./types.js";
 
 function engineError(kind: "load" | "infer", message: string): WhisperEngineError {
   return Object.assign(new Error(message), { kind });
@@ -14,6 +15,7 @@ export function createWhisperEngine(
   wasmUrl: string,
   createWorker: () => WorkerLike = defaultCreateWorker,
   language?: string,
+  model?: WhisperModelSpec,
 ): WhisperEngine {
   let worker: WorkerLike | null = null;
   let loadPromise: Promise<void> | null = null;
@@ -81,9 +83,10 @@ export function createWhisperEngine(
       loadPromise = new Promise<void>((resolve, reject) => {
         loadSettle = { resolve, reject };
       });
-      ensureWorker().postMessage(
-        language !== undefined ? { type: "load", modelUrl, wasmUrl, language } : { type: "load", modelUrl, wasmUrl },
-      );
+      const msg: WorkerRequest = { type: "load", modelUrl, wasmUrl };
+      if (language !== undefined) msg.language = language;
+      if (model) msg.model = model;
+      ensureWorker().postMessage(msg);
       return loadPromise;
     },
     isLoading: () => loading,

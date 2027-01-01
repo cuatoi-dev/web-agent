@@ -42,6 +42,7 @@ function setup(
     kokoro: () => {
       throw new Error("kokoro is not configured in this test");
     },
+    missingKokoro: () => undefined,
     player: () => {
       throw new Error("the player is not used by the system voice");
     },

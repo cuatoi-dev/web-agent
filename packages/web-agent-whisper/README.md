@@ -5,12 +5,14 @@ Voice dictation and agent speech for the web-agent chat composer.
 - **Dictation (`whisperDictation`)** — the user presses the microphone button,
   speaks, and presses it again. Whisper `base.en` (the default) turns English
   speech into text at the caret. You can copy another Whisper model, including a
-  multilingual one. Dictation never sends the message, and no audio leaves the
-  page.
+  multilingual one. With `tinyasrRuntime()`, dictation also listens in
+  Vietnamese and Chinese, and the user chooses the language on the microphone
+  button. Dictation never sends the message, and no audio leaves the page.
 - **Agent voice (`agentVoice`)** — adds a speaker button and a `say` tool that
   speaks short updates with the Kokoro model in a Web Worker, from your own web
-  server. The browser's `speechSynthesis` engine speaks when the model cannot
-  load, or when you set `kokoro: false`.
+  server, when you pass `kokoroRuntime()`. The browser's `speechSynthesis`
+  engine speaks without it, when the model cannot load, or when you set
+  `kokoro: false`.
 - **Live mode (`liveMode`)** — adds a button for a spoken conversation. It uses
   the dictation model and Silero speech detection, turns the agent voice on, and
   adds short instructions for the agent. A pause sends what the user said.
@@ -19,6 +21,14 @@ Voice dictation and agent speech for the web-agent chat composer.
 
 ```bash
 npm install @cuatoi/web-agent-core @cuatoi/web-agent-lit @cuatoi/web-agent-whisper lit-html
+```
+
+The Kokoro voice also needs the package `kokoro-js`. It is an optional peer
+dependency, so `npm install` does not add it. Add it when you use the Kokoro
+voice:
+
+```bash
+npm install kokoro-js@1.2.1
 ```
 
 The model files are not in the npm package. The `copy-assets` command downloads
@@ -60,14 +70,16 @@ Add the agent voice (speaker button and `say` tool):
 
 ```ts
 import { agentVoice } from "@cuatoi/web-agent-whisper";
+import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
 
-const voice = agentVoice({ defaultOn: false });
+const voice = agentVoice({ defaultOn: false, runtimes: [kokoroRuntime()] });
 panel.attachmentProviders = [whisperDictation({ baseUrl: "/web-agent-whisper/" }), voice.toggle];
 panel.tools = [voice.sayTool];
 ```
 
-The voice uses Kokoro by default. `agentVoice({ kokoro: false })` uses the browser's
-`speechSynthesis` engine only.
+With `kokoroRuntime()` the voice uses Kokoro. Without it, or with
+`agentVoice({ kokoro: false })`, the voice uses the browser's `speechSynthesis`
+engine only. A build without the `/kokoro` import holds no `kokoro-js` code.
 
 Add live mode, a spoken conversation with the agent. One button turns on the
 microphone, the agent voice and short instructions for the agent. A pause sends
@@ -75,9 +87,10 @@ what the user said:
 
 ```ts
 import { agentVoice, liveMode, whisperDictation } from "@cuatoi/web-agent-whisper";
+import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
 
 const dictation = whisperDictation({ baseUrl: "/web-agent-whisper/" });
-const voice = agentVoice({ defaultOn: false });
+const voice = agentVoice({ defaultOn: false, runtimes: [kokoroRuntime()] });
 panel.attachmentProviders = [dictation, voice.toggle, liveMode({ dictation, voice })];
 panel.tools = [voice.sayTool];
 ```
@@ -96,6 +109,8 @@ The page must use HTTPS or `localhost`. If it sends a Content Security Policy,
   problems.
 - [Dictation options and API](docs/dictation-options.md) — options, labels, error
   codes and exported names.
+- [Dictation and Live in several languages](docs/languages.md) — the TinyASR
+  runtime, the language menu, `words`, and your own speech engine.
 - [Agent voice](docs/agent-voice.md) — the Kokoro voice, the system voice, the
   `say` tool, the speaker button, options, errors, the licence and browser limits.
 - [Live voice conversation](docs/live-mode.md) — the button states, every option,

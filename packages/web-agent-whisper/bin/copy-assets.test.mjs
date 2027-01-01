@@ -1133,3 +1133,18 @@ test("downloadModels writes stt/tts/runtimes to index.json and copyAssets --mode
     await new Promise((r) => srv.close(r));
   }
 });
+
+test("a Kokoro model without kokoro-js stops before any download and says what to do", async () => {
+  const nf = neverFetch();
+  const dest = path.join(tmp(), "never-created");
+  await assert.rejects(
+    copyAssets({
+      dest, ortDist: fakeOrt(), cacheDir: tmp(), env: {}, offline: false, fetchFn: nf.fn,
+      resolveKokoroVoices: () => { throw new Error("Cannot find module 'kokoro-js'"); },
+    }),
+    (e) => e.message.includes('"npm install kokoro-js@1.2.1"') && e.message.includes("--no-kokoro")
+      && e.message.includes("--tts"),
+  );
+  assert.equal(nf.calls(), 0);
+  assert.equal(fs.existsSync(dest), false);
+});

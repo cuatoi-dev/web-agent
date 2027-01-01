@@ -81,6 +81,8 @@ function setup(
     getUserMedia: vi.fn(() => Promise.resolve({} as MediaStream)),
     startRecording: vi.fn(() => recording),
     createEngine: vi.fn(() => engine),
+    readManifest: () => Promise.resolve(null),
+    documentLang: () => "",
     now: () => Date.now(),
     document,
   };

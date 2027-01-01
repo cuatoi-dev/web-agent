@@ -8,16 +8,19 @@ title: Agent voice
 short update, and the user turns the voice on and off with a speaker button in
 the composer.
 
-The voice is the Kokoro model, which runs in a Web Worker in the page. The
-browser's own speech engine (the system voice) speaks when Kokoro cannot load, or
-when you set `kokoro: false`.
+The voice is the Kokoro model, which runs in a Web Worker in the page. Kokoro
+needs `kokoroRuntime()` from `@cuatoi/web-agent-whisper/kokoro` and the package
+`kokoro-js` (`npm install kokoro-js@1.2.1`). The browser's own speech engine (the
+system voice) speaks without them, when Kokoro cannot load, or when you set
+`kokoro: false`.
 
 ## Add the voice to a chat panel
 
 ```ts
 import { agentVoice } from "@cuatoi/web-agent-whisper";
+import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
 
-const voice = agentVoice({ defaultOn: false });
+const voice = agentVoice({ defaultOn: false, runtimes: [kokoroRuntime()] });
 panel.attachmentProviders = [voice.toggle];
 panel.tools = [voice.sayTool];
 ```
@@ -50,7 +53,8 @@ closes.
 | Option | Default | Meaning |
 |---|---|---|
 | `defaultOn` | `false` | State of a chat where nobody chose on or off yet. `true` loads nothing when the page opens. |
-| `kokoro` | `true` | `false` uses the system voice only. `true` or `{ baseUrl?, modelUrl?, wasmUrl?, voice? }` speaks with Kokoro. |
+| `kokoro` | `true` | `false` uses the system voice only. `true` or `{ baseUrl?, modelUrl?, wasmUrl?, voice? }` speaks with Kokoro, when `runtimes` holds `kokoroRuntime()`. |
+| `runtimes` | none | Voice engines. `[kokoroRuntime()]` from `@cuatoi/web-agent-whisper/kokoro` adds Kokoro. Without it, the system voice speaks. |
 | `lang` | the document language, then `"en-US"` | Language tag used to pick a system voice, for example `"en-US"`. System voice only. |
 | `voice` | none | Exact system voice name. An unknown name logs one warning and falls back to the language. System voice only. |
 | `rate` | `1` | Speech rate for every utterance. Also the Kokoro speed. |
@@ -83,7 +87,11 @@ finishes, the button shows `volume_up` and the agent speaks with Kokoro.
 
 ### Turn Kokoro on and off
 
-Kokoro is on unless you set `kokoro: false`:
+Kokoro needs `runtimes: [kokoroRuntime()]`. Without it, no Kokoro file is
+requested and the system voice speaks. When `models.json` has a Kokoro voice, one
+console warning names the import and the `npm install kokoro-js@1.2.1` command.
+
+With `kokoroRuntime()`, Kokoro is on unless you set `kokoro: false`:
 
 ```ts
 agentVoice({ kokoro: false }); // the system voice only, no Kokoro file is requested
@@ -261,9 +269,10 @@ stops at once.
 `kokoro-js` uses the `phonemizer` package. `phonemizer` contains eSpeak NG, which
 is licensed under the GNU General Public License, version 3 (GPL-3.0).
 
-An app that uses `agentVoice()` has this code in its build output, also when you
-set `kokoro: false`. The bundler builds the Kokoro worker and its libraries even
-when the page never loads them. Check the licence before you give the app to
+An app that imports `@cuatoi/web-agent-whisper/kokoro` has this code in its build
+output, also when you set `kokoro: false`. The bundler builds the Kokoro worker
+and its libraries even when the page never loads them. An app that does not import
+`/kokoro` has no `kokoro-js` code. Check the licence before you give the app to
 others. See `NOTICE` in the package.
 
 ## Exported names
@@ -272,6 +281,7 @@ others. See `NOTICE` in the package.
 - `AgentVoice` holds `toggle`, `sayTool`, `isOn(sessionId)` and `setOn(sessionId, on)`.
 - `AgentVoiceOptions` describes the options.
 - `AgentVoiceKokoroOptions` describes the `kokoro` object option.
+- `kokoroRuntime()`, from `@cuatoi/web-agent-whisper/kokoro`, returns the Kokoro `VoiceRuntime` for the `runtimes` option. Only its `id`, `"kokoro"`, is public.
 - `AgentVoiceLabels` describes the button strings.
 - `AgentVoiceErrorInfo` is the object that `onError` receives.
 - `AgentVoiceErrorCode` is `"speech-failed"`, `"timeout"`, or `"voice-load"`.

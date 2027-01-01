@@ -164,6 +164,15 @@ export interface CacheStorageLike {
   delete(name: string): Promise<boolean>;
 }
 
+/**
+ * The browser cache that holds a file. `perFile` false: the cache holds one file (Kokoro: one model at a time).
+ * true: one copy of each address (TinyASR: the engine and each model).
+ */
+export interface CacheSlot {
+  name: string;
+  perFile: boolean;
+}
+
 /** What cachedFetch needs. `caches` and `digest` are null outside a secure context. */
 export interface CachedFetchDeps {
   fetch(input: string, init?: RequestInit): Promise<Response>;

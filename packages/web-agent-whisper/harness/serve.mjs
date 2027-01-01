@@ -18,6 +18,10 @@ const kokoroStall = process.env.WHISPER_HARNESS_KOKORO_STALL === "1";
 const distDir = path.resolve(here, process.env.WHISPER_HARNESS_DIST ?? "dist");
 // Cache-Control max-age in seconds on every /web-agent-whisper/ file. Unset = no header.
 const maxAge = process.env.WHISPER_HARNESS_MAX_AGE;
+// The Content Security Policy of docs/dictation-setup.md on every response (the policy proof).
+const csp = process.env.WHISPER_HARNESS_CSP === "1"
+  ? "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+  : null;
 const require = createRequire(import.meta.url);
 
 const MIME = {
@@ -82,6 +86,7 @@ http.createServer((req, res) => {
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
   }
+  if (csp) res.setHeader("Content-Security-Policy", csp);
   const www = path.join(here, "www");
   if (p === "/") {
     res.writeHead(200, { "Content-Type": "text/html", "Content-Length": Buffer.byteLength(PAGE) });
@@ -107,4 +112,4 @@ http.createServer((req, res) => {
     const f = inside(distDir, p.slice(1));
     if (f) send(res, 200, f); else { res.writeHead(404); res.end(); }
   }
-}).listen(port, "0.0.0.0", () => console.log(`whisper harness on :${port} isolated=${isolated} kokoroRate=${kokoroRate} stall=${kokoroStall}`));
+}).listen(port, "0.0.0.0", () => console.log(`whisper harness on :${port} isolated=${isolated} csp=${csp !== null} kokoroRate=${kokoroRate} stall=${kokoroStall}`));

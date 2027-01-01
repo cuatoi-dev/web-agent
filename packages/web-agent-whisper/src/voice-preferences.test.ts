@@ -45,6 +45,7 @@ function loadPage(store: SessionStore, defaultOn = false) {
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "https://shop.test/",
     kokoro: engines,
+    missingKokoro: () => undefined,
     player: () => { throw new Error("nothing is played here"); },
   });
   const session = createAgentSession({

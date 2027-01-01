@@ -1,7 +1,5 @@
-import type { CacheLike, CachedFetchDeps } from "./kokoro.types.js";
+import type { CacheLike, CachedFetchDeps, CacheSlot } from "./kokoro.types.js";
 
-/** The browser cache of the Kokoro model. It holds at most one model. */
-export const MODEL_CACHE = "web-agent-whisper-kokoro";
 /** While bytes arrive, at most one progress report per this many milliseconds. */
 export const PROGRESS_EVERY_MS = 250;
 
@@ -15,10 +13,10 @@ function fileName(url: string): string {
   return url.slice(url.lastIndexOf("/") + 1);
 }
 
-async function openCache(deps: CachedFetchDeps): Promise<CacheLike | null> {
+async function openCache(deps: CachedFetchDeps, name: string): Promise<CacheLike | null> {
   if (!deps.caches) return null;
   try {
-    return await deps.caches.open(MODEL_CACHE);
+    return await deps.caches.open(name);
   } catch {
     return null; // a private window or a blocked storage: go on without the cache
   }
@@ -66,11 +64,16 @@ async function readAll(
   return out;
 }
 
-/** Deletes every other entry, then stores this one. A failure (private window, no space) is ignored. */
-async function store(cache: CacheLike, key: string, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
+/**
+ * Deletes the entries this one replaces, then stores it: every other entry, or with `perFile` only the older
+ * copies of the same address. A failure (private window, no space) is ignored.
+ */
+async function store(
+  cache: CacheLike, url: string, key: string, bytes: Uint8Array<ArrayBuffer>, perFile: boolean,
+): Promise<void> {
   try {
     for (const old of await cache.keys()) {
-      if (old.url !== key) await cache.delete(old);
+      if (old.url !== key && (!perFile || old.url.startsWith(`${url}?v=`))) await cache.delete(old);
     }
     await cache.put(key, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }));
   } catch {
@@ -79,7 +82,7 @@ async function store(cache: CacheLike, key: string, bytes: Uint8Array<ArrayBuffe
 }
 
 /**
- * The model file, from the browser cache "web-agent-whisper-kokoro" or from our own server. The key is
+ * A model file, from the browser cache `slot.name` or from our own server. The key is
  * `url + "?v=" + sha256`, so a new sha256 in models.json loads the new file. A download is checked
  * against `sha256` (when crypto.subtle exists) before it is stored; a damaged file is never stored.
  */
@@ -88,9 +91,10 @@ export async function cachedFetch(
   sha256: string,
   deps: CachedFetchDeps,
   onBytes: (loaded: number, total: number) => void,
+  slot: CacheSlot,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const key = `${url}?v=${sha256}`;
-  const cache = await openCache(deps);
+  const cache = await openCache(deps, slot.name);
   if (cache) {
     const hit = await cache.match(key).catch(() => undefined);
     if (hit) {
@@ -109,6 +113,6 @@ export async function cachedFetch(
     const actual = await deps.digest(bytes);
     if (actual !== sha256) throw new Error(`${fileName(url)} is damaged: its sha256 is ${actual}, not ${sha256}`);
   }
-  if (cache) await store(cache, key, bytes);
+  if (cache) await store(cache, url, key, bytes, slot.perFile);
   return bytes;
 }

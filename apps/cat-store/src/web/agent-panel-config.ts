@@ -20,6 +20,7 @@ import { openApiToolProviders } from "@cuatoi/web-agent-openapi";
 import { memorySkills, vfsTools, type VfsBackend, type VfsEntry, type VfsFile } from "@cuatoi/web-agent-vfs";
 import { filesScreen } from "@cuatoi/web-agent-vfs/lit";
 import { agentVoice, liveMode, whisperDictation } from "@cuatoi/web-agent-whisper";
+import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
 
 const PROMO_CONTENT =
   "# Special Store Promotion\n\n" +
@@ -212,7 +213,7 @@ function buildPanelProps(
   // One voice instance per panel so the bubble and Agent page keep separate state.
   // Leave `lang` unset so the document language decides. Kokoro is the default
   // voice and uses the same relative base as dictation.
-  const voice = agentVoice({ defaultOn: false, kokoro: { baseUrl: "web-agent-whisper/" } });
+  const voice = agentVoice({ defaultOn: false, kokoro: { baseUrl: "web-agent-whisper/" }, runtimes: [kokoroRuntime()] });
   const dictation = whisperDictation({ baseUrl: "web-agent-whisper/" });
   // The Live button: one press starts a spoken conversation (microphone, agent voice, instructions).
   panel.attachmentProviders = [dictation, voice.toggle, liveMode({ dictation, voice })];

@@ -1,31 +1,8 @@
 import { overallPercent } from "./audio-utils.js";
 import { buildCurrencyBadWords } from "./currency.js";
-import type {
-  AsrCallOptions, AsrPipeline, ModelsManifest, TransformersLib, WhisperDtype, WorkerRequest, WorkerResponse,
-} from "./types.js";
-
-const VALID_DTYPES = new Set<string>(["fp32", "fp16", "q8", "int8", "uint8", "q4", "q4f16"]);
-
-export function parseModelsManifest(raw: unknown): ModelsManifest | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as {
-    version?: unknown;
-    whisper?: { dir?: unknown; dtype?: unknown; multilingual?: unknown };
-    vad?: { file?: unknown };
-  };
-  if (r.version !== 1) return null;
-  const w = r.whisper;
-  if (!w || typeof w.dir !== "string" || w.dir.length === 0) return null;
-  if (w.dir.startsWith("/") || w.dir.split("/").includes("..")) return null;
-  if (typeof w.dtype !== "string" || !VALID_DTYPES.has(w.dtype)) return null;
-  if (typeof w.multilingual !== "boolean") return null;
-  if (!r.vad || typeof r.vad.file !== "string" || r.vad.file.length === 0) return null;
-  return {
-    version: 1,
-    whisper: { dir: w.dir, dtype: w.dtype as WhisperDtype, multilingual: w.multilingual },
-    vad: { file: r.vad.file },
-  };
-}
+import { parseModelsManifest } from "./models-manifest.js";
+import type { WhisperModelSpec } from "./models-manifest.types.js";
+import type { AsrCallOptions, AsrPipeline, TransformersLib, WorkerRequest, WorkerResponse } from "./types.js";
 
 /** Builds the worker's message handler. `loadLib` is the only seam to Transformers.js. */
 export function createWorkerHandler(
@@ -35,7 +12,7 @@ export function createWorkerHandler(
 ): (msg: WorkerRequest) => Promise<void> {
   let asrPromise: Promise<AsrPipeline> | null = null;
   let badWords: number[][] = [];
-  let meta: ModelsManifest | null = null;
+  let meta: WhisperModelSpec | null = null;
   let requestedLanguage: string | undefined;
   let warnedLanguage = false;
   let loggedManifestError = false;
@@ -50,7 +27,7 @@ export function createWorkerHandler(
     return new Error("models.json is missing or invalid; run web-agent-whisper copy-assets");
   }
 
-  async function readManifest(modelUrl: string): Promise<ModelsManifest> {
+  async function readManifest(modelUrl: string): Promise<WhisperModelSpec> {
     let res: Response;
     try {
       res = await fetchFn(`${modelUrl}models.json`, { cache: "no-store" });
@@ -65,19 +42,21 @@ export function createWorkerHandler(
       throw manifestError();
     }
     const parsed = parseModelsManifest(raw);
-    if (!parsed) throw manifestError();
-    return parsed;
+    if (!parsed?.whisper) throw manifestError();
+    return parsed.whisper;
   }
 
-  async function load(modelUrl: string, wasmUrl: string, language?: string): Promise<AsrPipeline> {
-    const parsed = await readManifest(modelUrl);
-    meta = parsed;
+  async function load(
+    modelUrl: string, wasmUrl: string, language?: string, model?: WhisperModelSpec,
+  ): Promise<AsrPipeline> {
+    const whisper = model ?? await readManifest(modelUrl); // the page has read models.json already when it names the model
+    meta = whisper;
     requestedLanguage = language;
-    if (!parsed.whisper.multilingual && language && !/^(en|english)([-_]|$)/i.test(language.trim())) {
+    if (!whisper.multilingual && language && !/^(en|english)([-_]|$)/i.test(language.trim())) {
       if (!warnedLanguage) {
         warnedLanguage = true;
         console.warn(
-          `[web-agent-whisper] language "${language}" ignored for English-only model "${parsed.whisper.dir}"`,
+          `[web-agent-whisper] language "${language}" ignored for English-only model "${whisper.dir}"`,
         );
       }
     }
@@ -96,9 +75,9 @@ export function createWorkerHandler(
     }
     const files = new Map<string, { loaded: number; total: number }>();
     let lastPct = -1;
-    const asr = await pipeline("automatic-speech-recognition", parsed.whisper.dir, {
+    const asr = await pipeline("automatic-speech-recognition", whisper.dir, {
       device: "wasm",
-      dtype: { encoder_model: parsed.whisper.dtype, decoder_model_merged: parsed.whisper.dtype },
+      dtype: { encoder_model: whisper.dtype, decoder_model_merged: whisper.dtype },
       progress_callback: (p) => {
         if (p.status !== "progress" || !p.file) return;
         files.set(p.file, { loaded: p.loaded ?? 0, total: p.total ?? 0 });
@@ -117,7 +96,7 @@ export function createWorkerHandler(
     if (msg.type === "load") {
       if (!asrPromise) {
         meta = null;
-        asrPromise = load(msg.modelUrl, msg.wasmUrl, msg.language);
+        asrPromise = load(msg.modelUrl, msg.wasmUrl, msg.language, msg.model);
         asrPromise.then(
           () => post({ type: "ready" }),
           (e: unknown) => {
@@ -144,7 +123,7 @@ export function createWorkerHandler(
     }
     try {
       const opts: AsrCallOptions = { chunk_length_s: 30, stride_length_s: 5, bad_words_ids: badWords };
-      if (meta?.whisper.multilingual) {
+      if (meta?.multilingual) {
         opts.language = requestedLanguage ?? "en";
         opts.task = "transcribe";
       }

@@ -29,6 +29,7 @@ pause.
 | [Agent voice](./agent-voice.md) | The `say` tool, the speaker button, the Kokoro voice, the system voice, every option and the exported names |
 | [Live voice conversation](./live-mode.md) | One button for a spoken conversation: setup, button states, every option, the pause send, stop cases, headphones, privacy and common problems |
 | [Dictation options and API](./dictation-options.md) | Every option, label and error code, what each state looks like, and the exported names |
+| [Dictation and Live in several languages](./languages.md) | The TinyASR runtime, the language menu on the microphone, `words`, the console messages and your own speech engine |
 
 ## Related packages
 

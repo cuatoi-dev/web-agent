@@ -3,9 +3,13 @@ import { cleanTranscript, folderUrl, formatElapsed, isSilent } from "./audio-uti
 import { DEFAULT_WHISPER_LABELS } from "./labels.js";
 import { createSlot, PROVIDER_ID } from "./slot-view.js";
 import { dictationLinks } from "./links.js";
+import { createSpeechSelector } from "./speech-choice.js";
+import { createSpeechEngines } from "./speech-engines.js";
+import { badgeOf, findLanguage, languageName } from "./speech-languages.js";
+import type { SpeechEngines } from "./speech.types.js";
 import type {
   DictationDeps, DictationPhase, Recording, WhisperDictationErrorCode, WhisperDictationLabels,
-  WhisperDictationOptions, WhisperEngine,
+  WhisperDictationOptions,
 } from "./types.js";
 
 const TICK_MS = 250;
@@ -16,6 +20,16 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
   const modelUrl = folderUrl(options.modelUrl ?? base + "models/", deps.document.baseURI);
   const wasmUrl = folderUrl(options.wasmUrl ?? base + "ort/", deps.document.baseURI);
   const maxMs = (options.maxSeconds ?? 120) * 1000;
+  const speech = createSpeechSelector({
+    modelUrl,
+    wasmUrl,
+    language: options.language,
+    words: options.words ?? [],
+    languages: options.languages,
+    runtimes: options.runtimes ?? [],
+    readManifest: deps.readManifest,
+    documentLang: deps.documentLang,
+  });
 
   // support check (state 7). Order: HTTPS, then mic API, then WebAssembly.
   const unsupported: string | null = !deps.isSecureContext() ? labels.needsHttps
@@ -30,13 +44,14 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
   let startedAt = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
   let kept: Float32Array | null = null; // the recording kept for Retry
-  let engine: WhisperEngine | null = null;
+  let engine: SpeechEngines | null = null;
   let unProgress: (() => void) | null = null;
   let api: ComposerApi | null = null;
   const listeners = new Set<() => void>();
   let blocked = false; // Live is on: the dictation button is disabled
   let retryOverride: (() => void) | null = null; // Live's load error: Retry starts Live again
   let startPromise: Promise<void> | null = null; // the last start(), for finishRecording()
+  let chat = 0; // counts chat changes: a recording belongs to the chat in which it was spoken
 
   const slot = createSlot(deps.document, labels, () => onRetryPressed());
 
@@ -70,14 +85,18 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     notify();
   }
 
-  function getEngine(): WhisperEngine {
+  function getEngine(): SpeechEngines {
     if (!engine) {
-      engine = options.language !== undefined
-        ? deps.createEngine(modelUrl, wasmUrl, options.language)
-        : deps.createEngine(modelUrl, wasmUrl);
+      engine = createSpeechEngines(() => speech.choose(), deps.createEngine);
       unProgress = engine.onProgress(() => notify());
     }
     return engine;
+  }
+
+  /** The badge of the listening language; none with fewer than 2 languages. */
+  function badge(): { badge: string; badgeLabel: string } | Record<string, never> {
+    const code = speech.languages().length > 0 ? speech.current() : undefined;
+    return code === undefined ? {} : { badge: badgeOf(code), badgeLabel: languageName(code) };
   }
 
   function stopTimer(): void { if (timer) clearInterval(timer); timer = null; }
@@ -97,6 +116,7 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     error = null;
     retryOverride = null;
     starting = true;
+    const mine = chat;
     notify();
     let stream: MediaStream;
     try {
@@ -110,6 +130,12 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     }
     starting = false;
     rec = deps.startRecording(stream);
+    if (chat !== mine) { // the chat changed while the microphone opened: this recording is not for the new chat
+      rec.discard();
+      rec = null;
+      notify();
+      return;
+    }
     phase = "listening";
     startedAt = deps.now();
     timer = setInterval(() => {
@@ -117,6 +143,7 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
       else notify();
     }, TICK_MS);
     deps.document.addEventListener("keydown", onKeyDown, true);
+    getEngine().reselect(); // the language of this chat, chosen now
     getEngine().ensureLoaded().catch(() => undefined); // talk at once; failure surfaces at transcribe
     notify();
   }
@@ -126,10 +153,12 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     stopTimer();
     deps.document.removeEventListener("keydown", onKeyDown, true);
     const r = rec;
+    const mine = chat;
     rec = null;
     phase = "transcribing";
     notify();
     const audio = await r.stop();
+    if (chat !== mine) { phase = "idle"; notify(); return; } // the chat changed: drop the recording
     if (isSilent(audio)) { showError("no-speech"); return; } // finding 6
     kept = audio;
     await transcribe(audio);
@@ -138,14 +167,17 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
   async function transcribe(audio: Float32Array): Promise<void> {
     phase = "transcribing";
     error = null;
+    const mine = chat;
     notify();
     let raw: string;
     try {
       raw = await getEngine().transcribe(audio);
     } catch {
+      if (chat !== mine) { phase = "idle"; notify(); return; }
       showError("model-load", true); // load or infer failure; recording kept (state 6)
       return;
     }
+    if (chat !== mine) { phase = "idle"; notify(); return; } // the text belongs to the old chat: do not write it here
     const text = cleanTranscript(raw);
     if (text === "") { kept = null; showError("no-speech"); return; }
     kept = null;
@@ -178,13 +210,46 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     icon: "mic",
     view(): AttachmentProviderView {
       if (unsupported) return { icon: "mic", label: labels.dictate, disabled: true, tooltip: unsupported };
-      if (phase === "listening") return { icon: "stop", label: labels.stop, tooltip: labels.stop, active: true };
-      if (phase === "transcribing" || starting)
-        return { icon: "mic", label: labels.transcribing, disabled: true, tooltip: labels.transcribing, active: true };
-      if (blocked) return { icon: "mic", label: labels.dictate, disabled: true, tooltip: labels.dictate };
-      return { icon: "mic", label: labels.dictate, tooltip: labels.dictate };
+      const b = badge();
+      if (phase === "listening") return { icon: "stop", label: labels.stop, tooltip: labels.stop, active: true, ...b };
+      if (phase === "transcribing" || starting) {
+        return { icon: "mic", label: labels.transcribing, disabled: true, tooltip: labels.transcribing, active: true, ...b };
+      }
+      if (blocked) return { icon: "mic", label: labels.dictate, disabled: true, tooltip: labels.dictate, ...b };
+      return { icon: "mic", label: labels.dictate, tooltip: labels.dictate, ...b };
     },
-    attachComposer(composer) { api = composer; },
+    attachComposer(composer) {
+      api = composer;
+      void speech.read().then(() => notify()); // models.json once, before the menu exists
+    },
+    attachPreferences(prefs) { speech.attach(prefs); },
+    onSessionChange() {
+      chat += 1;
+      if (phase === "listening") { // a recording in progress belongs to the old chat
+        stopTimer();
+        rec?.discard();
+        rec = null;
+        deps.document.removeEventListener("keydown", onKeyDown, true);
+        phase = "idle";
+      }
+      kept = null; // Retry is for the chat of the recording
+      if (error && !retryOverride) error = null;
+      getEngine().reselect(); // that chat's language at the next use
+      notify();
+    },
+    contextChoices() {
+      if (unsupported || blocked || starting || phase !== "idle") return [];
+      const langs = speech.languages();
+      const current = speech.current();
+      const checked = current === undefined ? undefined : findLanguage(langs, current);
+      return langs.map((code) => ({ id: code, label: languageName(code), badge: badgeOf(code), checked: code === checked }));
+    },
+    pickContext(id) {
+      if (unsupported || blocked || starting || phase !== "idle") return;
+      speech.set(id);
+      getEngine().reselect(); // the model loads at the next use
+      notify();
+    },
     async pick() {
       if (unsupported || starting || phase === "transcribing" || blocked) return;
       if (phase === "listening") { await stopAndTranscribe(); return; }

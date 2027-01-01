@@ -22,7 +22,7 @@ Live needs the dictation model files and the same page setup. Do the steps in
 [Getting started with dictation](./dictation-setup.md):
 
 1. Install `@cuatoi/web-agent-core`, `@cuatoi/web-agent-lit`,
-   `@cuatoi/web-agent-whisper` and `lit-html`.
+   `@cuatoi/web-agent-whisper` and `lit-html`, and `kokoro-js` for the Kokoro voice.
 2. Copy the model files with `web-agent-whisper copy-assets`.
 3. Set the two response headers in step 3 of
    [Getting started with dictation](./dictation-setup.md#3-set-the-response-headers).
@@ -43,10 +43,11 @@ panel. Add `voice.sayTool` to the panel tools, so the agent can speak.
 import "@cuatoi/web-agent-lit/themes/wa-tokens.css";
 import "@cuatoi/web-agent-lit";
 import { agentVoice, liveMode, whisperDictation } from "@cuatoi/web-agent-whisper";
+import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
 
 const panel = document.createElement("agent-chat-panel");
 const dictation = whisperDictation({ baseUrl: "/web-agent-whisper/" });
-const voice = agentVoice({ defaultOn: false });
+const voice = agentVoice({ defaultOn: false, runtimes: [kokoroRuntime()] });
 panel.attachmentProviders = [dictation, voice.toggle, liveMode({ dictation, voice })];
 panel.tools = [voice.sayTool];
 document.body.append(panel);

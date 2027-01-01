@@ -1,9 +1,9 @@
+import type { SpeechEngines } from "./speech.types.js";
 import type {
   MicrophoneCapture,
   MicrophoneErrorCode,
   ResizeObserverLike,
   SpeechDetector,
-  WhisperEngine,
 } from "./types.js";
 
 // ---- live mode (internal, not exported from index.ts) ----
@@ -16,8 +16,8 @@ export interface DictationLink {
   modelUrl: string;
   /** Folder of the ONNX Runtime files, ending in "/". */
   wasmUrl: string;
-  /** Dictation's Whisper engine, created on the first call and shared with Live. */
-  engine(): WhisperEngine;
+  /** Dictation's speech engine, created on the first call and shared with Live. */
+  engine(): SpeechEngines;
   /** True while dictation opens its microphone or records. */
   isRecording(): boolean;
   /** Ends dictation's recording as its Stop button does. Resolves when its text is in the box. */

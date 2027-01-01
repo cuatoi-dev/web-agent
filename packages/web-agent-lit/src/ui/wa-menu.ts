@@ -113,6 +113,7 @@ export class WaMenu extends WaElement {
       btn.disabled = !!item.disabled;
       btn.style.display = hasChecks || item.badge ? "flex" : "block";
       btn.style.width = "100%";
+      btn.style.fontFamily = "var(--wa-font-family, inherit)"; // a button has its own font; take the theme's
       btn.style.textAlign = "left";
       btn.style.padding = "8px 16px";
       btn.style.border = "none";

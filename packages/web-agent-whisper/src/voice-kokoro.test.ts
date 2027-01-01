@@ -48,6 +48,7 @@ function setup(options: AgentVoiceOptions = { kokoro: true }, p = page(), over: 
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "https://shop.test/app/",
     kokoro: p.kokoro,
+    missingKokoro: () => undefined,
     player: () => p.player,
   });
   const ctx = (sessionId = "s1", signal = new AbortController().signal): ToolContext => ({ app: {}, signal, sessionId });

@@ -1,4 +1,4 @@
-import { parseModelsManifest } from "./worker-core.js";
+import { parseModelsManifest } from "./models-manifest.js";
 import type { VadOrtLib, VadSession, VadWorkerRequest, VadWorkerResponse } from "./types.js";
 
 const FRAME = 512;

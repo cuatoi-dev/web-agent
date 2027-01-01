@@ -4,6 +4,7 @@
 
 import type { AttachmentProvider, SessionPreferences } from "@cuatoi/web-agent-lit";
 import { agentVoice, liveMode, whisperDictation } from "@cuatoi/web-agent-whisper";
+import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
 
 const LANGUAGES = [
   { id: "en", label: "English", badge: "EN" },
@@ -42,7 +43,7 @@ function withLanguages(base: AttachmentProvider, key: string): AttachmentProvide
 export function mountContextMenuDemo(host: HTMLElement): void {
   const baseUrl = "web-agent-whisper/";
   const dictation = whisperDictation({ baseUrl });
-  const voice = agentVoice({ kokoro: { baseUrl } });
+  const voice = agentVoice({ kokoro: { baseUrl }, runtimes: [kokoroRuntime()] });
   const plain: AttachmentProvider = {
     id: "demo-language",
     label: "Language test",

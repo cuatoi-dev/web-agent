@@ -12,6 +12,10 @@ import { voiceLinks } from "./links.js";
 import { createVoiceState } from "./voice-state.js";
 import { folderUrl } from "./audio-utils.js";
 import { splitPieces, splitSentences } from "./speech-split.js";
+import {
+  BLOCKED_TEXT, SAY_DESCRIPTION, STOPPED_TEXT, TIMEOUT_TEXT, UNAVAILABLE_TEXT, VOICE_LOAD_TEXT, VOICE_OFF_PHRASE,
+  VOICE_OFF_TEXT,
+} from "./voice-texts.js";
 import type { KokoroEngine, KokoroJob, KokoroPieceError, KokoroWait, StopGate, StopReason } from "./kokoro.types.js";
 import type {
   ActiveSpeaker,
@@ -25,19 +29,9 @@ import type {
   SpeechVoiceLike,
 } from "./types.js";
 
-// The result text is written for the model. The chat shows a different line for it (see `phrase`).
-const VOICE_OFF_TEXT = "The user turned the agent voice off. Reply in text.";
-const VOICE_OFF_PHRASE = "the agent voice is off.";
-const UNAVAILABLE_TEXT = "Speech is not available on this computer.";
-const STOPPED_TEXT = "Stopped.";
-const TIMEOUT_TEXT = "Speech timed out.";
-const BLOCKED_TEXT = "Speech failed: audio is blocked.";
-const VOICE_LOAD_TEXT = "The natural voice could not load. The system voice speaks instead.";
 const DEFAULT_BASE_URL = "/web-agent-whisper/";
 const VOICE_LIST_TIMEOUT_MS = 5000;
 const MS_PER_CHAR = 150;
-const SAY_DESCRIPTION =
-  "Use say for short spoken updates to the user. It does not replace your written reply.";
 
 const SAY_INPUT_SCHEMA = z.object({ text: z.string() }).strict();
 
@@ -62,18 +56,20 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   let warnedUnknownVoice = false;
   let activeSpeaker: ActiveSpeaker | null = null;
 
-  // Kokoro unless the host sets `kokoro: false`. With `false`, deps.kokoro is never called, and every
-  // line below that reads `engine` is skipped: the system-voice code path, unchanged. `undefined` or
+  // Kokoro unless the host sets `kokoro: false` or passes no kokoroRuntime(). Then `engine` is null, and
+  // every line below that reads `engine` is skipped: the system-voice code path, unchanged. `undefined` or
   // `true` uses the default folders; an object overrides them.
   const kokoroOpts =
     options.kokoro === false ? null : options.kokoro === true || options.kokoro === undefined ? {} : options.kokoro;
   // A const, so that every closure below sees it narrowed.
   const engine: KokoroEngine | null = kokoroOpts ? kokoroEngineFor(kokoroOpts) : null;
-  function kokoroEngineFor(o: AgentVoiceKokoroOptions): KokoroEngine {
+  function kokoroEngineFor(o: AgentVoiceKokoroOptions): KokoroEngine | null {
     const base = folderUrl(o.baseUrl ?? DEFAULT_BASE_URL, deps.baseURI());
     const modelUrl = folderUrl(o.modelUrl ?? `${base}models/`, deps.baseURI());
     const wasmUrl = folderUrl(o.wasmUrl ?? `${base}ort/`, deps.baseURI());
-    return deps.kokoro(modelUrl, wasmUrl);
+    if (deps.kokoro) return deps.kokoro(modelUrl, wasmUrl);
+    deps.missingKokoro(modelUrl);
+    return null;
   }
   let joinedAttempt = 0; // the last attempt this voice started or joined
   let reportedAttempt = 0; // the last attempt this voice reported with onError("voice-load")

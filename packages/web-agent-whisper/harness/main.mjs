@@ -1,19 +1,32 @@
 import "@cuatoi/web-agent-lit";
 import { agentVoice, liveMode, whisperDictation } from "../dist/index.js";
+import { tinyasrRuntime } from "../dist/tinyasr/index.js";
+import { kokoroRuntime } from "../dist/kokoro.js";
 
 const q = new URLSearchParams(location.search);
 if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
 const errors = [];
 const voiceErrors = [];
 const labels = q.get("labels") === "fr" ? { dictate: "Dicter", stop: "Arrêter la dictée", listening: "Écoute..." } : undefined;
-// Kokoro is on by default; ?kokoro=0 uses the system voice only. ?kokoro-base=/x/ and
-// ?kokoro-voice=af_bella pass the options.
+// Kokoro is on by default; ?kokoro=0 uses the system voice only, ?kokoro-runtime=0 passes no kokoroRuntime()
+// (the console line of a missing runtime). ?kokoro-base=/x/ and ?kokoro-voice=af_bella pass the options.
 function kokoroOption() {
+  const runtimes = q.get("kokoro-runtime") === "0" ? {} : { runtimes: [kokoroRuntime()] };
   if (q.get("kokoro") === "0") return { kokoro: false };
   const o = {};
   if (q.get("kokoro-base")) o.baseUrl = q.get("kokoro-base");
   if (q.get("kokoro-voice")) o.voice = q.get("kokoro-voice");
-  return Object.keys(o).length ? { kokoro: o } : {};
+  return Object.keys(o).length ? { kokoro: o, ...runtimes } : runtimes;
+}
+// TinyASR is on; ?tinyasr=0 passes no tinyasrRuntime(). ?words=pounds,pence, ?dictation-lang=vi and ?languages=en,vi pass the options.
+function speechOptions() {
+  return {
+    ...(q.get("tinyasr") === "0" ? {} : { runtimes: [tinyasrRuntime()] }),
+    ...(q.get("words") ? { words: q.get("words").split(",") } : {}),
+    ...(q.get("dictation-lang") ? { language: q.get("dictation-lang") } : {}),
+    // The menu offers English, Chinese and Vietnamese. ?languages=all offers every language of models.json.
+    ...(q.get("languages") === "all" ? {} : { languages: q.get("languages") ? q.get("languages").split(",") : ["en", "zh", "vi"] }),
+  };
 }
 
 // ?tap=1 keeps every buffer the page plays, with its start and end time, for the live proof.
@@ -39,10 +52,13 @@ const panel = document.createElement("agent-chat-panel");
 panel.type = "mock";
 panel.model = "mock";
 panel.imageInput = false;
+// ?persist=1 keeps the chats in the browser, for the reload check.
+if (q.get("persist") === "1") panel.config = { persist: true, sessionNamespace: "whisper-harness" };
 const dictation = whisperDictation({
   ...(q.get("max") ? { maxSeconds: Number(q.get("max")) } : {}),
   ...(q.get("base") ? { baseUrl: q.get("base") } : {}),
   ...(labels ? { labels } : {}),
+  ...speechOptions(),
   onError: (e) => { errors.push(e); window.__dictationErrors = errors; },
 });
 const liveOptions = q.get("idle") ? { idleTimeoutMs: Number(q.get("idle")) } : {};
@@ -58,7 +74,7 @@ document.getElementById("app").appendChild(panel);
 // ?panels=2: a second panel with its own providers, for the "two panels" check.
 if (q.get("panels") === "2") {
   const voice2 = agentVoice({ ...kokoroOption() });
-  const dictation2 = whisperDictation({ ...(q.get("base") ? { baseUrl: q.get("base") } : {}) });
+  const dictation2 = whisperDictation({ ...(q.get("base") ? { baseUrl: q.get("base") } : {}), ...speechOptions() });
   const panel2 = document.createElement("agent-chat-panel");
   panel2.type = "mock";
   panel2.model = "mock";

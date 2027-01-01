@@ -34,8 +34,8 @@ See the [dictation guide](../../packages/web-agent-whisper/docs/dictation-setup.
 ## Agent voice
 
 Both the chat bubble and the Agent page also add
-`agentVoice({ defaultOn: false, kokoro: { baseUrl: "web-agent-whisper/" } })` from
-`@cuatoi/web-agent-whisper`. The speaker button starts off in each chat and turns
+`agentVoice({ defaultOn: false, kokoro: { baseUrl: "web-agent-whisper/" }, runtimes: [kokoroRuntime()] })`
+from `@cuatoi/web-agent-whisper`, with `kokoroRuntime()` from `@cuatoi/web-agent-whisper/kokoro`. The speaker button starts off in each chat and turns
 the `say` tool on or off for that chat. The voice is Kokoro, loaded from the same
 relative `web-agent-whisper/` folder as dictation. See the
 [agent voice guide](../../packages/web-agent-whisper/docs/agent-voice.md).

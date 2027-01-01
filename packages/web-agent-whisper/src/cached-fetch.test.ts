@@ -1,8 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { cachedFetch, MODEL_CACHE, sha256Hex } from "./cached-fetch.js";
+import { cachedFetch as cachedFetchInto, sha256Hex } from "./cached-fetch.js";
+import { KOKORO_CACHE } from "./kokoro-model.js";
+import type { CacheSlot } from "./kokoro.types.js";
 import { FakeCacheStorage, streamResponse } from "./kokoro-fakes.test-helpers.js";
 
+const MODEL_CACHE = KOKORO_CACHE.name;
 const URL_A = "https://s.test/m/kokoro-v1.0/kokoro-v1.0.onnx";
+const URL_B = "https://s.test/m/tinyasr-vi/vi.tzf.gz";
+
+/** C1-C8: the slot Kokoro uses, one model at a time. */
+function cachedFetch(
+  url: string, sha256: string, d: Parameters<typeof cachedFetchInto>[2], onBytes: Parameters<typeof cachedFetchInto>[3],
+) {
+  return cachedFetchInto(url, sha256, d, onBytes, KOKORO_CACHE);
+}
 const bytes = new Uint8Array(1000).map((_, i) => i % 251);
 
 function deps(over: Partial<Parameters<typeof cachedFetch>[2]> = {}) {
@@ -66,5 +77,18 @@ describe("cachedFetch", () => {
     await cachedFetch(URL_A, "a".repeat(64), d, onBytes);
     expect(onBytes.mock.calls.slice(0, -1).every(([, total]) => total === 0)).toBe(true);
     expect(onBytes).toHaveBeenLastCalledWith(1000, 1000);
+  });
+  it("C9 a per-file slot keeps the other files and replaces only an older copy of the same address", async () => {
+    const slot: CacheSlot = { name: "per-file", perFile: true };
+    const sha = await sha256Hex(bytes);
+    const { caches, fetch, d } = deps();
+    await cachedFetchInto(URL_A, sha, d, () => undefined, slot);
+    await cachedFetchInto(URL_B, sha, d, () => undefined, slot);
+    const other = new Uint8Array(500).fill(7);
+    fetch.mockImplementation(() => Promise.resolve(streamResponse(other)));
+    const sha2 = await sha256Hex(other);
+    await cachedFetchInto(URL_A, sha2, d, () => undefined, slot);
+    expect([...(await caches.open("per-file")).entries.keys()].sort()).toEqual([`${URL_A}?v=${sha2}`, `${URL_B}?v=${sha}`]);
+    expect((await caches.open(MODEL_CACHE)).entries.size).toBe(0); // another slot is another cache
   });
 });

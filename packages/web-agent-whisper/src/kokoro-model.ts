@@ -1,5 +1,10 @@
-import type { KokoroEntry, KokoroLibs, KokoroModelFn, KokoroModelInputs, KokoroOrtSession, KokoroTtsLike, CachedFetchDeps } from "./kokoro.types.js";
+import type {
+  CachedFetchDeps, CacheSlot, KokoroEntry, KokoroLibs, KokoroModelFn, KokoroModelInputs, KokoroOrtSession, KokoroTtsLike,
+} from "./kokoro.types.js";
 import { cachedFetch } from "./cached-fetch.js";
+
+/** The browser cache of the Kokoro model. It holds at most one model. */
+export const KOKORO_CACHE: CacheSlot = { name: "web-agent-whisper-kokoro", perFile: false };
 
 /**
  * kokoro-js 1.2.1 truncates the tokens at 512 without a message. We split earlier, at 320, so that
@@ -65,7 +70,7 @@ export async function loadKokoroModel(
   ort.env.wasm.wasmPaths = wasmPaths(wasmUrl); // set explicitly on the shared ORT copy as well
   // No numThreads: ORT takes 4 threads with the isolation headers, 1 without.
   const tokenizer = await transformers.AutoTokenizer.from_pretrained(entry.dir);
-  const bytes = await cachedFetch(`${modelUrl}${entry.dir}/${entry.file}`, entry.sha256, deps, onBytes);
+  const bytes = await cachedFetch(`${modelUrl}${entry.dir}/${entry.file}`, entry.sha256, deps, onBytes, KOKORO_CACHE);
   const session = await ort.InferenceSession.create(bytes, {
     executionProviders: ["wasm"],
     graphOptimizationLevel: "all",

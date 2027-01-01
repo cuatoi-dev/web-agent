@@ -223,16 +223,22 @@ test('the speaker stays on after a reload, and nothing loads before the first sa
   await page.locator(SPEAKER).click();
   await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn off agent voice');
 
-  const voiceFiles: string[] = [];
-  page.on('request', (r) => { if (/models\.json|kokoro/i.test(r.url())) voiceFiles.push(r.url()); });
+  // The page reads models.json once when it starts (for the microphone's languages). Nothing else of
+  // web-agent-whisper/ (models, ort, runtimes, voices) loads before the first say.
+  const whisperFiles: string[] = [];
+  page.context().on('request', (r) => { if (/\/web-agent-whisper\//.test(r.url())) whisperFiles.push(r.url()); }); // the context also sees the workers
   await openPanel(page); // loads the page again
   await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn off agent voice');
   await page.waitForTimeout(1000);
-  expect(voiceFiles).toEqual([]);
+  expect(whisperFiles.filter((u) => /models\.json/.test(u)).length).toBeLessThanOrEqual(1);
+  expect(whisperFiles.filter((u) => !/models\.json/.test(u))).toEqual([]);
+  const beforeSay = whisperFiles.length;
 
   await sendChat(page, 'Speak now.');
   await expect.poll(() => page.evaluate(() => window.__WA_FAKE_SPEECH__?.hasCurrent() ?? false)).toBe(true);
-  expect(voiceFiles.length).toBeGreaterThan(0);
+  // Positive control: the Kokoro load starts with the first say. Its worker reads models.json again (the
+  // test's route leaves Kokoro out of it, so no Kokoro file follows).
+  await expect.poll(() => whisperFiles.slice(beforeSay).some((u) => /models\.json|kokoro/i.test(u))).toBe(true);
   await page.evaluate(() => window.__WA_FAKE_SPEECH__?.endCurrent());
   await waitForTurnComplete(page);
 });

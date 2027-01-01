@@ -5,7 +5,10 @@ import { dictationLinks, voiceLinks } from "./links.js";
 import { createLiveMode } from "./live-mode.js";
 import { createDictationProvider } from "./provider.js";
 import { startRecording } from "./recorder.js";
-import { pageKokoro } from "./kokoro-engine.js";
+import { kokoroOf } from "./kokoro-link.js";
+import { warnMissingKokoro } from "./kokoro-hint.js";
+import { readPageManifest, whisperSpecOf } from "./models-manifest.js";
+import { engineFromRuntime } from "./speech-engines.js";
 import { pagePlayer } from "./audio-player.js";
 import { createSpeechDetector } from "./vad.js";
 import { createAgentVoice } from "./voice.js";
@@ -21,6 +24,7 @@ import type {
 } from "./types.js";
 
 export { DEFAULT_WHISPER_LABELS } from "./labels.js";
+export type { RuntimeContext, SttEngine, SttModel, SttRuntime, VoiceRuntime } from "./runtime.types.js";
 export type {
   WhisperDictationErrorCode,
   WhisperDictationErrorInfo,
@@ -53,7 +57,11 @@ export function whisperDictation(options: WhisperDictationOptions = {}): Whisper
     hasWasm: () => typeof WebAssembly === "object" && typeof Worker !== "undefined",
     getUserMedia: () => navigator.mediaDevices.getUserMedia({ audio: true }),
     startRecording,
-    createEngine: (modelUrl, wasmUrl, language) => createWhisperEngine(modelUrl, wasmUrl, undefined, language),
+    createEngine: (c) => (c.runtime && c.model && c.ctx
+      ? engineFromRuntime(c.runtime.createEngine(c.model, c.ctx))
+      : createWhisperEngine(c.modelUrl, c.wasmUrl, undefined, c.language, whisperSpecOf(c.model))),
+    readManifest: (modelUrl) => readPageManifest(modelUrl),
+    documentLang: () => document.documentElement.lang,
     now: () => Date.now(),
     document,
   });
@@ -72,7 +80,8 @@ export function agentVoice(options: AgentVoiceOptions = {}): AgentVoice {
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => (typeof document === "undefined" ? "" : document.baseURI),
-    kokoro: pageKokoro,
+    kokoro: kokoroOf(options.runtimes),
+    missingKokoro: (modelUrl) => void warnMissingKokoro(modelUrl),
     player: pagePlayer,
   });
 }
@@ -88,7 +97,10 @@ export function liveMode(options: LiveModeOptions): LiveModeProvider {
     voice,
     startCapture: () => startCapture(),
     createDetector: () => createSpeechDetector(dictation.modelUrl, dictation.wasmUrl),
-    loadSpeech: () => dictation.engine().ensureLoaded(),
+    loadSpeech: () => {
+      dictation.engine().reselect(); // Live reads the microphone's language when it starts
+      return dictation.engine().ensureLoaded();
+    },
     speechPercent: () => dictation.engine().percent(),
     onSpeechProgress: (listener) => dictation.engine().onProgress(listener),
     // The only call into the speech engine. Another engine replaces this line, not live-mode.ts.

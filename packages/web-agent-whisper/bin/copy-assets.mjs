@@ -69,6 +69,7 @@ function commonOptions(options) {
     rawKokoroDtype: options.kokoroDtype,
     rawKokoroVoices: options.kokoroVoices,
     kokoroVoicesDir: options.kokoroVoicesDir ?? null,
+    resolveKokoroVoices: options.resolveKokoroVoices ?? resolveKokoroVoicesDir,
     cacheDir: options.cacheDir ?? defaultCacheDir(env),
     endpoint: hfEndpoint(env),
     token: env.HF_TOKEN ?? null,
@@ -170,12 +171,28 @@ function assertUniqueFolders(resolved, hasVad) {
   }
 }
 
+/** The voices folder of the installed kokoro-js. Without the package: an error that says what to do. */
+function kokoroVoicesDirOrStop(o) {
+  if (o.kokoroVoicesDir) return o.kokoroVoicesDir;
+  try {
+    return o.resolveKokoroVoices();
+  } catch {
+    throw new Error(
+      "the Kokoro voice needs the package kokoro-js, which is not installed. "
+        + 'Install it with "npm install kokoro-js@1.2.1", or use --no-kokoro or another --tts model.',
+    );
+  }
+}
+
 async function resolveSelection(o, modelsDir) {
   const selection = buildSelection({
     stt: o.stt, tts: o.tts, runtime: o.runtime, languages: o.languages,
     whisper: o.whisper, kokoro: o.kokoro, noKokoro: o.noKokoro,
     kokoroDtype: o.rawKokoroDtype, kokoroVoices: o.rawKokoroVoices,
   }, o.manifest, o.env);
+  if (selection.ttsItems.some((i) => i.runtime === "kokoro")) {
+    o.kokoroVoicesDir = kokoroVoicesDirOrStop(o); // before any download
+  }
 
   const sttResults = [];
   for (const item of selection.sttItems) {

@@ -1,5 +1,7 @@
 import type { AttachmentProvider, CustomToolDef } from "@cuatoi/web-agent-core";
 import type { AgentVoiceKokoroOptions, AudioPlayer, KokoroEngine } from "./kokoro.types.js";
+import type { SttRuntime, VoiceRuntime } from "./runtime.types.js";
+import type { PageManifest, SpeechChoice, WhisperEngine } from "./speech.types.js";
 export type { AgentVoiceKokoroOptions };
 
 /** The `code` passed to `onError`, one per error message. */
@@ -43,8 +45,21 @@ export interface WhisperDictationOptions {
   wasmUrl?: string;
   /** Recording stops and transcribes by itself at this length. Default 120. */
   maxSeconds?: number;
-  /** Source language for multilingual models (for example "en", "fr"). Default "en". Ignored on English-only models. */
+  /**
+   * The language of a new chat, for example "vi" or "zh-Hant". With a language list in `models.json`, the user's
+   * choice on the microphone wins. Without one: the source language of a multilingual Whisper model. Default:
+   * the document language, then the first language of `models.json` ("en" for Whisper).
+   */
   language?: string;
+  /** Words the speech engine should prefer, for example product names or currencies. TinyASR uses the first 20; Whisper ignores them. */
+  words?: string[];
+  /**
+   * The languages the microphone menu offers, in this order, as far as a model with a runtime has them, for example
+   * `["en", "zh", "vi"]`. Codes match like `language`. Without this option every language is offered.
+   */
+  languages?: string[];
+  /** Speech engines for more models of `models.json`, for example `tinyasrRuntime()`. Whisper is always there. */
+  runtimes?: SttRuntime[];
   /** Replaces any of the English strings. Missing keys keep the default. */
   labels?: Partial<WhisperDictationLabels>;
   /** Called with `{ code, message }` for every error shown. */
@@ -145,9 +160,11 @@ export interface AgentVoiceOptions {
   /**
    * Speak with the Kokoro model in a worker. All files come from the host's own web server. The system
    * voice speaks only when the model cannot load. `true` uses the defaults. Default `true`; set `false`
-   * to use the system voice only.
+   * to use the system voice only. Kokoro needs `runtimes: [kokoroRuntime()]`.
    */
   kokoro?: boolean | AgentVoiceKokoroOptions;
+  /** Voice engines, for example `kokoroRuntime()` from "@cuatoi/web-agent-whisper/kokoro". Without one, the system voice speaks. */
+  runtimes?: VoiceRuntime[];
 }
 
 /** What `agentVoice()` returns. Every part shares one state. */
@@ -174,7 +191,7 @@ export type WorkerResponse =
 
 /** Page → worker messages. */
 export type WorkerRequest =
-  | { type: "load"; modelUrl: string; wasmUrl: string; language?: string }
+  | { type: "load"; modelUrl: string; wasmUrl: string; language?: string; model?: WhisperModelSpec }
   | { type: "transcribe"; id: number; audio: Float32Array };
 
 /** The part of a `Worker` the engine uses — a fake in unit tests. */
@@ -185,25 +202,7 @@ export interface WorkerLike {
   terminate(): void;
 }
 
-/** Thrown by the engine when the model or runtime fails to load. */
-export interface WhisperEngineError extends Error {
-  kind: "load" | "infer";
-}
-
-/** Page-side client of the worker. */
-export interface WhisperEngine {
-  /** Starts loading once; later calls return the same promise until it fails. */
-  ensureLoaded(): Promise<void>;
-  /** True from the first `ensureLoaded()` until "ready" or a failure. */
-  isLoading(): boolean;
-  /** Last overall load percent, 0-100. */
-  percent(): number;
-  /** Called on every progress change. Returns an unsubscribe function. */
-  onProgress(listener: (pct: number) => void): () => void;
-  /** Transcribes a COPY of `audio` (the caller keeps its array for Retry). */
-  transcribe(audio: Float32Array): Promise<string>;
-  dispose(): void;
-}
+export type { WhisperEngine, WhisperEngineError } from "./speech.types.js";
 
 /** One running recording. */
 export interface Recording {
@@ -220,14 +219,19 @@ export interface DictationDeps {
   hasWasm: () => boolean;
   getUserMedia: () => Promise<MediaStream>;
   startRecording: (stream: MediaStream) => Recording;
-  createEngine: (modelUrl: string, wasmUrl: string, language?: string) => WhisperEngine;
+  /** The engine for one model and language. `choice.model` null: today's Whisper engine, which reads models.json itself. */
+  createEngine: (choice: SpeechChoice) => WhisperEngine;
+  /** `<modelUrl>models.json`, read once per page; null when it is missing or not valid. */
+  readManifest: (modelUrl: string) => Promise<PageManifest | null>;
+  /** The document language, for example "vi-VN"; "" when unset. */
+  documentLang: () => string;
   now: () => number;
   document: Document;
 }
 
-import type { WhisperDtype } from "./models-manifest.types.js";
+import type { WhisperDtype, WhisperModelSpec } from "./models-manifest.types.js";
 export type {
-  ModelFileRef, ModelListEntry, ModelRuntime, ModelsManifest, RuntimeEngineEntry,
+  ModelFileRef, ModelListEntry, ModelRuntime, ModelsManifest, RuntimeEngineEntry, WhisperModelSpec,
 } from "./models-manifest.types.js";
 export type { WhisperDtype };
 
@@ -333,8 +337,10 @@ export interface AgentVoiceDeps {
   clearTimeout(id: ReturnType<typeof setTimeout>): void;
   /** The page's base address, to make the Kokoro folders absolute. Called only with `kokoro`. */
   baseURI(): string;
-  /** The page-wide Kokoro engine for this pair of absolute folders. Called only with `kokoro`. */
-  kokoro(modelUrl: string, wasmUrl: string): KokoroEngine;
+  /** The page-wide Kokoro engine for this pair of absolute folders; null without `kokoroRuntime()`. */
+  kokoro: ((modelUrl: string, wasmUrl: string) => KokoroEngine) | null;
+  /** Kokoro is asked for and there is no runtime: one console line when `models.json` has a Kokoro model. */
+  missingKokoro(modelUrl: string): void;
   /** The page-wide audio player. */
   player(): AudioPlayer;
 }
@@ -356,138 +362,11 @@ export interface ActiveSpeaker {
   stop(reason: SpeakerStopReason): void;
 }
 
-// ---- speech detection, segments and microphone capture (internal, not exported from index.ts) ----
-
-/** One 512-sample (32 ms) 16 kHz frame with its Silero speech score. */
-export interface SpeechFrame {
-  samples: Float32Array;
-  score: number;
-}
-
-/** Segmenter thresholds, in milliseconds. */
-export interface SegmenterSettings {
-  pauseMs: number; // default 500
-  sendAfterMs: number; // default 2000 (raised to pauseMs if smaller)
-}
-
-/** One event from the segmenter. Sample offsets are at 16 kHz from the stream start. */
-export type SegmentEvent =
-  | { type: "hearing" }
-  | {
-      type: "request";
-      part: number;
-      start: number;
-      end: number;
-      speechEnd: number;
-      audio: Float32Array;
-      /** Voiced spans as [start, end] samples; voiced frames with a gap of 500 ms or less are merged. */
-      speech: Array<[number, number]>;
-      final: boolean;
-    }
-  | { type: "close"; part: number };
-
-/** Processes one frame. Events go to the `emit` callback passed to `createSegmenter`. */
-export type Segmenter = (audio: Float32Array, score: number) => void;
-
-/** Microphone error codes; the same strings dictation uses. */
-export type MicrophoneErrorCode = "mic-blocked" | "no-mic";
-
-/** Thrown or reported by the microphone capture. */
-export interface MicrophoneError extends Error {
-  code: MicrophoneErrorCode;
-}
-
-/** Page -> speech detection worker. */
-export type VadWorkerRequest =
-  | { type: "load"; modelUrl: string; wasmUrl: string }
-  | { type: "audio"; samples: Float32Array; sampleRate: number };
-
-/** Speech detection worker -> page. */
-export type VadWorkerResponse =
-  | { type: "ready" }
-  | { type: "frame"; samples: Float32Array; score: number }
-  | { type: "error"; message: string };
-
-/** The part of a `Worker` the speech detector uses — a fake in unit tests. */
-export interface VadWorkerLike {
-  postMessage(message: VadWorkerRequest, transfer?: Transferable[]): void;
-  onmessage: ((ev: MessageEvent<VadWorkerResponse>) => void) | null;
-  onerror: ((ev: ErrorEvent) => void) | null;
-  terminate(): void;
-}
-
-/** The ORT slice the detection worker uses — a fake in unit tests. */
-export interface VadOrtLib {
-  env: { wasm: { numThreads?: number; wasmPaths?: string | { mjs?: string; wasm?: string } } };
-  Tensor: new (
-    type: "float32" | "int64",
-    data: Float32Array | BigInt64Array,
-    dims: readonly number[],
-  ) => unknown;
-  InferenceSession: {
-    create(
-      uri: string,
-      options: { executionProviders: string[]; graphOptimizationLevel: string },
-    ): Promise<VadSession>;
-  };
-}
-
-/** One loaded Silero session. */
-export interface VadSession {
-  run(feeds: Record<string, unknown>): Promise<{ output: { data: Float32Array }; stateN: unknown }>;
-  release(): Promise<void>;
-}
-
-/** The page-side speech detector client. */
-export interface SpeechDetector {
-  /** Starts loading once; later calls return the same promise until it fails. */
-  ensureLoaded(): Promise<void>;
-  /** Sends mono microphone samples at `sampleRate` Hz. Buffered in the worker until ready. */
-  post(samples: Float32Array, sampleRate: number): void;
-  /** Called once per 512-sample frame with its score. Returns an unsubscribe function. */
-  onFrame(listener: (frame: SpeechFrame) => void): () => void;
-  dispose(): void;
-}
-
-/** What the microphone capture needs from the browser — fakes in unit tests. */
-export interface CaptureDeps {
-  getUserMedia(constraints: MediaStreamConstraints): Promise<MediaStream>;
-  createAudioContext(): AudioContext;
-  createWorkletNode(ctx: AudioContext, name: string): AudioWorkletNode;
-  workletUrl(): string;
-}
-
-/** A running microphone capture. */
-export interface MicrophoneCapture {
-  /** The AudioContext sample rate, in Hz (the device's own rate). */
-  readonly sampleRate: number;
-  onSamples(listener: (samples: Float32Array) => void): () => void;
-  /** Called with "no-mic" when a microphone track ends (unplugged). */
-  onError(listener: (code: MicrophoneErrorCode) => void): () => void;
-  /** Stops every track and closes the AudioContext. */
-  stop(): Promise<void>;
-}
-
-/** The part the segmenter is building (internal to `segmenter.ts`). */
-export interface OpenSegment {
-  id: number;
-  start: number;
-  parts: Float32Array[];
-  voiced: number[]; // sample offsets of confirmed voiced frames
-  lastEnd: number;
-  confirmed: boolean;
-  inBurst: boolean;
-  burstVoiced: number[]; // candidate voiced frames after a pause
-  burstLastEnd: number;
-  lastRequestedSpeechEnd: number;
-}
-
-/** One audio context with the nodes that read the microphone stream (internal to `capture.ts`). */
-export interface CaptureGraph {
-  ctx: AudioContext;
-  node: AudioWorkletNode;
-  source: MediaStreamAudioSourceNode;
-}
+export type {
+  CaptureDeps, CaptureGraph, MicrophoneCapture, MicrophoneError, MicrophoneErrorCode, OpenSegment, SegmentEvent,
+  Segmenter, SegmenterSettings, SpeechDetector, SpeechFrame, VadOrtLib, VadSession, VadWorkerLike,
+  VadWorkerRequest, VadWorkerResponse,
+} from "./capture.types.js";
 
 /** The part of a ResizeObserver Live uses — a fake in unit tests. */
 export interface ResizeObserverLike {

@@ -13,6 +13,13 @@ package is tested with.
 npm install @cuatoi/web-agent-core @cuatoi/web-agent-lit @cuatoi/web-agent-whisper lit-html
 ```
 
+For the Kokoro voice, also install `kokoro-js`. It is an optional peer dependency,
+so the command above does not add it:
+
+```bash
+npm install kokoro-js@1.2.1
+```
+
 The model files are not in the npm package. You download them in step 2.
 
 ## 2. Copy the files to your web server
@@ -28,7 +35,9 @@ The command downloads the Whisper speech model and its tokenizer files from
 Hugging Face and the Silero file from GitHub. It also downloads the Kokoro
 speech model (`kokoro-v1.0`, about 326 MB) from GitHub and its three tokenizer
 and config files from Hugging Face. It copies the `af_heart` voice file from
-the installed `kokoro-js` package, so the voice needs no download. It checks
+the installed `kokoro-js` package, so the voice needs no download. Without
+`kokoro-js`, the command stops before any download and says what to do: install
+it, or pass `--no-kokoro` or another `--tts` model. It checks
 the size and sha256 hash of every file, then copies them into your folder. The
 cache folder is `.cache/web-agent/models` under your home folder. A second run
 uses the cache and makes no network request.

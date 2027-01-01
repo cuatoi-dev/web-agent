@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDictationProvider } from "./provider.js";
 import { dictationLinks } from "./links.js";
+import type { SpeechChoice } from "./speech.types.js";
 import type { DictationDeps, Recording, WhisperDictationOptions, WhisperEngine } from "./types.js";
 
 const SPEECH = (): Float32Array => new Float32Array(1600).fill(0.2);
@@ -49,6 +50,8 @@ function setup(options: WhisperDictationOptions = {}, over: Partial<DictationDep
     getUserMedia,
     startRecording: vi.fn(() => recording),
     createEngine,
+    readManifest: vi.fn(() => Promise.resolve(null)),
+    documentLang: () => "",
     now: () => Date.now(),
     document,
     ...over,
@@ -297,7 +300,9 @@ describe("dictation provider", () => {
     const run = async (opts: WhisperDictationOptions) => {
       const s = setup(opts);
       await s.provider.pick();
-      return s.createEngine.mock.calls[0];
+      await flush();
+      const [choice] = s.createEngine.mock.calls[0] as unknown as [SpeechChoice];
+      return [choice.modelUrl, choice.wasmUrl];
     };
     return Promise.all([
       run({}).then((c) => expect(c).toEqual([origin + "/web-agent-whisper/models/", origin + "/web-agent-whisper/ort/"])),
@@ -309,11 +314,13 @@ describe("dictation provider", () => {
   it("forwards options.language to createEngine", async () => {
     const s = setup({ language: "fr" });
     await s.provider.pick();
-    expect(s.createEngine).toHaveBeenCalledWith(
-      expect.stringContaining("/web-agent-whisper/models/"),
-      expect.stringContaining("/web-agent-whisper/ort/"),
-      "fr",
-    );
+    await flush();
+    expect(s.createEngine).toHaveBeenCalledWith(expect.objectContaining({
+      modelUrl: expect.stringContaining("/web-agent-whisper/models/"),
+      wasmUrl: expect.stringContaining("/web-agent-whisper/ort/"),
+      language: "fr",
+      model: null, // no models.json: today's Whisper engine
+    }));
   });
 
   it("warns and does not throw when no composer is attached", async () => {
@@ -324,6 +331,8 @@ describe("dictation provider", () => {
       getUserMedia: () => Promise.resolve({} as MediaStream),
       startRecording: () => deps.recording,
       createEngine: () => deps.engine,
+      readManifest: () => Promise.resolve(null),
+      documentLang: () => "",
       now: () => Date.now(),
       document,
     });
@@ -494,12 +503,14 @@ describe("dictation link", () => {
     expect(s.slot.getAttribute("data-state")).toBe("idle");
   });
 
-  it("engine() returns the same engine that dictation uses", async () => {
+  it("engine() returns the one engine that dictation uses", async () => {
     const s = setup();
     const link = dictationLinks.get(s.provider)!;
-    expect(link.engine()).toBe(s.engine);
+    const shared = link.engine();
     await s.provider.pick();
     await s.provider.pick();
+    await flush();
+    expect(link.engine()).toBe(shared);
     expect(s.createEngine).toHaveBeenCalledTimes(1);
   });
 });

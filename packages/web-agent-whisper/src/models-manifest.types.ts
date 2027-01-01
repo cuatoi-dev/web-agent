@@ -15,6 +15,13 @@ export interface ModelListEntry {
   options?: Record<string, unknown>;
 }
 
+/** The Whisper model the worker loads. */
+export interface WhisperModelSpec {
+  dir: string;
+  dtype: WhisperDtype;
+  multilingual: boolean;
+}
+
 export interface RuntimeEngineEntry {
   engine: string;
   sha256: string;
@@ -23,7 +30,8 @@ export interface RuntimeEngineEntry {
 /** Shape of `<modelUrl>models.json` written by `web-agent-whisper copy-assets`. */
 export interface ModelsManifest {
   version: 1;
-  whisper: { dir: string; dtype: WhisperDtype; multilingual: boolean };
+  /** Missing when `copy-assets` chose no Whisper model. */
+  whisper?: WhisperModelSpec;
   vad: { file: string };
   stt?: ModelListEntry[];
   tts?: ModelListEntry[];
