@@ -15,6 +15,17 @@ export interface SessionMeta {
   /** Highest record sequence written for this session. Absent until the first
    *  record is appended, which is why every reader uses `?? 0`. */
   lastSeq?: number;
+  /** What the user chose in this chat, for example the voice state. Plain JSON
+   *  values. Core reads and writes the object as a whole and never looks inside. */
+  preferences?: Record<string, unknown>;
+}
+
+/** The preferences of the active chat. They are stored in `SessionMeta.preferences`. */
+export interface SessionPreferences {
+  /** The value in the active chat, or `undefined` when it is not set. */
+  get(key: string): unknown;
+  /** Sets a plain JSON value in the active chat and saves it. `undefined` removes the key. */
+  set(key: string, value: unknown): void;
 }
 
 /** Which slice of a session's records to read. */

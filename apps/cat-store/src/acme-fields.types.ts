@@ -13,8 +13,19 @@ export type MaterialField = HTMLElement & {
   updateComplete?: Promise<unknown>;
 };
 
+export interface MdMenuItemInternal extends HTMLElement {
+  disabled: boolean;
+  renderRipple?: () => string;
+  menuItemController?: object;
+  updateComplete?: Promise<unknown>;
+}
+
 export interface MdMenuInternal extends HTMLElement {
   open: boolean;
+  quick: boolean;
+  positioning: "absolute" | "fixed" | "document" | "popover";
+  skipRestoreFocus: boolean;
+  defaultFocus: "none" | "first-item";
   anchor: string;
   anchorElement: HTMLElement | null;
   menuPositionController?: {

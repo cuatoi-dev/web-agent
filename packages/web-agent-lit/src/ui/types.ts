@@ -7,7 +7,11 @@ export interface WaMenuItem {
   label: string;
   disabled?: boolean;
   icon?: string;
+  /** Set: the row is a `menuitemradio` and shows a check mark while `true`.
+   *  Absent: an ordinary row. */
   checked?: boolean;
+  /** Short text at the end of the row, for example "VI". */
+  badge?: string;
 }
 
 /** `detail` of `<wa-menu>`'s `select` event. */

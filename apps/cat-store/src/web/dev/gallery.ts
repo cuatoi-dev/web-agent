@@ -48,6 +48,7 @@ function makeFakeSession(state: SessionState, todos: TodoItem[] = []): AgentSess
     clearQueue: () => {},
     clearAllSessions: async () => {},
     initPromise: Promise.resolve(),
+    preferences: { get: () => undefined, set: () => {} },
     getAttachmentProviders: () => [],
     commands: () => [],
     resolveCommand: () => undefined,

@@ -46,7 +46,7 @@ builds, so its inner node survives every re-render:
 | `<wa-icon-button>` | `icon`, `label`, `disabled` | `press` |
 | `<wa-icon>` | `name`, `label` | — |
 | `<wa-checkbox>` | `checked`, `label`, `disabled` | `checked-change` (`detail.checked`) |
-| `<wa-menu>` | `open`, `items` (`WaMenuItem[]`), `anchor-id` | `select` (`detail.id`), `request-close` |
+| `<wa-menu>` | `open`, `items` (`WaMenuItem[]`), `focusOnOpen`, `anchor-id` | `select` (`detail.id`), `request-close` |
 | `<wa-text-input>` | `value`, `placeholder`, `type`, `min`, `max`, `required`, `name`, `disabled` | `value-input` (`detail.value`) |
 | `<wa-text-area>` | `value`, `placeholder`, `disabled`, plus a `resetHeight()` method | `value-input` (`detail.value`) |
 | `<wa-progress>` | `indeterminate` | — |

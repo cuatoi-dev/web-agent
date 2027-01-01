@@ -7,6 +7,7 @@ import type {
   SessionConfig,
   AttachmentProvider,
   ComposerApi,
+  SessionPreferences,
   AgentHooks,
   CuesConfig,
   SourceEntry,
@@ -122,6 +123,10 @@ export abstract class ChatPanelFields extends Component {
   protected _providerSessionIds = new WeakMap<AttachmentProvider, string>();
   /** The single `ComposerApi` shared by every provider. */
   protected _composerApiObj?: ComposerApi;
+  /** Providers already given `attachPreferences(prefs)`. */
+  protected _preferencesAttachedProviders = new WeakSet<AttachmentProvider>();
+  /** The single `SessionPreferences` shared by every provider. */
+  protected _preferencesObj?: SessionPreferences;
   /** The provider list the current subscriptions were made from, so re-syncing
    *  an unchanged list does not tear down and rebuild them. */
   protected _subscribedProviders: AttachmentProvider[] | null = null;
@@ -140,6 +145,9 @@ export abstract class ChatPanelFields extends Component {
   protected _attachMenuFor: string | null = null;
   /** The open menu's rows, built once per open so `<wa-menu>` keeps them. */
   protected _attachMenuItems: WaMenuItem[] = [];
+  /** The button whose context menu is open. Null while the menu is closed or
+   *  shows `choices()`. The focus returns here when the menu closes. */
+  protected _attachMenuHost: HTMLElement | null = null;
   /** Prefix of this panel's attachment button ids: `wa-attach-<n>`. */
   protected readonly _attachAnchorPrefix = `wa-attach-${++attachAnchorSeq}`;
 
@@ -271,6 +279,7 @@ export abstract class ChatPanelFields extends Component {
   }, opts?: { userDisplayText?: string }): Promise<SendOutcome>;
   abstract stop(): void;
   protected abstract _appendComposerText(text: string): void;
+  protected abstract _closeSlashMenu(): void;
   protected abstract _replaceComposerEnd(previous: string, next: string): boolean;
   protected abstract _debugConfigSnapshot(): Record<string, unknown>;
   protected abstract _ensureElements(): void;

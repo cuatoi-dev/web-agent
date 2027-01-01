@@ -96,6 +96,24 @@ export const REGISTRY_STYLES = `
   font-size: var(--wa-icon-size-m);
   margin-inline-end: var(--wa-padding-m);
 }
+.wa-menu-item:has(> .wa-menu-check),
+.wa-menu-item:has(> .wa-menu-badge) {
+  align-items: center;
+  gap: var(--wa-padding-m, 8px);
+}
+.wa-menu-check {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  font-size: var(--wa-icon-size-m, 20px);
+  color: var(--wa-dropdown-item-text-color, var(--wa-text-color, #1f1f1f));
+}
+.wa-menu-badge {
+  margin-inline-start: auto;
+  color: var(--wa-label-color, #5f6368);
+  font-size: var(--wa-font-size-s, 12px);
+  font-weight: var(--wa-font-weight-bold, 700);
+}
 .wa-icon-btn svg {
   display: block;
 }

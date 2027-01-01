@@ -13,6 +13,7 @@ import type { CompactionRow } from "./controller.types.js";
 import type { SessionRuntime } from "./controller-runtime.types.js";
 import { buildUserContent, normaliseInput } from "./utils/types.js";
 import type { ContentPart } from "./types.js";
+import { activateSession } from "./controller-preferences.js";
 import { abort, notifyListeners } from "./controller-state.js";
 
 
@@ -134,7 +135,7 @@ export async function openOrCreateActiveSession(st: SessionRuntime) {
   // 'createSession')" instead of completing the in-flight init.
   const store = st.sessionStore;
   if (!store) {
-    st.activeSessionId = "default-session";
+    activateSession(st, "default-session");
     st.todoStore.reset([]);
     st.flushedJournalLength = 0;
     st.flushedSeq = 0;
@@ -172,7 +173,7 @@ export async function openOrCreateActiveSession(st: SessionRuntime) {
       st.flushedSeq = allSessions[0].lastSeq ?? 0;
     }
 
-    st.activeSessionId = sessId;
+    activateSession(st, sessId, allSessions[0]?.preferences);
     st.flushedJournalLength = loadedJournalLength;
     await refreshSessions(st);
   } catch (err) {
@@ -246,7 +247,7 @@ export async function createSession(st: SessionRuntime): Promise<void> {
     st.flushedSeq = 0;
     st.cm = new ContextManager(st.agentConfig.context);
     st.initAgent({ preserveJournal: true });
-    st.activeSessionId = sessionId;
+    activateSession(st, sessionId);
     st.scheduler.clearAll();
     st.todoStore.reset([]);
     await refreshSessions(st);
@@ -341,7 +342,7 @@ export async function switchSession(st: SessionRuntime, id: string): Promise<voi
       // The agent records each step into the manager it was built with.
       st.initAgent({ preserveJournal: true });
       st.compactionRows = compactionRowsFromJournal(st, journal);
-      st.activeSessionId = id;
+      activateSession(st, id, metas.find((m) => m.id === id)?.preferences);
     } else {
       st.turnCache.clear();
       st.cachedStateMessages = null;
@@ -351,7 +352,7 @@ export async function switchSession(st: SessionRuntime, id: string): Promise<voi
       st.compactionRows = [];
       st.cm = new ContextManager(st.agentConfig.context);
       st.initAgent({ preserveJournal: true });
-      st.activeSessionId = id;
+      activateSession(st, id);
     }
     st.scheduler.clearAll();
     // A switch drops the error of the session we left (for example
@@ -373,6 +374,7 @@ export async function deleteSession(st: SessionRuntime, id: string): Promise<voi
   if (st.sessionStore) {
     await st.sessionStore.deleteByIds([id]);
   }
+  st.editedPreferences.delete(id);
   if (st.activeSessionId === id) {
     await createSession(st);
   } else {
@@ -387,6 +389,7 @@ export async function clearAllSessions(st: SessionRuntime): Promise<void> {
     const all = await st.sessionStore.loadAllMetadata();
     if (all.length) await st.sessionStore.deleteByIds(all.map((m) => m.id));
   }
+  st.editedPreferences.clear();
   await createSession(st);
 }
 

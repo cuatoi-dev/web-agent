@@ -81,6 +81,33 @@ export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
           flex: 1;
           min-width: 0;
         }
+        /* A long press opens the button's context menu, not a text selection or the iOS callout. */
+        agent-chat-panel .composer-controls [data-attachment-provider] {
+          -webkit-touch-callout: none;
+          -webkit-user-select: none;
+          user-select: none;
+        }
+        /* The badge of a provider button (AttachmentProviderView.badge), above the progress ring. */
+        agent-chat-panel .composer-controls [data-attachment-provider][data-badge] {
+          position: relative;
+        }
+        agent-chat-panel .composer-controls [data-attachment-provider][data-badge]::before {
+          content: attr(data-badge);
+          position: absolute;
+          right: 0;
+          bottom: 0;
+          z-index: 1;
+          padding: 0 var(--wa-padding-xs, 2px);
+          border: 1px solid var(--wa-input-background-color, #ffffff);
+          border-radius: var(--wa-border-radius-m, 4px);
+          background: var(--wa-text-color, #1f1f1f);
+          color: var(--wa-input-background-color, #ffffff);
+          font-family: var(--wa-font-family, sans-serif);
+          font-size: var(--wa-font-size-xs, 10px);
+          font-weight: var(--wa-font-weight-bold, 700);
+          line-height: 1.2;
+          pointer-events: none;
+        }
         /* The progress ring of a provider button (AttachmentProviderView.progress). It is drawn on
            the button's own host, so the button keeps its size, its place in the row and its focus
            ring. The bar is the info colour, the track the border colour, 2px wide. */

@@ -81,10 +81,12 @@ export const ACME_PANEL_MD_STYLES = `
     agent-chat-panel md-menu-item {
       --md-menu-item-container-color: var(--wa-dropdown-item-background-color, transparent);
       --md-menu-item-label-text-color: var(--wa-dropdown-item-text-color, #000000);
+      --md-menu-item-leading-icon-color: var(--wa-dropdown-item-text-color, #000000);
       --md-menu-item-hover-state-layer-color: var(--wa-dropdown-item-text-color, #000000);
       --md-menu-item-pressed-state-layer-color: var(--wa-dropdown-item-text-color, #000000);
       --md-menu-item-selected-container-color: var(--wa-dropdown-item-background-color-selected, #1a73e8);
       --md-menu-item-selected-label-text-color: var(--wa-dropdown-item-text-color-selected, #ffffff);
+      --md-menu-item-selected-leading-icon-color: var(--wa-dropdown-item-text-color-selected, #ffffff);
     }
     /* The ripple is suppressed on menu rows (acme-fields.ts), so the hover
        background comes from CSS instead of the ripple's state layer. */

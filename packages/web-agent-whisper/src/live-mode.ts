@@ -212,7 +212,7 @@ export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): Attach
       sessionId: current, capture: null, detector: null, micOpen: false, unsubs: [],
       messages: [], bySegmentPart: new Map(), running: null, working: false, carriedSpoken: false,
       seen: "", dictationDone: Promise.resolve(), loadDone, resolveLoad,
-      remembered: false, picksAtStart: 0,
+
       voiced: false, hearing: false, silentSamples: 0, hearingSamples: 0, shownTime: "0:00",
       idleTimer: null, recheckTimer: null, observer: null,
     };
@@ -247,9 +247,7 @@ export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): Attach
     }
     me.capture = capture;
     me.micOpen = true;
-    me.remembered = deps.voice.isOn(me.sessionId);
-    me.picksAtStart = deps.voice.picks(me.sessionId);
-    deps.voice.setOn(me.sessionId, true); // no system voice: go on
+    deps.voice.hold(me.sessionId); // no system voice: go on
     deps.dictation.setBlocked(true);
     armIdle(me); // the idle time starts at the start of Live
     const observer = deps.createResizeObserver(() => {
@@ -424,8 +422,7 @@ export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): Attach
       me.detector?.dispose(); // stop detection
       void me.capture?.stop(); // release the microphone
       if (me.micOpen) {
-        // keep the user's speaker choice; else restore the remembered state
-        if (deps.voice.picks(me.sessionId) === me.picksAtStart) deps.voice.setOn(me.sessionId, me.remembered);
+        deps.voice.release(me.sessionId); // the user's speaker choice counts again
         deps.dictation.setBlocked(false); // enable dictation
       }
     }
@@ -461,7 +458,9 @@ export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): Attach
     },
     onSessionChange(sessionId) {
       current = sessionId;
-      if (run && sessionId !== run.sessionId) stop(); // another chat becomes active
+      if (!run) return;
+      if (run.sessionId === "") run.sessionId = sessionId; // started before the first chat was there
+      else if (sessionId !== run.sessionId) stop(); // another chat becomes active
     },
     dispose() {
       stop();

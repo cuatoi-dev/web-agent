@@ -18,6 +18,7 @@ import { mountThemeShowcaseDemo } from "./gallery-demos-theme";
 import { mountBlocksDemo } from "./gallery-demos-blocks";
 import { mountSnapshotDemo } from "./gallery-demos-snapshot";
 import { mountAgentRunDemo } from "./gallery-demos-agent-run";
+import { mountContextMenuDemo } from "./gallery-demos-context-menu";
 
 // Import host components for demos mounting the full cat-store app
 import "../router";
@@ -78,5 +79,12 @@ export const DEMO_STATES: GalleryState[] = [
     caption: "Direct createPageAgent runner demonstrating a multi-step task against the live DOM.",
     kind: "demo",
     mount: mountAgentRunDemo,
+  },
+  {
+    id: "demo-context-menu",
+    title: "Composer context menu",
+    caption: "A composer button and the Live button with a context menu, a badge and a choice saved per chat.",
+    kind: "demo",
+    mount: mountContextMenuDemo,
   },
 ];

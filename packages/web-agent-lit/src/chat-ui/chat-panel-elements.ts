@@ -4,6 +4,7 @@ import type { WaSelectDetail } from "../ui/types.js";
 import {
   type AttachmentProvider,
   type ComposerApi,
+  type SessionPreferences,
   imageAttachmentProvider,
 } from "@cuatoi/web-agent-core";
 import { ChatPanelState } from "./chat-panel-state.js";
@@ -97,7 +98,10 @@ export abstract class ChatPanelElements extends ChatPanelState {
    *  click behaviour. */
   protected _providerButton(p: AttachmentProvider): unknown {
     const v = p.view?.() ?? {};
-    const label = v.label ?? p.label;
+    // Whole characters, so a surrogate pair is never cut in half.
+    const badge = Array.from(v.badge ?? "").slice(0, 3).join("");
+    const name = v.label ?? p.label;
+    const label = badge ? `${name}, ${v.badgeLabel ?? badge}` : name;
     const disabled = v.disabled ?? false;
     const tooltip = v.tooltip;
     // 0-100, whole numbers; undefined draws no ring (and leaves the output as it was).
@@ -116,6 +120,8 @@ export abstract class ChatPanelElements extends ChatPanelState {
       else el.toggleAttribute("disabled", disabled);
       if (progress !== undefined) el.setAttribute("data-progress", progress);
       else el.removeAttribute("data-progress");
+      if (badge) el.setAttribute("data-badge", badge);
+      else el.removeAttribute("data-badge");
       return html`${el}`;
     }
     const icon = v.icon ?? p.icon;
@@ -123,6 +129,7 @@ export abstract class ChatPanelElements extends ChatPanelState {
       id=${`${this._attachAnchorPrefix}-${p.id}`}
       data-attachment-provider=${p.id}
       data-progress=${progress ?? nothing}
+      data-badge=${badge || nothing}
       .icon=${icon}
       .label=${label}
       .disabled=${disabled}
@@ -152,15 +159,36 @@ export abstract class ChatPanelElements extends ChatPanelState {
    *  user's action. */
   protected _onAttachMenuSelect(choiceId: string): void {
     const p = this._resolveProviders().find((x) => x.id === this._attachMenuFor);
+    const isContextMenu = this._attachMenuHost !== null;
     this._closeAttachMenu();
-    if (p) void p.pick(choiceId);
+    if (!p) return;
+    if (isContextMenu) p.pickContext?.(choiceId);
+    else void p.pick(choiceId);
   }
 
   protected _closeAttachMenu(): void {
     if (this._attachMenuFor === null) return;
+    const host = this._attachMenuHost;
     this._attachMenuFor = null;
     this._attachMenuItems = [];
+    this._attachMenuHost = null;
     this.requestUpdate();
+    if (host) this._focusProviderButton(host);
+  }
+
+  /** Puts the focus on a provider's button: on the element itself, or on the
+   *  control inside a `<wa-icon-button>`. */
+  private _focusProviderButton(host: HTMLElement): void {
+    const target = host.tabIndex >= 0
+      ? host
+      : host.querySelector<HTMLElement>("button, [tabindex]") ?? (host.firstElementChild as HTMLElement | null);
+    target?.focus();
+    // A click outside closes the menu on `pointerdown`. Its `mousedown` comes
+    // after that and takes the focus: to the text box, which is right, or to
+    // nothing, which would lose the user's place.
+    setTimeout(() => {
+      if (document.activeElement === document.body) target?.focus();
+    }, 0);
   }
 
   /** The one choices menu, anchored to the pressed provider's button.
@@ -173,6 +201,7 @@ export abstract class ChatPanelElements extends ChatPanelState {
     return html`<wa-menu
       anchor-id=${anchor}
       class="wa-attach-menu"
+      .focusOnOpen=${this._attachMenuHost !== null}
       .items=${this._attachMenuItems}
       .open=${this._attachMenuFor !== null}
       @select=${(e: CustomEvent<WaSelectDetail>) => { e.stopPropagation(); this._onAttachMenuSelect(e.detail.id); }}
@@ -206,6 +235,11 @@ export abstract class ChatPanelElements extends ChatPanelState {
    *  instead of being torn down and rebuilt. */
   protected _syncAttachmentProviders(): void {
     const providers = this._resolveProviders();
+    for (const p of providers) {
+      if (!p.attachPreferences || this._preferencesAttachedProviders.has(p)) continue;
+      this._preferencesAttachedProviders.add(p);
+      p.attachPreferences(this._attachPreferencesApi());
+    }
     this._notifyProviderSessions(providers);
     const prev = this._subscribedProviders;
     if (prev && prev.length === providers.length && prev.every((p, i) => p === providers[i])) {
@@ -237,6 +271,16 @@ export abstract class ChatPanelElements extends ChatPanelState {
       appendText: (text: string) => this._appendComposerText(text),
       replaceEnd: (previous: string, next: string) => this._replaceComposerEnd(previous, next),
       submit: () => this._handleSend(),
+    });
+  }
+
+  /** The one `SessionPreferences` handed to every provider. It always uses the
+   *  panel's current session, so it stays valid when the host sets another one. */
+  private _attachPreferencesApi(): SessionPreferences {
+    return (this._preferencesObj ??= {
+      // Optional: a host's own session object can predate `preferences`.
+      get: (key) => this._session?.preferences?.get(key),
+      set: (key, value) => this._session?.preferences?.set(key, value),
     });
   }
 

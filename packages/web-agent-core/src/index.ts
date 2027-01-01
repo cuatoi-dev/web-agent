@@ -14,6 +14,7 @@ export { SPEED_PRESETS, resolveModelLabel } from "./config.js";
 export { ContextManager } from "./loop/context-manager.js";
 export type { JournalEntry, AuditEntry } from "./loop/context-manager.js";
 export type { SessionStore, SessionMeta } from "./loop/session-store.js";
+export type { SessionPreferences } from "./loop/types.js";
 export { IdbSessionStore } from "./loop/session-store.js";
 export type { TurnFlushRecord } from "./loop/session-lifecycle.js";
 export type { SessionRecordRange, SessionRecordPage, TurnResult } from "./loop/types.js";

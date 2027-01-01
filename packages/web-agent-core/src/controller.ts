@@ -23,6 +23,7 @@ import {
   setTitle,
   switchSession,
 } from "./controller-sessions.js";
+import { createSessionPreferences } from "./controller-preferences.js";
 import { buildConfig, initAgent } from "./controller-config.js";
 import { compact, retryLast, send } from "./controller-turn.js";
 import {
@@ -78,6 +79,9 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     toolSourceFailures: [],
 
     activeSessionId: "",
+    preferences: {},
+    editedPreferences: new Map(),
+    waitingPreferences: undefined,
     sessionTransition: undefined,
     pendingLoad: undefined,
     sessionEpoch: 0,
@@ -415,6 +419,7 @@ export function createAgentSession(config: SessionConfig): AgentSession {
     runCommand: (entry, argument) => runCommand(st, entry, argument),
     pendingCounts: () => st.scheduler.pendingCounts(),
     todos: () => st.todoStore.items(),
+    preferences: createSessionPreferences(st),
     getAttachmentProviders: () => effectiveAttachmentProviders(st),
     availableTools: () => st.resolvedTools.map((t) => ({ ...t })),
   };

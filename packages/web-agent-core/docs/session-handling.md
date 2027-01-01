@@ -53,6 +53,7 @@ interface SessionMeta {
   messageCount: number;
   todos?: TodoItem[];     // the session's todo list, when todo tracking is on
   lastSeq?: number;       // highest record sequence written
+  preferences?: Record<string, unknown>; // what the user chose in this chat
 }
 ```
 
@@ -197,6 +198,7 @@ From `src/controller.types.ts`:
 | `commands()`, `resolveCommand(name)`, `enqueueCommand(...)`, `runCommand(entry, argument)` | Read and run slash commands. See [Slash commands](./skill.md#slash-commands). |
 | `pendingCounts()` | Counts active schedules and reminders. See [Scheduler](./scheduler.md#read-the-schedule-count). |
 | `todos()` | Returns a copy of the active session's todo list. See [Todo tracking](./todo.md). |
+| `preferences` | `get(key)` and `set(key, value)` for the active chat. The values are saved in `SessionMeta.preferences`. A new chat has none. |
 | `getAttachmentProviders()` | Returns the attachment providers from the config and from loaded tool providers. |
 | `availableTools()` | Returns the tools the agent was given for the most recent turn. See [List the tools the agent has](#list-the-tools-the-agent-has). |
 

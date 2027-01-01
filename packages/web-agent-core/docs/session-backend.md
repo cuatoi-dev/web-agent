@@ -42,7 +42,7 @@ interface SessionRecordPage {
 | `appendRecords` | After each turn — writes the turn's records, one key each |
 | `readRange` | When a session is opened or selected — read back one page at a time |
 | `truncateAfter` | After `retryLast()` rewinds a turn — deletes the records above the last good turn. A failed turn is RESUMED, so its last record is dropped and rewritten with the resumed steps; an empty completed turn is discarded and re-sent |
-| `saveMeta` | When the session title, `updatedAt`, `messageCount` or `todos` changes |
+| `saveMeta` | When the session title, `updatedAt`, `messageCount`, `todos` or `preferences` changes |
 | `loadAllMetadata` | When the history panel opens |
 | `deleteByIds` | When sessions are deleted from the history panel |
 
@@ -60,8 +60,13 @@ interface SessionMeta {
   messageCount: number;
   todos?: TodoItem[];     // the session's todo list
   lastSeq?: number;  // highest record sequence written
+  preferences?: Record<string, unknown>; // what the user chose in this chat
 }
 ```
+
+Store and return `preferences` unchanged. It holds plain JSON values, such as the
+on or off state of the agent voice. Each `saveMeta()` call for it carries the whole
+object. A backend that drops the field loses these choices when the page reloads.
 
 From `src/loop/types.ts`. Core writes `todos` with
 `saveMeta()` every time the todo list changes, and reads it back when a session

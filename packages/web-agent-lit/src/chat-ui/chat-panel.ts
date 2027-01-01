@@ -91,6 +91,7 @@ export class AgentChatPanel extends ChatPanelSuggestions {
     this._historyPopupShown = false;
     // Drops the document-level outside-click listener.
     this._closeSlashMenu();
+    this._resetContextMenu();
     try {
       getAgentCursor().clear();
     } catch { /* the cursor layer may already be gone; nothing to clean up */ }
@@ -145,7 +146,6 @@ export class AgentChatPanel extends ChatPanelSuggestions {
           id: `model:${m.id}`,
           label: m.id === activeId ? `✓ ${label}` : label,
           icon: m.icon,
-          checked: m.id === activeId,
           run: () => this._onModelPick(m),
         });
       }

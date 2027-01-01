@@ -1,4 +1,5 @@
 import type { HookHandler, UserPromptPayload, UserPromptResult } from "../hooks/user-prompt.types.js";
+import type { SessionPreferences } from "../loop/types.js";
 import type { MessagePart } from "../types.js";
 import type { ImageLimits } from "../utils/types.js";
 
@@ -137,6 +138,10 @@ export interface AttachmentProviderView {
   active?: boolean;
   /** 0-100: the binding draws a thin progress ring around the button. Undefined: no ring. */
   progress?: number;
+  /** At most 3 characters, drawn over the lower right corner of the button, e.g. "VI". */
+  badge?: string;
+  /** What a screen reader says for the badge, e.g. "Vietnamese". Default: the badge text. */
+  badgeLabel?: string;
   /** When set, mounted in the provider's slot in the composer row instead of
    *  the `<wa-icon-button>`. Same element on every call; the provider owns its
    *  look and its keyboard handling. */
@@ -169,6 +174,17 @@ export interface AttachmentProvider {
   choices?(): { id: string; label: string }[];
   /** User activated the icon, or chose `choiceId` from `choices()`. */
   pick(choiceId?: string): void | Promise<void>;
+  /** Called once when the binding mounts this provider, before the first
+   *  `onSessionChange`. The same object always reads and writes the active chat. */
+  attachPreferences?(prefs: SessionPreferences): void;
+  /**
+   * The entries of the button's context menu: right-click, the Menu key,
+   * Shift+F10, or a touch held for 500 ms. Empty or absent: the browser shows
+   * its own menu. `checked` draws the state, `badge` is shown at the end of the row.
+   */
+  contextChoices?(): { id: string; label: string; badge?: string; checked?: boolean }[];
+  /** The user chose an entry of `contextChoices()`. */
+  pickContext?(id: string): void;
   /** True while the provider holds data the next Send would contribute. */
   hasPending(): boolean;
   /**

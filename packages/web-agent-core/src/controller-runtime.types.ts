@@ -68,6 +68,13 @@ export interface SessionRuntime {
   toolSourceFailures: ToolSourceFailure[];
 
   activeSessionId: string;
+  /** Preferences of the active chat. Replaced on every change, never mutated. */
+  preferences: Record<string, unknown>;
+  /** Preferences that this page changed, per chat. They win over stored metadata,
+   *  which can be older: a save can fail, be slow, or drop the field. */
+  editedPreferences: Map<string, Record<string, unknown>>;
+  /** Changes made before the first chat was active. The first chat gets them. */
+  waitingPreferences: Record<string, unknown> | undefined;
   /** A session change that sends must await before they choose a journal. */
   sessionTransition: Promise<void> | undefined;
   /** The load a turn must not start before: the start-up load, or a reload

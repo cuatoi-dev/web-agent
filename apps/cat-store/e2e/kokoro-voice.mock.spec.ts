@@ -456,6 +456,9 @@ test.describe('Kokoro voice', () => {
     await page.locator('app-root .nav a[href="#/agent"]').click();
     await waitForAgentPageSettled(page);
     const agentSpeaker = page.locator(AGENT_SPEAKER);
+    // The choice is saved with the chat, so the Agent page opens with the speaker already on.
+    await expect(agentSpeaker).toHaveAttribute('title', 'Turn off agent voice');
+    await agentSpeaker.click();
     await expect(agentSpeaker).toHaveAttribute('title', 'Turn on agent voice');
     await agentSpeaker.click();
     await expect(agentSpeaker).toHaveAttribute('title', 'Turn off agent voice', { timeout: 60_000 });

@@ -245,6 +245,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `SessionMessage` | type |
 | `SessionMessagePart` | type |
 | `SessionMeta` | type |
+| `SessionPreferences` | type |
 | `SessionRecordPage` | type |
 | `SessionRecordRange` | type |
 | `SessionStartPayload` | type |
@@ -381,6 +382,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `getAgentCursor` | function | getAgentCursor(): AgentCursor | Returns the cursor overlay, creating it on first call. |
 | `PANEL_COMPOSER_CSS` | constant |  | The composer's own rules: the input area, the slash menu and the queued-message list. |
 | `ChatPanelComposer` | class | class ChatPanelComposer | The composer: the "/" command menu, the key handling that drives it, the send path and the queued-message list. |
+| `ChatPanelContextMenu` | class | class ChatPanelContextMenu | The context menu of composer buttons: opens on right-click, Menu key, Shift+F10, or a 500 ms long press using the shared `<wa-menu>`. |
 | `ChatPanelElements` | class | class ChatPanelElements | The panel-level plumbing every render depends on: the registry stylesheet and the slash menu (both plain elements, kept across renders), plus the attachment-provider and composer state that keeps the template-bound `<wa-*>` widgets correct. |
 | `ChatPanelFields` | class | class ChatPanelFields | Every instance field of `AgentChatPanel`, moved verbatim out of chat-panel.ts and kept in its original declaration order, so field initialisers still run in exactly the order they used to. |
 | `ChatPanelHistory` | class | class ChatPanelHistory | The session-history dropdown: its open/close lifecycle, the panel element it builds imperatively, and the row actions. |

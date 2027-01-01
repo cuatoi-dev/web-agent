@@ -34,10 +34,10 @@ export interface DictationLink {
 
 /** What Live needs from the agent voice. Registered in `links.ts`. */
 export interface VoiceLink {
-  isOn(sessionId: string): boolean;
-  setOn(sessionId: string, on: boolean): void;
-  /** How many times the user pressed the speaker button in this chat. */
-  picks(sessionId: string): number;
+  /** Turns the voice on for the time of Live. The user's saved choice does not change. */
+  hold(sessionId: string): void;
+  /** Live ended: the user's choice counts again. */
+  release(sessionId: string): void;
 }
 
 /** Live's states, in the plan's words. */
@@ -125,9 +125,7 @@ export interface LiveRun {
   /** Resolves when model loading finishes, fails (after stop), or Live stops. */
   loadDone: Promise<void>;
   resolveLoad: () => void;
-  /** The voice state before Live, and the press count then. */
-  remembered: boolean;
-  picksAtStart: number;
+
   /** The last frame was voiced (the segmenter's rule). */
   voiced: boolean;
   /** The button shows "hearing". */

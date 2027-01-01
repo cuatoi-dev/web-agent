@@ -1,3 +1,4 @@
+import { iconNode } from "./icon-svgs.js";
 import { WaElement } from "./wa-element-base.js";
 import type { WaMenuItem } from "./types.js";
 
@@ -7,19 +8,29 @@ export class WaMenu extends WaElement {
   private _attached = false;
   private _list: HTMLUListElement | null = null;
 
+  /** Opening moves the focus to the checked row, or to the first one. */
+  focusOnOpen = false;
+
   get open(): boolean { return this._open; }
   set open(v: boolean) {
+    const wasOpen = this._open;
     this._open = !!v;
     if (this.isConnected) {
       if (this._open) this.attach(); else this.detach();
     }
     if (this._inner) this.sync();
+    if (this._open && !wasOpen) this.focusChoice();
   }
   get items(): WaMenuItem[] { return this._items; }
   set items(v: WaMenuItem[]) {
     if (v === this._items) return;
     this._items = v;
-    if (this._list) this.renderItems();
+    if (!this._list) return;
+    this.renderItems();
+    if (!this._open) return;
+    // The open menu moved to another button: place it there.
+    requestAnimationFrame(this._position);
+    this.focusChoice();
   }
   connectedCallback(): void {
     super.connectedCallback();
@@ -51,13 +62,34 @@ export class WaMenu extends WaElement {
   }
   protected sync(): void { this._inner!.style.display = this._open ? "block" : "none"; }
 
+  private buttons(): HTMLButtonElement[] {
+    return Array.from(this._list?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+  }
+  private focusChoice(): void {
+    if (!this.focusOnOpen) return;
+    const buttons = this.buttons();
+    const target = buttons.find((b) => b.getAttribute("aria-checked") === "true") ?? buttons[0];
+    // The menu is placed in the next frame, so the page must not scroll to it now.
+    target?.focus({ preventScroll: true });
+  }
+
   private renderItems(): void {
+    // One row with a state gives every row the check column, so the labels line up.
+    const hasChecks = this._items.some((item) => item.checked !== undefined);
     const lis = this._items.map((item) => {
       const li = document.createElement("li");
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.setAttribute("role", "menuitem");
+      btn.setAttribute("role", item.checked === undefined ? "menuitem" : "menuitemradio");
+      if (item.checked !== undefined) btn.setAttribute("aria-checked", String(item.checked));
       btn.className = "flat wa-menu-item";
+      if (hasChecks) {
+        const check = document.createElement("span");
+        check.className = "wa-icon wa-menu-check";
+        check.setAttribute("aria-hidden", "true");
+        if (item.checked) check.append(iconNode("check"));
+        btn.append(check);
+      }
       if (item.icon) {
         const template = document.createElement("template");
         template.innerHTML = item.icon;
@@ -71,8 +103,15 @@ export class WaMenu extends WaElement {
         }
       }
       btn.append(document.createTextNode(item.label));
+      if (item.badge) {
+        const badge = document.createElement("span");
+        badge.className = "wa-menu-badge";
+        badge.setAttribute("aria-hidden", "true");
+        badge.textContent = item.badge;
+        btn.append(badge);
+      }
       btn.disabled = !!item.disabled;
-      btn.style.display = "block";
+      btn.style.display = hasChecks || item.badge ? "flex" : "block";
       btn.style.width = "100%";
       btn.style.textAlign = "left";
       btn.style.padding = "8px 16px";
@@ -109,7 +148,20 @@ export class WaMenu extends WaElement {
     this.fire("request-close");
   };
   private readonly _onKey = (e: KeyboardEvent): void => {
-    if (e.key === "Escape") this.fire("request-close");
+    if (e.key === "Escape") { this.fire("request-close"); return; }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const buttons = this.buttons();
+    const active = (this.getRootNode() as Document | ShadowRoot).activeElement;
+    const at = buttons.findIndex((b) => b === active);
+    if (at === -1) return; // the focus is not in this menu
+    e.preventDefault();
+    const last = buttons.length - 1;
+    const next =
+      e.key === "Home" ? 0
+      : e.key === "End" ? last
+      : e.key === "ArrowDown" ? (at === last ? 0 : at + 1)
+      : at === 0 ? last : at - 1;
+    buttons[next].focus();
   };
   private readonly _position = (): void => {
     if (!this._inner || !this._open) return;

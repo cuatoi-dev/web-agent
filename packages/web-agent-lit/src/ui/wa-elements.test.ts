@@ -130,7 +130,7 @@ describe("default UI elements", () => {
     expect(newSvg?.querySelector("circle")).toBeNull();
 
     el.items = [
-      { id: "a", label: "Alpha", checked: true },
+      { id: "a", label: "Alpha" },
       { id: "b", label: "Beta", disabled: true },
     ];
     const onSelect = vi.fn(); el.addEventListener("select", onSelect);
@@ -144,6 +144,54 @@ describe("default UI elements", () => {
     const first = el.querySelector("button");
     el.items = items; expect(el.querySelector("button")).toBe(first);
     el.items = [...items]; expect(el.querySelector("button")).not.toBe(first);
+  });
+  it("wa-menu shows the state and the badge of a choice", () => {
+    const el = mount<WaMenu>("wa-menu");
+    el.items = [
+      { id: "en", label: "English", checked: false },
+      { id: "vi", label: "Vietnamese", checked: true, badge: "VI" },
+    ];
+    const rows = Array.from(el.querySelectorAll("button"));
+    expect(rows.map((r) => r.getAttribute("role"))).toEqual(["menuitemradio", "menuitemradio"]);
+    expect(rows.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(rows.map((r) => r.querySelectorAll(".wa-menu-check svg").length)).toEqual([0, 1]);
+    const badge = rows[1].querySelector(".wa-menu-badge")!;
+    expect(badge.textContent).toBe("VI");
+    expect(badge.getAttribute("aria-hidden")).toBe("true");
+    expect(rows[0].querySelector(".wa-menu-badge")).toBeNull();
+  });
+  it("wa-menu draws a row without state and badge as before", () => {
+    const el = mount<WaMenu>("wa-menu"); el.items = [{ id: "a", label: "A" }];
+    const row = el.querySelector("button")!;
+    expect(row.getAttribute("role")).toBe("menuitem");
+    expect(row.hasAttribute("aria-checked")).toBe(false);
+    expect(row.children).toHaveLength(0);
+    expect(row.style.display).toBe("block");
+  });
+  it("wa-menu with focusOnOpen starts at the checked row; the arrow keys wrap and skip disabled rows", () => {
+    const el = mount<WaMenu>("wa-menu"); el.focusOnOpen = true;
+    el.items = [
+      { id: "a", label: "A", checked: false }, { id: "b", label: "B", checked: true },
+      { id: "c", label: "C", disabled: true }, { id: "d", label: "D", checked: false },
+    ];
+    el.open = true;
+    const focused = () => document.activeElement?.textContent;
+    const press = (key: string) => {
+      const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      document.activeElement!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(focused()).toBe("B");
+    const walk = ["ArrowDown", "ArrowDown", "ArrowUp", "Home", "End"].map((key) => [press(key), focused()]);
+    expect(walk).toEqual([[true, "D"], [true, "A"], [true, "D"], [true, "A"], [true, "D"]]);
+  });
+  it("wa-menu leaves the focus and the arrow keys alone when the focus is elsewhere", () => {
+    const input = document.createElement("input"); document.body.append(input); input.focus();
+    const el = mount<WaMenu>("wa-menu"); el.items = [{ id: "a", label: "A" }]; el.open = true;
+    const e = new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true });
+    input.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(input);
   });
   it("wa-menu listener balance", () => {
     const el = mount<WaMenu>("wa-menu"); el.setAttribute("anchor-id", "anc");

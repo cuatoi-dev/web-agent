@@ -90,9 +90,11 @@ describe("AgentChatPanel — model switcher host hook", () => {
     expect(items.find((i) => i.id === "model:m2")).toMatchObject({
       label: "✓ Mochi",
       icon: ICON_MOCHI,
-      checked: true,
     });
-    expect(items.find((i) => i.id === "model:m1")).toMatchObject({ icon: ICON_LEO, checked: false });
+    expect(items.find((i) => i.id === "model:m1")).toMatchObject({ icon: ICON_LEO });
+    // The mark is in the label only. A second mark would come from `checked`.
+    expect(items.every((i) => i.checked === undefined)).toBe(true);
+    expect(panel.querySelectorAll("[role=menuitemradio], .wa-menu-check")).toHaveLength(0);
   });
 
   it("D1 falls back to the option id when a label is omitted", async () => {
@@ -251,13 +253,15 @@ describe("AgentChatPanel — model switcher host hook", () => {
     expect(afterSvg?.querySelector("circle")).toBeNull();
 
     const itemsBefore = menuEl(panel).items;
-    expect(itemsBefore.find((i) => i.id === "model:m1")?.checked).toBe(true);
+    expect(itemsBefore.find((i) => i.id === "model:m1")?.label).toBe("✓ Leo");
+    expect(itemsBefore.find((i) => i.id === "model:m1")?.checked).toBeUndefined();
     panel.selectedModel = "m2";
     await panel.updateComplete;
     await openMenu(panel);
     const itemsAfter = menuEl(panel).items;
-    expect(itemsAfter.find((i) => i.id === "model:m1")?.checked).toBe(false);
-    expect(itemsAfter.find((i) => i.id === "model:m2")?.checked).toBe(true);
+    expect(itemsAfter.find((i) => i.id === "model:m1")?.label).toBe("Leo");
+    expect(itemsAfter.find((i) => i.id === "model:m2")?.label).toBe("✓ Mochi");
+    expect(itemsAfter.every((i) => i.checked === undefined)).toBe(true);
 
     const stable = menuEl(panel).items;
     panel.requestUpdate();

@@ -9,6 +9,7 @@ import type {
 import { DEFAULT_AGENT_VOICE_LABELS } from "./labels.js";
 import { enterSpeechQueue } from "./voice-queue.js";
 import { voiceLinks } from "./links.js";
+import { createVoiceState } from "./voice-state.js";
 import { folderUrl } from "./audio-utils.js";
 import { splitPieces, splitSentences } from "./speech-split.js";
 import type { KokoroEngine, KokoroJob, KokoroPieceError, KokoroWait, StopGate, StopReason } from "./kokoro.types.js";
@@ -53,11 +54,9 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   const sentenceTimeoutMs = options.sentenceTimeoutMs ?? 15000;
   const synthesis = deps.getSynthesis();
 
-  const states = new Map<string, boolean>();
-  const picks = new Map<string, number>(); // presses of the speaker button, per chat
+  const state = createVoiceState(defaultOn);
   const listeners = new Set<() => void>();
   const voiceWaiters: Array<() => void> = [];
-  let current = "";
   let usableVoice: SpeechVoiceLike | null = null;
   let voicesEverLoaded = false;
   let warnedUnknownVoice = false;
@@ -79,7 +78,6 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   let joinedAttempt = 0; // the last attempt this voice started or joined
   let reportedAttempt = 0; // the last attempt this voice reported with onError("voice-load")
   let warnedKokoroVoice = false;
-  const seen = new Set<string>(); // chats whose first activation this voice has handled
 
   function join(attempt: number): void {
     joinedAttempt = attempt;
@@ -150,22 +148,40 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   synthesis?.addEventListener("voiceschanged", onVoicesChanged);
 
   function isOn(sessionId: string): boolean {
-    return states.get(sessionId) ?? defaultOn;
+    return state.isOn(sessionId);
+  }
+
+  function stopIfOff(sessionId: string): void {
+    if (!isOn(sessionId) && activeSpeaker?.sessionId === sessionId) activeSpeaker.stop("off");
   }
 
   function setOn(sessionId: string, on: boolean): void {
     const was = isOn(sessionId);
-    states.set(sessionId, on);
-    seen.add(sessionId);
-    if (!on && activeSpeaker?.sessionId === sessionId) activeSpeaker.stop("off");
-    if (on && !was) startKokoro();
+    state.choose(sessionId, on);
+    stopIfOff(sessionId);
+    // Nothing loads for a chat that is not open.
+    if (on && !was && sessionId === state.active()) startKokoro();
+    notify();
+  }
+
+  /** Live turns the voice on for its own time. The stored choice does not change. */
+  function hold(sessionId: string): void {
+    const was = isOn(sessionId);
+    state.hold(sessionId);
+    // The voice can be on with nothing loaded yet, because opening a chat loads nothing.
+    if (!was || engine?.state() === "idle") startKokoro();
+    notify();
+  }
+
+  function release(sessionId: string): void {
+    state.release(sessionId);
+    stopIfOff(sessionId);
     notify();
   }
 
   function pick(): void {
     if (!usableVoice && !engine) return;
-    picks.set(current, (picks.get(current) ?? 0) + 1);
-    setOn(current, !isOn(current));
+    setOn(state.active(), !isOn(state.active()));
   }
 
   function waitForVoices(signal: AbortSignal): Promise<void> {
@@ -400,7 +416,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
       if (t.length === 0 || t.length > maxChars) {
         return { content: `Text must be 1-${maxChars} characters.`, isError: true };
       }
-      const sessionId = ctx.sessionId ?? current;
+      const sessionId = ctx.sessionId ?? state.active();
       if (engine) {
         if (!isOn(sessionId)) return { content: VOICE_OFF_TEXT, isError: true };
         const release = await enterSpeechQueue();
@@ -436,7 +452,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     view(): AttachmentProviderView {
       if (engine) {
         // With Kokoro the button is always enabled.
-        if (!isOn(current)) return { icon: "volume_off", label: labels.off, tooltip: labels.off };
+        if (!isOn(state.active())) return { icon: "volume_off", label: labels.off, tooltip: labels.off };
         if (engine.state() === "loading") {
           const pct = engine.percent();
           const text = labels.loading.replace("{pct}", String(pct));
@@ -452,7 +468,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
           tooltip: labels.unavailable,
         };
       }
-      if (isOn(current)) return { icon: "volume_up", label: labels.on, tooltip: labels.on };
+      if (isOn(state.active())) return { icon: "volume_up", label: labels.on, tooltip: labels.on };
       return { icon: "volume_off", label: labels.off, tooltip: labels.off };
     },
     pick,
@@ -464,12 +480,11 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
         listeners.delete(listener);
       };
     },
+    attachPreferences: (prefs) => state.attach(prefs),
+    // Opening a chat loads nothing, also when its voice is on. `say`, a press
+    // that turns the voice on, and Live start the load.
     onSessionChange(sessionId) {
-      current = sessionId;
-      if (engine && !seen.has(sessionId)) {
-        seen.add(sessionId);
-        if (isOn(sessionId)) startKokoro(); // defaultOn: the voice is on when the chat becomes active
-      }
+      state.open(sessionId);
       notify();
     },
     // Closing the session stops a sentence that is speaking and settles its
@@ -480,6 +495,6 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   };
 
   const voice: AgentVoice = { toggle, sayTool, isOn, setOn };
-  voiceLinks.set(voice, { isOn, setOn, picks: (sessionId) => picks.get(sessionId) ?? 0 });
+  voiceLinks.set(voice, { hold, release });
   return voice;
 }

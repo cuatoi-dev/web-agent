@@ -52,6 +52,8 @@ function setup(
     deferCapture?: Pending<MicrophoneCapture>;
     deferDetectorLoad?: Pending<void>;
     deferEngineLoad?: Pending<void>;
+    /** No chat is active yet. */
+    noChat?: boolean;
   } = {},
 ) {
   let progressListener: ((pct: number) => void) | null = null;
@@ -108,7 +110,7 @@ function setup(
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
   });
-  voice.toggle.onSessionChange?.("s1");
+  if (!over.noChat) voice.toggle.onSessionChange?.("s1");
 
   const track = { readyState: "live" as "live" | "ended" };
   let sampleListener: ((s: Float32Array) => void) | null = null;
@@ -180,7 +182,7 @@ function setup(
 
   const live = createLiveMode({ dictation, voice, ...options }, liveDeps);
   live.attachComposer?.(composer);
-  live.onSessionChange?.("s1");
+  if (!over.noChat) live.onSessionChange?.("s1");
   created.push(live);
 
   const btn = () => live.view?.().element as HTMLButtonElement;
@@ -388,6 +390,24 @@ describe("liveMode", () => {
     d.resolve("late");
     await flush();
     expect(s.composer.replaceEnd).not.toHaveBeenCalled();
+  });
+
+  it.each(["voice first", "live first"])("43. Live started before the first chat keeps running (%s)", async (order) => {
+    const s = setup({}, { noChat: true });
+    await s.live.pick();
+    await flush();
+    const providers = order === "voice first" ? [s.voice.toggle, s.live] : [s.live, s.voice.toggle];
+    for (const p of providers) p.onSessionChange?.("s1");
+    expect(s.live.view?.().active).toBe(true);
+    expect(s.captureStop).not.toHaveBeenCalled();
+    expect(s.voice.isOn("s1")).toBe(true);
+    await s.live.pick(); // stop
+    expect(s.voice.isOn("s1")).toBe(false);
+
+    await s.live.pick();
+    await flush();
+    s.live.onSessionChange?.("s2"); // a later chat change still stops it
+    expect(s.live.view?.().active).toBe(false);
   });
 
   it("11. a press during the start releases the microphone", async () => {

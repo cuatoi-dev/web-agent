@@ -32,9 +32,13 @@ that draws the speaker button, and `sayTool` is the tool the model calls.
 `setOn(sessionId, on)` turns it on or off. Turning it off stops the speech in
 that chat, as the button does. All parts share one state.
 
-The voice state is kept per chat in memory until the page reloads. A chat with
-no entry uses `defaultOn`. The panel tells the provider the active chat id
-through `AttachmentProvider.onSessionChange`.
+The voice state is saved per chat in the session metadata, under
+`preferences["agent-voice.on"]`. It survives a reload, and your own session store
+receives it. A chat with no saved state uses `defaultOn`. `setOn()` saves the
+state too. For a chat that is not open, it is saved when that chat opens. Live
+does not change the saved state. The panel tells the provider the active chat id
+through `AttachmentProvider.onSessionChange`. In a UI that does not call
+`attachPreferences`, the state stays in memory until the page reloads.
 
 When the session closes, the panel calls `toggle.dispose()`. It stops the
 sentence that is speaking, and that `say` call returns `Stopped.`. It does not
@@ -45,7 +49,7 @@ closes.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `defaultOn` | `false` | State of a chat with no entry yet. |
+| `defaultOn` | `false` | State of a chat where nobody chose on or off yet. `true` loads nothing when the page opens. |
 | `kokoro` | `true` | `false` uses the system voice only. `true` or `{ baseUrl?, modelUrl?, wasmUrl?, voice? }` speaks with Kokoro. |
 | `lang` | the document language, then `"en-US"` | Language tag used to pick a system voice, for example `"en-US"`. System voice only. |
 | `voice` | none | Exact system voice name. An unknown name logs one warning and falls back to the language. System voice only. |
@@ -58,8 +62,10 @@ closes.
 
 ## The Kokoro voice
 
-Kokoro is the default. When the voice goes on in a chat, the page starts one
-worker and loads the model from your server. The speaker button shows a thin
+Kokoro is the default. Opening a page or a chat loads nothing, also when the
+voice is on there. The page starts one worker and loads the model from your
+server when the user turns the voice on, when Live starts, or when the agent
+first speaks, whichever comes first. The speaker button shows a thin
 progress ring and the load percent while the model loads. When the load
 finishes, the button shows `volume_up` and the agent speaks with Kokoro.
 

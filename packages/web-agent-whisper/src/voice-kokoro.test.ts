@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAgentVoice } from "./voice.js";
+import { voiceLinks } from "./links.js";
 import { resetSpeechQueue } from "./voice-queue.js";
 import { createPageKokoro, PIECE_LIMIT_MS, STALL_MS } from "./kokoro-engine.js";
 import { createAudioPlayer, RESUME_LIMIT_MS } from "./audio-player.js";
@@ -412,7 +413,7 @@ describe("agentVoice with kokoro", () => {
     await flush();
     t.p.answerAll();
     await flush();
-    t.voice.setOn("s1", true); // what live-mode.ts does
+    voiceLinks.get(t.voice)!.hold("s1"); // what live-mode.ts does
     await flush();
     expect(t.p.ctx.sources[0].stopped).toBe(false);
     expect(t.p.f.workers).toHaveLength(1);
@@ -421,16 +422,20 @@ describe("agentVoice with kokoro", () => {
     expect(r.value).toEqual(OK);
   });
 
-  it("K26 defaultOn: the first activation of a chat starts the load; a chat seen before does not retry", () => {
+  it("K26 defaultOn: opening a chat loads nothing; the first say loads and speaks", async () => {
     const t = setup({ kokoro: true, defaultOn: true });
     t.voice.toggle.onSessionChange?.("s1");
+    t.voice.toggle.onSessionChange?.("s2");
+    expect(t.p.f.workers).toHaveLength(0);
+    expect(t.voice.toggle.view?.()).toEqual({ icon: "volume_up", label: "Turn off agent voice", tooltip: "Turn off agent voice" });
+    const r = track(t.say("Hello.", "s2"));
+    await flush();
     expect(t.p.f.workers).toHaveLength(1);
-    t.p.worker().emit({ type: "error", kind: "load", message: "x" });
-    t.voice.toggle.onSessionChange?.("s2"); // a new chat that is on: a new attempt
-    expect(t.p.f.workers).toHaveLength(2);
-    t.p.worker().emit({ type: "error", kind: "load", message: "x" });
-    t.voice.toggle.onSessionChange?.("s1"); // seen before
-    expect(t.p.f.workers).toHaveLength(2);
+    expect(t.voice.toggle.view?.().progress).toBe(0);
+    t.p.worker().ready();
+    await t.p.drive();
+    expect(r.value).toEqual(OK);
+    expect(t.p.ctx.sources).toHaveLength(1);
   });
 
   it("K27 onError voice-load once per attempt", () => {

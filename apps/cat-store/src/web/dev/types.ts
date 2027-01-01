@@ -47,6 +47,7 @@ export type GalleryStateId =
   | 'demo-blocks'
   | 'demo-snapshot'
   | 'demo-agent-run'
+  | 'demo-context-menu'
   // The message-window states. Ordinary catalog tiles, not folded demos:
   // each one carries `state` and renders as a tile like the other 32.
   | 'window-bottom'

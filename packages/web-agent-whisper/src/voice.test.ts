@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildTools } from "@cuatoi/web-agent-core";
 import type { ToolContext } from "@cuatoi/web-agent-core";
 import { createAgentVoice } from "./voice.js";
-import { voiceLinks } from "./links.js";
 import { resetSpeechQueue } from "./voice-queue.js";
 import type {
   AgentVoiceOptions,
@@ -525,16 +524,4 @@ describe("agentVoice isOn and setOn", () => {
     expect(s.voice.toggle.view?.()).toMatchObject({ disabled: true });
   });
 
-  it("voiceLinks.picks counts only toggle.pick() calls", () => {
-    const s = setup();
-    const link = voiceLinks.get(s.voice)!;
-    s.voice.toggle.onSessionChange?.("s1");
-    expect(link.picks("s1")).toBe(0);
-    s.voice.setOn("s1", true);
-    expect(link.picks("s1")).toBe(0);
-    void s.voice.toggle.pick();
-    expect(link.picks("s1")).toBe(1);
-    void s.voice.toggle.pick();
-    expect(link.picks("s1")).toBe(2);
-  });
 });

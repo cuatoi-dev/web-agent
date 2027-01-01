@@ -13,13 +13,13 @@ import {
   type MessagePart as CoreMessagePart,
 } from "@cuatoi/web-agent-core";
 import { getAgentCursor } from "./agent-cursor.js";
-import { ChatPanelElements } from "./chat-panel-elements.js";
+import { ChatPanelContextMenu } from "./chat-panel-context-menu.js";
 import type { HostStore, SendOutcome } from "./types.js";
 
 /** Everything that owns the live `AgentSession`: building its config,
  *  reacting to its state and events, the session CRUD calls and the
  *  host-driven header API. Moved verbatim out of chat-panel.ts. */
-export abstract class ChatPanelSession extends ChatPanelElements {
+export abstract class ChatPanelSession extends ChatPanelContextMenu {
   /** The counts behind the composer clock.
    *  Returns zeros unless the host opted in AND the session exposes the
    *  method. The optional call matters: several test doubles and host fake
@@ -110,6 +110,7 @@ export abstract class ChatPanelSession extends ChatPanelElements {
     if (!oldState || oldState.activeSessionId !== s.activeSessionId) {
       this._forceScrollToBottom = true;
       this._atBottom = true;                 // the new session opens at its bottom
+      if (this._attachMenuHost !== null) this._closeAttachMenu(); // its rows describe the old chat
       const newMeta = s.sessions.find(x => x.id === s.activeSessionId);
       this._manualTitle = newMeta?.titleManual ?? false;
       const turnCount = s.messages ? s.messages.filter(m => m.role === "assistant").length : 0;

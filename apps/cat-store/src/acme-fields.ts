@@ -2,8 +2,9 @@ import "@material/web/menu/menu.js";
 import "@material/web/menu/menu-item.js";
 import "@material/web/textfield/outlined-text-field.js";
 import { AcmeElement } from "./acme-element-base";
+import { iconNode } from "./acme-icon-svgs";
 import type { WaMenuItem } from "@cuatoi/web-agent-lit";
-import type { MaterialField, MdMenuInternal } from "./acme-fields.types";
+import type { MaterialField, MdMenuInternal, MdMenuItemInternal } from "./acme-fields.types";
 
 /** Newline count plus one — the number of lines the text occupies when it
  *  wraps nowhere. Counted from the text instead of read from the DOM, so the
@@ -26,17 +27,27 @@ export class AcmeMenu extends AcmeElement {
     if (this.isConnected) { if (this._open) this.attach(); else this.detach(); }
     if (this._inner) this.sync();
   }
+  /** Opening moves the focus to the checked row, or to the first one. */
+  focusOnOpen = false;
   get items() { return this._items; }
   set items(v: WaMenuItem[]) {
     if (v === this._items) return;
     this._items = v;
-    if (this._inner) this.renderItems();
+    if (!this._inner) return;
+    this.renderItems();
+    if (!this._open) return;
+    // The open menu moved to another button: place it there.
+    this.sync();
+    (this._inner as MdMenuInternal).reposition?.();
+    this.focusChoice();
   }
   connectedCallback(): void { super.connectedCallback(); if (this._open) this.attach(); }
   disconnectedCallback(): void { this.detach(); }
   protected build(): HTMLElement {
     const md = document.createElement("md-menu") as unknown as MdMenuInternal;
     md.anchor = "";
+    // The shared menu sits outside each button's wrapper, so position against the viewport.
+    md.positioning = "fixed";
     const ctrl = md.menuPositionController;
     if (ctrl && typeof ctrl.close === "function") {
       const origClose = ctrl.close.bind(ctrl);
@@ -45,6 +56,7 @@ export class AcmeMenu extends AcmeElement {
         origClose();
       };
     }
+    md.addEventListener("opened", () => this.focusChoice());
     md.addEventListener("closed", () => {
       if (this._open) {
         if (md.open) {
@@ -65,15 +77,52 @@ export class AcmeMenu extends AcmeElement {
       md.anchor = "";
       const anchor = this.anchor();
       if (anchor) md.anchorElement = anchor;
+      // A context menu is usable at once, and the panel returns the focus itself.
+      md.quick = this.focusOnOpen;
+      md.skipRestoreFocus = this.focusOnOpen;
+      md.defaultFocus = this.focusOnOpen ? "none" : "first-item";
     }
     md.open = this._open;
   }
+  private focusChoice(): void {
+    if (!this.focusOnOpen || !this._open) return;
+    const rows = Array.from(this._inner!.children) as MdMenuItemInternal[];
+    const target = rows.find((row, i) => !row.disabled && this._items[i].checked) ?? rows.find((row) => !row.disabled);
+    if (!target) return;
+    // md-menu moves with the arrow keys from the row that has tabIndex 0.
+    for (const row of rows) row.tabIndex = row === target ? 0 : -1;
+    void Promise.resolve(target.updateComplete).then(() => {
+      if (this._open && target.isConnected) target.focus();
+    });
+  }
   private renderItems(): void {
+    // One row with a state gives every row the check column, so the labels line up.
+    const hasChecks = this._items.some((item) => item.checked !== undefined);
     const items = this._items.map((item) => {
-      const mi = document.createElement("md-menu-item") as unknown as HTMLElement & {
-        disabled: boolean;
-        renderRipple?: () => string;
-      };
+      const mi = document.createElement("md-menu-item") as unknown as MdMenuItemInternal;
+      if (item.checked !== undefined) {
+        // md-menu-item knows only the roles "menuitem" and "option".
+        if (mi.menuItemController) {
+          Object.defineProperty(mi.menuItemController, "role", { get: () => "menuitemradio" });
+        }
+        mi.ariaChecked = String(item.checked);
+      }
+      if (hasChecks) {
+        const check = document.createElement("span");
+        check.className = "wa-icon wa-menu-check";
+        check.setAttribute("slot", "start");
+        check.setAttribute("aria-hidden", "true");
+        if (item.checked) check.append(iconNode("check"));
+        mi.append(check);
+      }
+      if (item.badge) {
+        const badge = document.createElement("span");
+        badge.className = "wa-menu-badge";
+        badge.setAttribute("slot", "end");
+        badge.setAttribute("aria-hidden", "true");
+        badge.textContent = item.badge;
+        mi.append(badge);
+      }
       // No ripple element is created for a menu row; the hover background is a
       // CSS rule in ACME_PANEL_MD_STYLES instead.
       mi.renderRipple = () => "";
@@ -82,7 +131,21 @@ export class AcmeMenu extends AcmeElement {
       headline.textContent = item.label;
       mi.append(headline);
       mi.disabled = !!item.disabled;
-      if (!item.disabled) mi.addEventListener("click", (e) => { e.stopPropagation(); this.fire("select", { id: item.id }); });
+      if (!item.disabled) {
+        mi.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (!this.focusOnOpen) this.fire("select", { id: item.id });
+        });
+        // md-menu-item answers Enter, Space and click with `close-menu`. With
+        // `quick = true`, `closed` runs before the click reaches this host, so
+        // select inside `close-menu` while the panel still knows which button opened it.
+        mi.addEventListener("close-menu", (e) => {
+          const { reason } = (e as CustomEvent<{ reason: { kind: string; key?: string } }>).detail;
+          if (!this.focusOnOpen) return;
+          if (reason.kind === "click-selection") this.fire("select", { id: item.id });
+          if (reason.kind === "keydown" && (reason.key === "Enter" || reason.key === "Space")) this.fire("select", { id: item.id });
+        });
+      }
       return mi;
     });
     this._inner!.replaceChildren(...items);

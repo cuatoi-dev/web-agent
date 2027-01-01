@@ -224,6 +224,7 @@ Set `endpointType: "mock"` to run a session against a script instead of a model.
 | `SessionMessage` | type | | Stored and rendered representation of a chat message. |
 | `SessionMessagePart` | type | | Individual content part inside a `SessionMessage`. |
 | `SessionMeta` | type | | Metadata record stored alongside a persisted session. See [Session backend](./session-backend.md). |
+| `SessionPreferences` | type | | Reads and writes the user's preferences of the active chat. See [Composer buttons](./attachment-providers.md#add-a-context-menu-and-save-the-choice). |
 | `SessionRecordPage` | type | | Paginated slice of stored session records. See [Session backend](./session-backend.md). |
 | `SessionRecordRange` | type | | Range query for reading stored session records. See [Session backend](./session-backend.md). |
 | `SessionStartPayload` | type | | Payload for the `sessionStart` lifecycle hook. See [Lifecycle hooks](./hooks.md). |

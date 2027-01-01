@@ -123,7 +123,8 @@ export interface AgentVoiceLabels {
 
 /** `agentVoice(options)` — every field optional. */
 export interface AgentVoiceOptions {
-  /** State of a chat with no entry yet. Default false. */
+  /** State of a chat where nobody chose on or off yet. Default false.
+   *  `true` loads nothing by itself: the voice loads when it is first needed. */
   defaultOn?: boolean;
   /** Language tag for the voice, for example "en-US". Default: the document language, then "en-US". */
   lang?: string;
@@ -155,9 +156,10 @@ export interface AgentVoice {
   toggle: AttachmentProvider;
   /** The `say` tool the model calls. */
   sayTool: CustomToolDef;
-  /** True when the agent voice is on in this chat. */
+  /** True when the agent voice is on in this chat, also while only Live holds it on. */
   isOn(sessionId: string): boolean;
-  /** Turns the agent voice on or off in this chat. Off stops speech in that chat, as the button does. */
+  /** Turns the agent voice on or off in this chat and saves that with the chat, as the button does.
+   *  For a chat that is not open, it is saved when the chat opens. Off stops speech in that chat. */
   setOn(sessionId: string, on: boolean): void;
 }
 

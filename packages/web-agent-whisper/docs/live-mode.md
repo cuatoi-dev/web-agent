@@ -182,8 +182,9 @@ When Live stops:
 - The open piece, the Live queue and any transcript that is still running are
   dropped.
 - Text that is already in the input box stays there.
-- The agent voice returns to its earlier state, unless you pressed the speaker
-  button while Live was on.
+- The agent voice returns to the state saved with the chat. Live never changes
+  that state. When you press the speaker button while Live is on, your choice is
+  saved and stays after Live.
 - The dictation button is enabled again.
 
 While Live is on, the dictation button is disabled and the prompt suggestions are

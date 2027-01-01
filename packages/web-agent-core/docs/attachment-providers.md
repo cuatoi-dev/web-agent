@@ -102,6 +102,8 @@ changes.
 | `disabled` | Disables the button |
 | `tooltip` | Sets the button's `title` |
 | `active` | `true` while the provider is recording or working in the input box |
+| `badge` | Shows up to 3 characters over the lower right corner of the button, for example `"VI"` |
+| `badgeLabel` | The text a screen reader gets for the badge, for example `"Vietnamese"`. Default: the badge text. The button's name is then "Dictate, Vietnamese". |
 | `element` | Shows your own element in place of the button |
 
 When you return `element`:
@@ -112,6 +114,50 @@ When you return `element`:
 - The chat UI adds no click handler. Your element handles the mouse and the
   keyboard itself, and `pick()` is not called.
 
+## Add a context menu and save the choice
+
+`contextChoices()` gives the button a second menu. It opens on right-click, the
+Menu key, Shift+F10, or a touch held for 500 ms. A normal click still calls
+`pick()`. When the list is empty, the browser shows its own menu.
+
+`attachPreferences()` receives a `SessionPreferences` object. It reads and writes
+values of the active chat:
+
+```ts
+import type { AttachmentProvider, SessionPreferences } from "@cuatoi/web-agent-core";
+
+const units = [
+  { id: "metric", label: "Metric", badge: "cm" },
+  { id: "imperial", label: "Imperial", badge: "in" },
+];
+let prefs: SessionPreferences | undefined;
+let redraw = () => {};
+const current = () => units.find((u) => u.id === prefs?.get("units.system")) ?? units[0];
+
+export const unitsButton: AttachmentProvider = {
+  id: "units",
+  icon: "edit",
+  label: "Units",
+  attachPreferences: (p) => { prefs = p; },
+  subscribe: (listener) => { redraw = listener; return () => { redraw = () => {}; }; },
+  onSessionChange: () => redraw(),
+  view: () => ({ badge: current().badge, badgeLabel: current().label }),
+  contextChoices: () => units.map((u) => ({ ...u, checked: u === current() })),
+  pickContext: (id) => { prefs?.set("units.system", id); redraw(); },
+  pick: () => {},
+  hasPending: () => false,
+  onUserPrompt: () => undefined,
+};
+```
+
+- `get(key)` returns `undefined` when the chat has no value.
+- `set(key, value)` stores a plain JSON value. `undefined` removes the key.
+- Start each key with the name of your provider, so that two providers do not use
+  the same key.
+- The values are saved in `SessionMeta.preferences`. See
+  [Session backend](./session-backend.md).
+- A value set before the first chat is ready goes into that chat.
+
 ## Members
 
 `id`, `label`, `icon`, `pick()`, `hasPending()` and `onUserPrompt` are required. The
@@ -121,6 +167,9 @@ others are optional.
 |---|---|
 | `pick(choiceId?)` | Runs when the user presses the button |
 | `choices()` | Opens a menu instead. The chosen entry's `id` goes to `pick()`. |
+| `contextChoices()` | The entries of the context menu. Each has `id` and `label`, and can have `badge` and `checked`. |
+| `pickContext(id)` | Runs when the user chooses an entry of the context menu |
+| `attachPreferences(prefs)` | Receives the preferences of the active chat, once, before the first `onSessionChange` |
 | `hasPending()` | `true` while there is data for the next message |
 | `onUserPrompt` | Adds that data to the message, then clears it |
 | `slot()` | An element to show inside the input box, above the text field, such as a preview. Set `data-attachment-slot="<provider id>"` on its root and the panel hides it while it shows nothing (every direct child other than `<style>` and `<input>` is empty). A root without that attribute is always shown. |

@@ -26,6 +26,7 @@ function makeFakeSession(sessionState: SessionState): AgentSession {
     subscribeEvents: () => () => {}, retryLast: async () => {}, cancelQueued: () => {},
     popLastQueued: () => undefined, clearQueue: () => {}, clearAllSessions: async () => {},
     initPromise: Promise.resolve(),
+    preferences: { get: () => undefined, set: () => {} },
     getAttachmentProviders: () => [],
     commands: () => [],
     resolveCommand: () => undefined,

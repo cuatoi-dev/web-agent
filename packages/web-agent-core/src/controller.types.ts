@@ -2,7 +2,7 @@
 // emits, and how a host configures it.
 import type { MessagePart } from "./types.js";
 import type { RenderableBlock } from "./ui-blocks/types.js";
-import type { AuditEntry, CompactionStats, SessionMeta } from "./loop/types.js";
+import type { AuditEntry, CompactionStats, SessionMeta, SessionPreferences } from "./loop/types.js";
 import type { ImageAttachment } from "./utils/types.js";
 import type { AgentConfig } from "./config.types.js";
 import type { SourceEntry } from "./datasource/types.js";
@@ -225,6 +225,9 @@ export interface AgentSession {
   pendingCounts(): { schedules: number; reminders: number; total: number };
   /** Returns the current list of todos for the active session. */
   todos(): TodoItem[];
+  /** The user's preferences in the active chat, saved with its metadata. A value
+   *  set before the first chat is active goes into that chat. */
+  readonly preferences: SessionPreferences;
   /** Registered attachment providers, in registration order. The binding renders these. */
   getAttachmentProviders(): AttachmentProvider[];
   /**
