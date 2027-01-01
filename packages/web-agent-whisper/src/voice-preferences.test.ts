@@ -4,10 +4,12 @@ import type { AgentSession, SessionMeta, SessionStore } from "@cuatoi/web-agent-
 import { createAgentVoice } from "./voice.js";
 import { voiceLinks } from "./links.js";
 import { createPageKokoro } from "./kokoro-engine.js";
+import { createKokoroRuntime } from "./kokoro-voice.js";
 import { workerFactory } from "./kokoro-fakes.test-helpers.js";
 import type { AgentVoice } from "./types.js";
 
 const KEY = "agent-voice.on";
+const KOKORO_MODEL = { id: "kokoro-v1.0", runtime: "kokoro", dir: "kokoro-v1.0", languages: ["en"], files: {} };
 
 function memoryStore(stored: Record<string, boolean | undefined>) {
   let metas: SessionMeta[] = Object.entries(stored).map(([id, on]) => ({
@@ -37,15 +39,14 @@ function loadPage(store: SessionStore, defaultOn = false) {
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
   });
-  const voice: AgentVoice = createAgentVoice({ defaultOn }, {
+  const voice: AgentVoice = createAgentVoice({ defaultOn, runtimes: [createKokoroRuntime(engines)] }, {
     getSynthesis: () => null,
     createUtterance: () => { throw new Error("the system voice is not used here"); },
     documentLang: () => "en-US",
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "https://shop.test/",
-    kokoro: engines,
-    missingKokoro: () => undefined,
+    readManifest: () => ({ stt: [], tts: [KOKORO_MODEL], vadFile: null, runtimes: {} }),
     player: () => { throw new Error("nothing is played here"); },
   });
   const session = createAgentSession({

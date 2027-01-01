@@ -227,7 +227,6 @@ function buildPanelProps(
     addToCartTool,
     setThemeTool,
     getThemeTool,
-    voice.sayTool,
     ...(genui ? [createRenderAgentUiTool(genui)] : []),
   ];
   const schedulerEnabled = panel.config?.scheduler?.enabled !== false;
@@ -310,6 +309,8 @@ function buildPanelProps(
     ]),
     // The same provider that panel.skills read, created above.
     vfs,
+    // The say tool with `model`, loaded after one read of models.json.
+    voice.toolProvider,
   ];
   panel.config = {
     persist: true,

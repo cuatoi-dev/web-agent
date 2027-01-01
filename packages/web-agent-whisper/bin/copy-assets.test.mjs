@@ -721,7 +721,7 @@ test("copyAssets includes Kokoro by default, omits stale log for it, and writes 
   }
 });
 
-test("copyAssets --models without Kokoro files stops with the hint, and --no-kokoro works", async () => {
+test("copyAssets --models without Kokoro files stops with the hint, and --tts none copies no voice", async () => {
   const srv = await startFullServer();
   try {
     const manifest = makeFullManifest(srv.url, srv.url);
@@ -760,12 +760,12 @@ test("copyAssets --models without Kokoro files stops with the hint, and --no-kok
     assert.match(caught2.message, /config\.json/);
     assert.ok(caught2.message.endsWith("Add the Kokoro files, or pass --no-kokoro."), caught2.message);
 
-    // With --no-kokoro the same folder without Kokoro files works.
+    // With --tts none the same folder without Kokoro files works.
     fs.rmSync(path.join(modelsDir, "kokoro-v1.0"), { recursive: true, force: true });
     const out = path.join(tmp(), "out");
     await copyAssets({
       dest: out, ortDist: fakeOrt(), cacheDir: tmp(), manifest, modelsDir,
-      noKokoro: true, env: {}, offline: true, fetchFn: nf.fn,
+      tts: "none", env: {}, offline: true, fetchFn: nf.fn,
     });
     const mj = JSON.parse(fs.readFileSync(path.join(out, "models", "models.json"), "utf8"));
     assert.equal(mj.kokoro, undefined);
@@ -818,6 +818,18 @@ test("resolveKokoroVoicesDir finds the installed kokoro-js voice files", () => {
   const d = resolveKokoroVoicesDir();
   assert.ok(fs.existsSync(path.join(d, "af_heart.bin")));
   assert.ok(fs.existsSync(path.join(d, "bm_george.bin")));
+});
+
+test("the default selection copies Kitten and no Kokoro; --tts kokoro-v1.0 asks for Kokoro; --no-kokoro changes nothing", () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL("./models-manifest.json", import.meta.url), "utf8"));
+  const plain = buildSelection({}, manifest, {});
+  assert.deepEqual(plain.ttsItems.map((i) => [i.id, i.runtime]), [["kitten-nano-en", "kitten"]]);
+  const noKokoro = buildSelection({ noKokoro: true }, manifest, {});
+  assert.deepEqual(noKokoro.ttsItems.map((i) => [i.id, i.runtime]), [["kitten-nano-en", "kitten"]]);
+  const kokoro = buildSelection({ tts: "kokoro-v1.0" }, manifest, {});
+  assert.deepEqual(kokoro.ttsItems.map((i) => [i.id, i.runtime]), [["kokoro-v1.0", "kokoro"]]);
+  const flag = buildSelection({ kokoro: "kokoro-v1.0" }, manifest, {});
+  assert.deepEqual(flag.ttsItems.map((i) => [i.id, i.runtime]), [["kokoro-v1.0", "kokoro"]]);
 });
 
 test("copyAssets --stt whisper-base.en,tinyasr-vi --tts kitten-nano-en,pocket-vi keeps order and copies engine once", async () => {
@@ -1140,6 +1152,7 @@ test("a Kokoro model without kokoro-js stops before any download and says what t
   await assert.rejects(
     copyAssets({
       dest, ortDist: fakeOrt(), cacheDir: tmp(), env: {}, offline: false, fetchFn: nf.fn,
+      tts: "kokoro-v1.0",
       resolveKokoroVoices: () => { throw new Error("Cannot find module 'kokoro-js'"); },
     }),
     (e) => e.message.includes('"npm install kokoro-js@1.2.1"') && e.message.includes("--no-kokoro")

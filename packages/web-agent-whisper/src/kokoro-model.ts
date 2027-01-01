@@ -22,7 +22,7 @@ export class TooLongError extends Error {
 }
 
 /** The ORT build that every worker of this package uses (never jsep, never asyncify). */
-function wasmPaths(wasmUrl: string): { mjs: string; wasm: string } {
+export function wasmPaths(wasmUrl: string): { mjs: string; wasm: string } {
   return { mjs: `${wasmUrl}ort-wasm-simd-threaded.mjs`, wasm: `${wasmUrl}ort-wasm-simd-threaded.wasm` };
 }
 

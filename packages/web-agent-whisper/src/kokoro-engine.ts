@@ -29,6 +29,7 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
   let state: KokoroEngineState = "idle";
   let percent = 0;
   let attempt = 0;
+  let lastError: string | null = null;
   let voices: string[] = [];
   let worker: KokoroWorkerLike | null = null;
   let loadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -65,14 +66,12 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
     }
   }
 
+  // The voice layer logs the one console warning and calls onError("voice-load"); the reason is kept for it.
   function fail(reason: string): void {
     if (state !== "loading") return;
     endWorker("failed", reason);
     state = "failed";
-    console.warn(
-      `[web-agent-whisper] The natural voice could not load (${reason}). The system voice speaks instead. ` +
-        "Run web-agent-whisper copy-assets to add the Kokoro files, or set agentVoice({ kokoro: false }) to use the system voice.",
-    );
+    lastError = reason;
     settle?.("failed");
     settle = null;
     notify();
@@ -145,6 +144,7 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
     attempt += 1;
     state = "loading";
     percent = 0;
+    lastError = null;
     settled = new Promise((resolve) => {
       settle = resolve;
     });
@@ -192,10 +192,20 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
     state: () => state,
     percent: () => percent,
     attempt: () => attempt,
+    reason: () => lastError,
     voices: () => voices,
     ensureLoading,
     whenSettled: () => (state === "ready" ? Promise.resolve("ready") : state === "loading" ? settled : Promise.resolve("failed")),
     make,
+    dispose() {
+      clearLoadTimer();
+      endWorker("failed", "disposed");
+      state = "idle";
+      voices = [];
+      settle?.("failed");
+      settle = null;
+      notify();
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => {

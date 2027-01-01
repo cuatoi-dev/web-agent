@@ -111,6 +111,9 @@ function setup(
     documentLang: () => "en-US",
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
+    baseURI: () => "https://shop.test/",
+    readManifest: () => ({ stt: [], tts: [], vadFile: null, runtimes: {} }),
+    player: () => { throw new Error("the system voice is used here"); },
   });
   if (!over.noChat) voice.toggle.onSessionChange?.("s1");
 

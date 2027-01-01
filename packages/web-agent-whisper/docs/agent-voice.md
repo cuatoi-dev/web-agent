@@ -6,32 +6,40 @@ title: Agent voice
 
 `agentVoice()` gives the agent a voice. The model calls the `say` tool to speak a
 short update, and the user turns the voice on and off with a speaker button in
-the composer.
+the composer. The user also chooses the voice language on the speaker, and the
+agent writes and speaks in that language.
 
-The voice is the Kokoro model, which runs in a Web Worker in the page. Kokoro
-needs `kokoroRuntime()` from `@cuatoi/web-agent-whisper/kokoro` and the package
-`kokoro-js` (`npm install kokoro-js@1.2.1`). The browser's own speech engine (the
-system voice) speaks without them, when Kokoro cannot load, or when you set
-`kokoro: false`.
+The default voice is Kitten TTS 2 nano: English, about 23 MB. It needs
+`kittenRuntime()` from `@cuatoi/web-agent-whisper/kitten` and the package
+`kokoro-js` (`npm install kokoro-js@1.2.1`). Kokoro is the other voice, for a
+fast computer: `kokoroRuntime()` from `@cuatoi/web-agent-whisper/kokoro`. The
+browser's own speech engine (the system voice) speaks when no voice runtime is
+given, or when a voice model cannot load.
 
 ## Add the voice to a chat panel
 
 ```ts
 import { agentVoice } from "@cuatoi/web-agent-whisper";
-import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
+import { kittenRuntime } from "@cuatoi/web-agent-whisper/kitten";
 
-const voice = agentVoice({ defaultOn: false, runtimes: [kokoroRuntime()] });
+const voice = agentVoice({ defaultOn: false, runtimes: [kittenRuntime()] });
 panel.attachmentProviders = [voice.toggle];
-panel.tools = [voice.sayTool];
+panel.toolProviders = [voice.toolProvider];
 ```
 
 Copy the model files to your web server first. See
 [Getting started with dictation](./dictation-setup.md), steps 2 and 3.
-`copy-assets` copies the Kokoro files by default.
+`copy-assets` copies the Kitten voice by default. Add `--tts kokoro-v1.0` to
+copy Kokoro instead.
 
 `agentVoice(options)` returns an `AgentVoice`: `toggle` is an attachment provider
-that draws the speaker button, and `sayTool` is the tool the model calls.
-`isOn(sessionId)` tells whether the voice is on in a chat, and
+that draws the speaker button, `sayTool` is the tool the model calls with no
+`model` parameter, and `toolProvider` is the `say` tool with a `model`
+parameter when the page has two or more voice models. Pass `toolProvider` in
+`SessionConfig.toolProviders` so the schema is ready from the first turn, after
+one read of `models.json`. Pass `sayTool` in `panel.tools` instead when the
+agent should not choose a voice. Do not pass both: the agent gets one `say`, the
+one in `tools`. `isOn(sessionId)` tells whether the voice is on in a chat, and
 `setOn(sessionId, on)` turns it on or off. Turning it off stops the speech in
 that chat, as the button does. All parts share one state.
 
@@ -45,201 +53,195 @@ through `AttachmentProvider.onSessionChange`. In a UI that does not call
 
 When the session closes, the panel calls `toggle.dispose()`. It stops the
 sentence that is speaking, and that `say` call returns `Stopped.`. It does not
-stop the Kokoro worker or remove the model from memory; they stay until the page
+stop the voice workers or remove a model from memory; they stay until the page
 closes.
+
+## Voice languages
+
+The user chooses the voice language with a right-click on the speaker button.
+The menu opens with a right-click, the Menu key, Shift+F10, or a long press on a
+touch screen. It lists the languages of the voice models that have a runtime on
+the page, each once, in the order of `models.json`. Each row has the name of the
+language in that language and its badge (`EN`, `VI`, `CN` for Chinese, or the
+code in capital letters), and a check mark on the current one.
+
+- The badge on the speaker shows the language of the voice in the active chat.
+- With fewer than two languages there is no badge and no menu.
+- Choosing a language saves it, turns the voice on, and starts loading that
+  voice. The button shows a thin progress ring and the load percent while it
+  loads.
+- The choice belongs to the chat. It is saved in the session metadata under
+  `preferences["voice.language"]`. Another chat keeps its own language, and the
+  choice survives a reload.
+- The language of a chat is the saved choice, else the `language` option, else
+  the document language, else the first language.
+- While Live is on, the speaker's menu stays usable. A new choice counts from
+  the next sentence; the sentence that is speaking keeps its voice.
+- The microphone has its own language menu; see
+  [Dictation and Live in several languages](./languages.md). The two languages
+  are independent.
+
+Pass `languages`, for example `agentVoice({ languages: ["en", "vi"] })`, to
+offer only some languages, in that order, as far as a voice model with a runtime
+has them. Codes match like `language`. A code that no voice model of
+`models.json` has gives one console warning that names it. When no code matches,
+every language is offered. With one language left there is no badge and no menu.
+
+### The preferred language of the agent
+
+After the user chooses a language in a chat, every message of that chat carries
+hidden text for the model, also when the voice is off later:
+
+```text
+# Preferred language
+The user prefers Vietnamese (vi).
+Write and speak in Vietnamese, unless the user asks for another language.
+```
+
+The text uses the same hidden-text key as Live's text. A message that Live also
+adds text to carries both, each once. The chat does not show this text. Without
+a choice in this chat, nothing is added.
+
+Set `languagePrompt` to a string to replace the text, or to `""` to switch it
+off.
 
 ## Options
 
 | Option | Default | Meaning |
 |---|---|---|
 | `defaultOn` | `false` | State of a chat where nobody chose on or off yet. `true` loads nothing when the page opens. |
-| `kokoro` | `true` | `false` uses the system voice only. `true` or `{ baseUrl?, modelUrl?, wasmUrl?, voice? }` speaks with Kokoro, when `runtimes` holds `kokoroRuntime()`. |
-| `runtimes` | none | Voice engines. `[kokoroRuntime()]` from `@cuatoi/web-agent-whisper/kokoro` adds Kokoro. Without it, the system voice speaks. |
-| `lang` | the document language, then `"en-US"` | Language tag used to pick a system voice, for example `"en-US"`. System voice only. |
-| `voice` | none | Exact system voice name. An unknown name logs one warning and falls back to the language. System voice only. |
-| `rate` | `1` | Speech rate for every utterance. Also the Kokoro speed. |
+| `baseUrl` | `"/web-agent-whisper/"` | Folder that holds `models/` and `ort/`. |
+| `modelUrl` | `baseUrl + "models/"` | Overrides only the model folder. |
+| `wasmUrl` | `baseUrl + "ort/"` | Overrides only the ONNX Runtime folder. |
+| `language` | the document language, then the first language | The voice language of a new chat, for example `"vi"`. The user's choice on the speaker wins. Without a language list it is the system voice language. |
+| `languages` | all | The languages the speaker menu offers, in this order. |
+| `languagePrompt` | the preferred-language text | Replaces the hidden text. `""` adds none. |
+| `voices` | none | Settings of one voice model by its id, for example `{ "kitten-nano-en": { speaker: "danny" } }`. |
+| `kokoro` | `true` | `false` turns Kokoro off even when `runtimes` holds `kokoroRuntime()`. `true` or `{ baseUrl?, modelUrl?, wasmUrl?, voice? }` sets Kokoro's folders and voice. |
+| `runtimes` | none | Voice engines. `[kittenRuntime()]` adds Kitten, `[kokoroRuntime()]` adds Kokoro. Without one, the system voice speaks. |
+| `lang` | the document language, then `"en-US"` | Language tag used to pick the system voice when no voice model is chosen, for example `"en-US"`. |
+| `voice` | none | Exact system voice name. An unknown name logs one warning and falls back to the language. |
+| `rate` | `1` | Speech rate for every utterance. Also the speed of the Kitten and Kokoro voices. |
 | `pitch` | `1` | Speech pitch for every utterance of the system voice. |
 | `maxChars` | `500` | Longest text the `say` tool speaks, in characters. |
 | `sentenceTimeoutMs` | `15000` | Base limit for one sentence of the system voice. The limit grows by 150 ms per character, divided by `rate`. |
 | `labels` | English strings | Replaces any of the button strings. |
-| `onError` | none | Called with `{ code, message }` for a speech failure, a sentence timeout, or a Kokoro model that could not load. |
+| `onError` | none | Called with `{ code, message }` for a speech failure, a sentence timeout, or a voice model that could not load. |
 
-## The Kokoro voice
-
-Kokoro is the default. Opening a page or a chat loads nothing, also when the
-voice is on there. The page starts one worker and loads the model from your
-server when the user turns the voice on, when Live starts, or when the agent
-first speaks, whichever comes first. The speaker button shows a thin
-progress ring and the load percent while the model loads. When the load
-finishes, the button shows `volume_up` and the agent speaks with Kokoro.
-
-- **One worker per page.** Two chat panels with the same folders on one page
-  share the worker and the model. The model loads once.
-- **Size.** The model file is about 326 MB. In the browser the model can use up
-  to 1.6 GB of memory.
-- **The first load takes longer.** After the load, the model stays in memory
-  until the page closes. The first sentence of a new page takes longer than the
-  later sentences.
-- **The browser caches the model file.** The page stores the model in the Cache
-  API under the name `web-agent-whisper-kokoro`. A second page load reads the
-  file from the cache and downloads 0 bytes. When the `sha256` in `models.json`
-  changes, the page loads the new file and removes the old one.
-
-### Turn Kokoro on and off
-
-Kokoro needs `runtimes: [kokoroRuntime()]`. Without it, no Kokoro file is
-requested and the system voice speaks. When `models.json` has a Kokoro voice, one
-console warning names the import and the `npm install kokoro-js@1.2.1` command.
-
-With `kokoroRuntime()`, Kokoro is on unless you set `kokoro: false`:
+## The Kitten voice
 
 ```ts
-agentVoice({ kokoro: false }); // the system voice only, no Kokoro file is requested
-```
+import { agentVoice } from "@cuatoi/web-agent-whisper";
+import { kittenRuntime } from "@cuatoi/web-agent-whisper/kitten";
 
-An object sets the folders or the voice:
-
-```ts
-agentVoice({
-  kokoro: {
-    baseUrl: "/web-agent-whisper/", // holds models/ and ort/
-    modelUrl: "/web-agent-whisper/models/", // overrides only the model folder
-    wasmUrl: "/web-agent-whisper/ort/", // overrides only the ONNX Runtime folder
-    voice: "af_heart",
-  },
+const voice = agentVoice({
+  runtimes: [kittenRuntime()],
+  voices: { "kitten-nano-en": { speaker: "danny" } }, // the default is "serena"
 });
 ```
 
-If your app runs under a sub-path, use a relative URL such as
-`"web-agent-whisper/"`, as in `whisperDictation()`.
+- **Size.** The model is 17 MB and the ten voice rows are 5 MB. The whole model
+  folder is about 23 MB.
+- **One worker per voice model.** A page loads a voice when the user turns it
+  on, chooses its language, Live starts, or the agent first speaks with it.
+  Opening a page or a chat loads nothing.
+- **At most two voices in memory.** When a third voice loads, the voice unused
+  for the longest is disposed. A voice that is speaking is never disposed.
+- **The browser caches the files** in `web-agent-whisper-kitten`, one copy of
+  each file. A new sha256 in `models.json` loads the new file.
+- **All files come from your own web server.** The Kitten worker allows only
+  the model folder and the ONNX Runtime folder. It needs the policy
+  `script-src 'self' 'wasm-unsafe-eval'` and `worker-src 'self'`.
+- **One thread.** Kitten needs no cross-origin isolation headers.
+- **English only.** Kitten speaks English. Vietnamese and Chinese voices come
+  from Pocket Voices.
 
-The speaker button turns the voice on and off for the current chat. Turning the
-voice off while the agent speaks stops the sound at once.
+## The Kokoro voice
 
-### When Kokoro cannot load
+Kokoro needs `runtimes: [kokoroRuntime()]` and the `kokoro` option is on unless
+you set `kokoro: false`:
+
+```ts
+agentVoice({ kokoro: false }); // the system voice only, no Kokoro file is requested
+agentVoice({ runtimes: [kokoroRuntime()], kokoro: { baseUrl: "assets/", voice: "af_heart" } });
+```
+
+- **One worker per page for one pair of folders.** Two chat panels with the
+  same folders share the worker and the model. The model loads once.
+- **Size.** The model file is about 326 MB. In the browser the model can use up
+  to 1.6 GB of memory.
+- **The browser caches the model file** in `web-agent-whisper-kokoro`. A second
+  page load reads the file from the cache and downloads 0 bytes.
+- **The files** are `models/models.json` with a `kokoro` entry, the model file,
+  the voice files, the tokenizer and config files, and the `ort/` folder. A
+  voice file in the model folder wins over the one in `kokoro-js`.
+- **Response headers.** Add the two headers in
+  [Getting started with dictation](./dictation-setup.md#3-set-the-response-headers)
+  to use more than one thread.
+
+## When a voice cannot load
+
+The wake-up of the voice model starts a load attempt. The rows below hold for
+Kitten and Kokoro alike:
 
 | What happens | What the user sees | What speaks |
 |---|---|---|
-| A model file or a voice file is missing or damaged | One console warning and one `onError("voice-load")`; the button shows the voice on | The system voice |
-| `models.json` has no `kokoro` field | The same warning and error | The system voice |
-| The browser cannot run the model | The same warning and error | The system voice |
-| No download progress for 60 seconds, or the model is not ready 120 seconds after the last byte | The same warning and error | The system voice |
-| Kokoro failed, and the computer has no system voice | `say` returns `Speech is not available on this computer.` | Nothing |
+| A model file or a voice file is missing or damaged | One console warning and one `onError("voice-load")`; the button shows the voice on | The system voice in the model's language |
+| `models.json` has no entry for the voice model, or an older Kokoro `models.json` has no `kokoro` field | The same warning and error | The system voice in the model's language |
+| The browser cannot run the model | The same warning and error | The system voice in the model's language |
+| A Kokoro download makes no progress for 60 seconds, or is not ready 120 seconds after the last byte | The same warning and error | The system voice in the model's language |
+| The voice failed, and the computer has no system voice for that language | `say` returns `Speech is not available on this computer.` | Nothing |
 
-After a load failure, the voice stays in the failed state. Turn the voice off
-and on again to start a new attempt. When the files are back, the new attempt
-loads Kokoro.
+After a load failure, the voice stays in the failed state, and `say` starts no
+new attempt. Turn the voice off and on again to start a new attempt. When the
+files are back, the new attempt loads the voice.
 
-The console warning gives the cause, names the `copy-assets` command, and names
-`kokoro: false`. A host that updates the package and keeps an older `models.json`
-(one with no `kokoro` field) gets the system voice, one `onError("voice-load")`,
-and one console warning.
+A fallback speaks with the system voice whose language matches the model's
+language, for example a Vietnamese system voice for `pocket-vi`. Without a
+voice model at all, the system voice uses `lang` or the document language.
 
-### Choose the Kokoro model and voice
-
-`copy-assets` accepts two Kokoro models:
-
-| Name | Type | Size |
-|---|---|---|
-| `kokoro-v1.0` (default) | `fp32` | 326 MB |
-| `kokoro-82m-v1.0` | `fp32` | 326 MB |
-| `kokoro-82m-v1.0` | `fp16` | 163 MB |
-| `kokoro-82m-v1.0` | `q8` | 92 MB |
-| `kokoro-82m-v1.0` | `q4` | 305 MB |
-| `kokoro-82m-v1.0` | `q4f16` | 155 MB |
-
-`kokoro-v1.0` has one model file, `kokoro-v1.0.onnx`. `kokoro-82m-v1.0` has a
-model file for each type in its `onnx/` folder.
-
-```bash
-npx web-agent-whisper copy-assets ./dist/web-agent-whisper --kokoro kokoro-82m-v1.0 --kokoro-dtype q8
-```
-
-`--kokoro-dtype` chooses the type. The default is `fp32`.
-
-`--kokoro-voices` takes a comma-separated list of English voice names, for
-example `--kokoro-voices af_heart,af_bella`. The default is `af_heart`. A voice
-name starts with `af_`, `am_`, `bf_` or `bm_`. `kokoro-js` 1.2.1 contains the 28
-English voices, so a voice from `kokoro-js` needs no download.
-
-Use `--no-kokoro` to copy no Kokoro file. The command writes no `kokoro` field in
-`models.json`, and the page then uses the system voice.
-
-With `--models <dir>`, the folder holds the Kokoro files here:
-
-```text
-models-pack/
-  index.json
-  kokoro-v1.0/
-    kokoro-v1.0.onnx
-    config.json
-    tokenizer.json
-    tokenizer_config.json
-    # voices/<voice>.bin only when the voice is not in kokoro-js
-```
-
-### All files come from your own web server
-
-The Kokoro worker requests only files from your own web server: the tokenizer
-files, the voice files, the model file and the ONNX Runtime files. A request to
-another host is refused. `kokoro-js` has a fixed address on Hugging Face for its
-voice files; the worker sends that address to your model folder instead, so no
-request leaves your server.
-
-The files are:
-
-- `models/models.json` with a `kokoro` entry (`dir`, `file`, `sha256`, `voices`)
-- the model file (`<dir>/<file>`)
-- the voice files (`<dir>/voices/<name>.bin`)
-- `<dir>/tokenizer.json`, `<dir>/tokenizer_config.json` and `<dir>/config.json`
-- the `ort/` folder (`ort-wasm-simd-threaded.mjs` and `ort-wasm-simd-threaded.wasm`)
-
-### Response headers
-
-Add the two response headers in
-[Getting started with dictation](./dictation-setup.md#3-set-the-response-headers),
-step 3, so the page is cross-origin isolated and the model can use more than one
-thread. On a Linux computer with 12 CPU threads, with the headers on the page and
-on every file, the first sound came 12.9 s after the `say` call with a cold
-model. Without the headers it came after 19.8 s, and the pauses between
-sentences were 6.0 to 6.3 s instead of 1.7 to 2.7 s. See that step for the
-server examples and the measured times.
-
-## Button states
-
-| State | Icon | Label and tooltip |
-|---|---|---|
-| Kokoro loading | `volume_up`, thin progress ring | `Turn off agent voice. Loading natural voice: 48%` |
-| Voice on | `volume_up` | `Turn off agent voice` |
-| Voice off | `volume_off` | `Turn on agent voice` |
-| No usable voice | `volume_off`, disabled | `Agent voice is not available on this computer` |
-
-The last row applies only with `kokoro: false`. With Kokoro, the button is never
-disabled.
+The console warning gives the cause and names the `copy-assets` command.
 
 ## The `say` tool
 
-`say({ text })` speaks `text` and waits for the sound to end before it returns
-`{"spoken":true}`. Two `say` calls at the same time speak one after the other.
+`say({ text, model? })` speaks `text` and waits for the sound to end before it
+returns `{"spoken":true}`. Two `say` calls at the same time speak one after the
+other.
 
-With Kokoro, the text is cut into sentences. A sentence longer than 250
-characters is cut into pieces at a comma, a semicolon, a colon or a space. The
-next piece is made while the current piece plays.
+- Without `model`, the chosen voice speaks: the voice of the language chosen on
+  the speaker, or the system voice when no voice model is there.
+- With `model`, that voice speaks this call only. The user's choice does not
+  change. Use this only when the agent has to speak another language than the
+  chosen one.
+- With two or more voice models, the `say` tool of `toolProvider` has `model`
+  as an enum of the model ids, and its description lists `id: language` for
+  each one, for example `pocket-vi: Vietnamese`. With one voice, or with no
+  `models.json`, the tool has no `model` parameter. `sayTool` never has one.
+- An unknown `model` returns `Unknown voice model. Use one of: ...` and speaks
+  nothing.
+- The text is cut into sentences with `Intl.Segmenter` in the voice's language.
+  A sentence longer than 250 characters is cut into pieces at a comma, a
+  semicolon, a colon or a space. The next piece is made while the current piece
+  plays.
 
 | Result | Meaning |
 |---|---|
 | `Text must be 1-500 characters.` | The text was empty or longer than `maxChars` (default `500`). Nothing was spoken. |
-| `Speech is not available on this computer.` | Kokoro failed and no installed system voice matches the language. |
+| `Unknown voice model. Use one of: ...` | `model` is not one of the voice models of `models.json`. Nothing was spoken. |
+| `Speech is not available on this computer.` | The voice failed and no system voice matches its language, or the page has no voice and no system voice. |
 | `The user turned the agent voice off. Reply in text.` | The voice is off for this chat. |
 | `Speech failed: <message>.` | A sentence or a piece failed. `onError` receives `code: "speech-failed"`. |
 | `Speech failed: audio is blocked.` | The browser did not start the sound in 5 seconds, because the user has not used the page yet. `onError` receives `code: "speech-failed"`. |
 | `Speech timed out.` | One sentence or one piece did not end before its limit. `onError` receives `code: "timeout"`. |
-| `Stopped.` | The turn was stopped, or the session was closed, while the tool spoke. |
+| `Stopped.` | The turn was stopped, the chat changed, or the session was closed, while the tool spoke. |
 
 Every error has `isError: true`. Turning the voice off while the agent is
-speaking in this chat stops the Kokoro sound at once. With the system voice, it
-calls `speechSynthesis.cancel()`, which also stops speech that the host started
-at that moment.
+speaking in this chat stops the sound at once. With the system voice, it calls
+`speechSynthesis.cancel()`, which also stops speech that the host started at
+that moment.
+
+A chat change stops a sentence that is being made for the old chat: the new chat
+does not hear it.
 
 The text is for the model. In the chat, the voice-off result shows as
 `<agent> could not speak: the agent voice is off.`, so the user does not see the
@@ -249,39 +251,83 @@ After the user presses Stop, core replaces the tool result with
 `Tool execution aborted.`, so the model does not see `Stopped.`. The speech still
 stops at once.
 
+## Button states
+
+| State | Icon | Label and tooltip |
+|---|---|---|
+| Voice loading | `volume_up`, thin progress ring | `Turn off agent voice. Loading natural voice: 48%` |
+| Voice on | `volume_up` | `Turn off agent voice` |
+| Voice off | `volume_off` | `Turn on agent voice` |
+| No voice and no system voice | `volume_off`, disabled | `Agent voice is not available on this computer` |
+
+The badge of the chosen language is drawn on the button in every state.
+
 ## Browser limits
 
 - **Linux Chrome needs a flag for the system voice.** Launch Chrome with
   `--enable-speech-dispatcher` and install `speech-dispatcher` with a local
   synthesizer such as `espeak-ng`. Without that flag, `getVoices()` returns no
-  local voices. Kokoro needs no flag.
+  local voices. Kitten and Kokoro need no flag.
 - **One user action is required before speech.** Browsers block sound until the
-  user clicks, taps, or presses a key on the page once. With Kokoro, the browser
-  does not start the sound before the first user action, and `say` returns
-  `Speech failed: audio is blocked.` after 5 seconds.
+  user clicks, taps, or presses a key on the page once. With a voice model, the
+  browser does not start the sound before the first user action, and `say`
+  returns `Speech failed: audio is blocked.` after 5 seconds.
 - **Turning the voice off cancels the system speech.** When the agent is speaking
   in this chat with the system voice, turning the voice off calls
-  `speechSynthesis.cancel()`. That call also stops speech that the host started at
-  that moment. With Kokoro, turning the voice off stops only the agent's sound.
+  `speechSynthesis.cancel()`. That call also stops speech that the host started
+  at that moment. With a voice model, turning the voice off stops only the
+  agent's sound.
+
+## Your own voice engine
+
+A voice runtime runs the models of one `runtime` value of `models.json`. Pass
+your own in `runtimes`:
+
+```ts
+import type { VoiceContext, VoiceEngine, VoiceModel, VoiceRuntime } from "@cuatoi/web-agent-whisper";
+
+const myRuntime: VoiceRuntime = {
+  id: "my-voice", // the runtime value of the models it runs
+  createVoice(model: VoiceModel, ctx: VoiceContext): VoiceEngine {
+    return {
+      async load(onPercent) { onPercent(100); },
+      async make(sentence, { speed, signal }) {
+        return { samples: new Float32Array(24000), sampleRate: 24000 };
+      },
+      dispose() {},
+    };
+  },
+};
+```
+
+- `VoiceModel` is one entry of the `tts` list: `id`, `runtime`, `dir`,
+  `languages`, `files` and `options`.
+- `VoiceContext` holds `modelUrl` (the absolute folder of `models.json`),
+  `wasmUrl` (the absolute ONNX Runtime folder) and `speaker` (the `kokoro.voice`
+  option, or `voices[model.id].speaker`).
+- `VoiceEngine.load` rejects on a failure; the next use calls it again.
+  `make` returns mono samples and their sample rate.
 
 ## Licence
 
 `kokoro-js` uses the `phonemizer` package. `phonemizer` contains eSpeak NG, which
 is licensed under the GNU General Public License, version 3 (GPL-3.0).
 
-An app that imports `@cuatoi/web-agent-whisper/kokoro` has this code in its build
-output, also when you set `kokoro: false`. The bundler builds the Kokoro worker
-and its libraries even when the page never loads them. An app that does not import
-`/kokoro` has no `kokoro-js` code. Check the licence before you give the app to
-others. See `NOTICE` in the package.
+An app that imports `@cuatoi/web-agent-whisper/kitten` or
+`@cuatoi/web-agent-whisper/kokoro` has this code in its build output, also when
+the runtime is not used. An app that imports neither has no `kokoro-js` code.
+Check the licence before you give the app to others. See `NOTICE` in the package.
 
 ## Exported names
 
 - `agentVoice(options)` returns an `AgentVoice`.
-- `AgentVoice` holds `toggle`, `sayTool`, `isOn(sessionId)` and `setOn(sessionId, on)`.
+- `AgentVoice` holds `toggle`, `sayTool`, `toolProvider`, `isOn(sessionId)` and `setOn(sessionId, on)`.
 - `AgentVoiceOptions` describes the options.
+- `VoiceModelOptions` describes one entry of the `voices` option.
 - `AgentVoiceKokoroOptions` describes the `kokoro` object option.
-- `kokoroRuntime()`, from `@cuatoi/web-agent-whisper/kokoro`, returns the Kokoro `VoiceRuntime` for the `runtimes` option. Only its `id`, `"kokoro"`, is public.
+- `kittenRuntime()`, from `@cuatoi/web-agent-whisper/kitten`, returns the Kitten `VoiceRuntime` for the `runtimes` option.
+- `kokoroRuntime()`, from `@cuatoi/web-agent-whisper/kokoro`, returns the Kokoro `VoiceRuntime` for the `runtimes` option.
+- `VoiceRuntime`, `VoiceEngine`, `VoiceModel` and `VoiceContext` describe a voice engine.
 - `AgentVoiceLabels` describes the button strings.
 - `AgentVoiceErrorInfo` is the object that `onError` receives.
 - `AgentVoiceErrorCode` is `"speech-failed"`, `"timeout"`, or `"voice-load"`.

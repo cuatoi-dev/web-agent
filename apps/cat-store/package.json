@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
-    "copy-whisper-assets": "web-agent-whisper copy-assets dist/web/web-agent-whisper",
+    "copy-whisper-assets": "web-agent-whisper copy-assets dist/web/web-agent-whisper --tts kokoro-v1.0",
     "build": "pnpm typecheck && webpack --mode production && webpack --config webpack.genui.config.js --mode production && pnpm build:server && pnpm copy-whisper-assets",
     "build:server": "node scripts/emit-cjs-marker.mjs && tsc -p tsconfig.server.json",
     "start:server": "node dist/node/server/index.js",

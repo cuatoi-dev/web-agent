@@ -28,6 +28,8 @@ export interface WhisperEngine {
 export interface PageManifest {
   /** The `stt` list; without one, the model of the `whisper` field; else []. */
   stt: SttModel[];
+  /** The `tts` list: the voice models. */
+  tts: SttModel[];
   /** `vad.file`, relative to the model folder; null when missing. */
   vadFile: string | null;
   /** `runtimes`: the engine file and its sha256 per runtime id. */

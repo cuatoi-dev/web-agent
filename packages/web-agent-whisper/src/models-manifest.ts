@@ -75,6 +75,24 @@ function parseRuntimes(raw: unknown): Record<string, RuntimeEngineEntry> {
 }
 
 /**
+ * An older `models.json` has a `kokoro` field and no `tts` list: one Kokoro voice model, English only.
+ * Its id and folder are the field's `dir`; the file and its hash and the voices come from the same field.
+ */
+function kokoroEntry(raw: unknown): ModelListEntry | null {
+  if (!raw || typeof raw !== "object") return null;
+  const k = raw as { dir?: unknown; file?: unknown; sha256?: unknown; voices?: unknown };
+  if (!isSafePath(k.dir) || k.dir.includes("/")) return null;
+  if (!isSafePath(k.file) || typeof k.sha256 !== "string" || !SHA256.test(k.sha256)) return null;
+  if (!Array.isArray(k.voices) || k.voices.length === 0) return null;
+  if (!k.voices.every((v): v is string => typeof v === "string" && v.length > 0)) return null;
+  return {
+    id: k.dir, runtime: "kokoro", dir: k.dir, languages: ["en"],
+    files: { model: { path: k.file, sha256: k.sha256 } },
+    options: { voices: [...k.voices] },
+  };
+}
+
+/**
  * The speech model an older `models.json` names in `whisper`, as an `stt` entry. No languages: no menu, and the
  * host's `language` reaches the worker as today (an English-only model ignores it with one warning).
  */
@@ -88,15 +106,24 @@ function whisperEntry(w: WhisperModelSpec): ModelListEntry {
 /** What the page reads from `models.json`. The `stt` list wins; `whisper` counts only when there is no list. */
 export function parsePageManifest(raw: unknown): PageManifest | null {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as { version?: unknown; whisper?: unknown; vad?: { file?: unknown }; stt?: unknown; runtimes?: unknown };
+  const r = raw as {
+    version?: unknown; whisper?: unknown; vad?: { file?: unknown }; stt?: unknown; tts?: unknown; kokoro?: unknown;
+    runtimes?: unknown;
+  };
   if (r.version !== 1) return null;
   const whisper = r.whisper === undefined ? null : parseWhisper(r.whisper);
   const list = Array.isArray(r.stt)
     ? r.stt.map(parseSttEntry).filter((e): e is ModelListEntry => e !== null)
     : null;
   const stt = list ?? (whisper ? [whisperEntry(whisper)] : []);
+  const ttsList = Array.isArray(r.tts)
+    ? r.tts.map(parseSttEntry).filter((e): e is ModelListEntry => e !== null)
+    : null;
+  // With a `tts` list the `kokoro` field does not count; without one, an older folder keeps its Kokoro voice.
+  const legacy = ttsList ? null : kokoroEntry(r.kokoro);
+  const tts = ttsList ?? (legacy ? [legacy] : []);
   const vadFile = r.vad && isSafePath(r.vad.file) ? r.vad.file : null;
-  return { stt, vadFile, runtimes: parseRuntimes(r.runtimes) };
+  return { stt, tts, vadFile, runtimes: parseRuntimes(r.runtimes) };
 }
 
 /** The Whisper model of a "transformers" entry, for the worker's load message; undefined for any other entry. */
@@ -111,7 +138,8 @@ const manifestReads = new Map<string, Promise<unknown>>();
 export function readManifestJson(modelUrl: string, fetchFn: FetchFn = (input, init) => fetch(input, init)): Promise<unknown> {
   let read = manifestReads.get(modelUrl);
   if (!read) {
-    read = fetchFn(`${modelUrl}models.json`, { cache: "no-store" })
+    read = Promise.resolve()
+      .then(() => fetchFn(`${modelUrl}models.json`, { cache: "no-store" }))
       .then((res) => (res.ok ? (res.json() as Promise<unknown>) : null))
       .catch(() => null);
     manifestReads.set(modelUrl, read);

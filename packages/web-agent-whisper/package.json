@@ -60,6 +60,11 @@
       "import": "./dist/kokoro.js",
       "default": "./dist/kokoro.js"
     },
+    "./kitten": {
+      "types": "./dist/kitten/index.d.ts",
+      "import": "./dist/kitten/index.js",
+      "default": "./dist/kitten/index.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {

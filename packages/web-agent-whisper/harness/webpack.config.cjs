@@ -21,7 +21,13 @@ const dictationOnly = {
   entry: { main: path.join(__dirname, "dictation-only.mjs") },
   output: { path: path.join(__dirname, "dist-dictation-only"), publicPath: "/", clean: true },
 };
-const configs = [main, dictationOnly];
+const noKitten = {
+  ...shared,
+  name: "no-kitten",
+  entry: { main: path.join(__dirname, "no-kitten.mjs") },
+  output: { path: path.join(__dirname, "dist-no-kitten"), publicPath: "/", clean: true },
+};
+const configs = [main, dictationOnly, noKitten];
 // WHISPER_HARNESS_NO_GUARD=1 also builds the page with a guard that allows everything (proxy proof only).
 if (process.env.WHISPER_HARNESS_NO_GUARD === "1") {
   configs.push({

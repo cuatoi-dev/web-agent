@@ -95,12 +95,15 @@ export function parseCliArgs(argv) {
   return { cmd, dest, values };
 }
 
-function isLegacyKokoroEnabled(options, env) {
-  if (options.noKokoro === true) return false;
-  if (options.kokoro !== undefined || options.kokoroDtype !== undefined || options.kokoroVoices !== undefined) {
-    return true;
-  }
+/** True when a voice model is copied by default: WEB_AGENT_KOKORO=0 turns the default voice off. */
+function defaultVoiceEnabled(env) {
   return env.WEB_AGENT_KOKORO !== "0";
+}
+
+/** True when the host asked for Kokoro itself with a --kokoro... option or WEB_AGENT_KOKORO_MODEL. */
+function kokoroAsked(options, env) {
+  return options.kokoro !== undefined || options.kokoroDtype !== undefined || options.kokoroVoices !== undefined
+    || env.WEB_AGENT_KOKORO_MODEL !== undefined;
 }
 
 function classifySpecs(rawList, kind, manifest, opts) {
@@ -174,11 +177,15 @@ export function buildSelection(options, manifest, env) {
   }
 
   let ttsList;
+  let kokoroByFlag = false;
   if (options.tts !== undefined) {
     ttsList = parseIdList(options.tts, "tts");
-  } else if (isLegacyKokoroEnabled(options, env)) {
-    const k = options.kokoro ?? env.WEB_AGENT_KOKORO_MODEL ?? defaultTts;
+  } else if (kokoroAsked(options, env)) {
+    const k = options.kokoro ?? env.WEB_AGENT_KOKORO_MODEL ?? manifest.defaultKokoro ?? "kokoro-v1.0";
     ttsList = k ? [k] : [];
+    kokoroByFlag = true; // the legacy Kokoro flags name a Kokoro model
+  } else if (defaultVoiceEnabled(env)) {
+    ttsList = defaultTts ? [defaultTts] : [];
   } else {
     ttsList = [];
   }
@@ -196,7 +203,10 @@ export function buildSelection(options, manifest, env) {
   }
 
   const useLegacyStt = options.stt === undefined && sttList.length === 1;
-  const useLegacyTts = options.tts === undefined && ttsList.length === 1;
+  // A default voice model without a manifest entry (an older manifest) is the legacy Kokoro model.
+  const useLegacyTts = kokoroByFlag
+    || (options.tts === undefined && ttsList.length === 1
+      && !findManifestEntry(manifest, ttsList[0]) && Boolean(manifest.kokoro?.[ttsList[0]]));
 
   const sttRes = useLegacyStt
     ? {

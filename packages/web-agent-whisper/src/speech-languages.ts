@@ -60,6 +60,30 @@ export function languageName(code: string): string {
   }
 }
 
+/**
+ * The host's `languages`, in its order, as far as the models have them. A code that no model of
+ * `listed` has warns once; none left: all.
+ */
+export function hostLanguages(
+  available: string[],
+  wanted: string[] | undefined,
+  listed: string[],
+  kind: "speech" | "voice",
+): string[] {
+  if (!wanted || wanted.length === 0) return available;
+  const out: string[] = [];
+  const unknown: string[] = [];
+  for (const code of wanted) {
+    const entry = findLanguage(available, code);
+    if (!entry) { if (!findLanguage(listed, code)) unknown.push(code); } // a listed language without a runtime has its own line
+    else if (!out.includes(entry)) out.push(entry);
+  }
+  for (const code of unknown) {
+    console.warn(`[web-agent-whisper] The option \`languages\` names "${code}", but no ${kind} model with a runtime on this page has it, so it is not offered.`);
+  }
+  return out.length > 0 ? out : available;
+}
+
 /** One console line per runtime that `models.json` needs and the page does not have. */
 export function runtimeHints(models: readonly SttModel[], runtimeIds: ReadonlySet<string>): string[] {
   const missing = new Map<string, string[]>();
@@ -76,5 +100,25 @@ export function runtimeHints(models: readonly SttModel[], runtimeIds: ReadonlySe
       ? `${what}Add it: import { tinyasrRuntime } from "@cuatoi/web-agent-whisper/tinyasr"; `
         + "whisperDictation({ runtimes: [tinyasrRuntime()] })."
       : `${what}Pass a runtime with the id "${id}" in the \`runtimes\` option.`;
+  });
+}
+
+/** One console line per voice runtime that `models.json` has and `agentVoice()` does not. */
+export function voiceRuntimeHints(models: readonly SttModel[], runtimeIds: ReadonlySet<string>): string[] {
+  const missing = new Map<string, string[]>();
+  for (const m of models) {
+    if (runtimeIds.has(m.runtime)) continue;
+    const langs = missing.get(m.runtime) ?? [];
+    for (const l of m.languages) if (!langs.includes(l)) langs.push(l);
+    missing.set(m.runtime, langs);
+  }
+  return [...missing].map(([id, langs]) => {
+    const what = `[web-agent-whisper] models.json has voice models for the runtime "${id}" (${langs.join(", ")}), `
+      + "but agentVoice() has no such runtime, so agentVoice() does not use these voices. ";
+    if (id === "kitten" || id === "kokoro") {
+      return `${what}Install it with "npm install kokoro-js@1.2.1" and add it: import { ${id}Runtime } from `
+        + `"@cuatoi/web-agent-whisper/${id}"; agentVoice({ runtimes: [${id}Runtime()] }).`;
+    }
+    return `${what}Pass a runtime with the id "${id}" in the \`runtimes\` option.`;
   });
 }

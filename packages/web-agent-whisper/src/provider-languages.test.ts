@@ -11,6 +11,7 @@ const tiny = (id: string, languages: string[]): SttModel =>
 const MANIFEST: PageManifest = {
   stt: [{ id: "whisper-base.en", runtime: "transformers", dir: "whisper-base.en", languages: ["en"], files: {}, options: { dtype: "q8", multilingual: false } },
     tiny("tinyasr-vi", ["vi"]), tiny("tinyasr-zh", ["zh"])],
+  tts: [],
   vadFile: "silero-vad/silero_vad_v5.onnx",
   runtimes: { tinyasr: { engine: "runtimes/tinyasr/tinyasr.wasm", sha256: SHA } },
 };

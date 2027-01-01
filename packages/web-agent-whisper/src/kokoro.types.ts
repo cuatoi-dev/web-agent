@@ -77,6 +77,8 @@ export interface KokoroEngine {
   percent(): number;
   /** Load attempts so far; 0 before the first. */
   attempt(): number;
+  /** Why the last load attempt failed, or null. */
+  reason(): string | null;
   /** The voices of models.json once ready; [] before. */
   voices(): readonly string[];
   /** idle or failed -> loading, with a new worker. Returns the current attempt number. */
@@ -85,9 +87,14 @@ export interface KokoroEngine {
   whenSettled(): Promise<"ready" | "failed">;
   /** Asks the worker for one piece. `result` rejects with a KokoroPieceError. */
   make(text: string, voice: string, speed: number): KokoroJob;
+  /** Ends the worker and frees the model. A later ensureLoading starts a new worker. */
+  dispose(): void;
   /** Called on every change of state or percent. Returns an unsubscribe function. */
   subscribe(listener: () => void): () => void;
 }
+
+/** The page-wide engine for a pair of folders, for example `pageKokoro`. */
+export type KokoroEngines = (modelUrl: string, wasmUrl: string) => KokoroEngine;
 
 /** What the engine needs — fakes in unit tests. */
 export interface KokoroEngineDeps {

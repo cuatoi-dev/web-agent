@@ -1,43 +1,24 @@
-import { z } from "zod";
-import type {
-  AttachmentProvider,
-  AttachmentProviderView,
-  CustomToolDef,
-  ToolContext,
-  ToolOutcome,
-} from "@cuatoi/web-agent-core";
-import { DEFAULT_AGENT_VOICE_LABELS } from "./labels.js";
-import { enterSpeechQueue } from "./voice-queue.js";
-import { voiceLinks } from "./links.js";
-import { createVoiceState } from "./voice-state.js";
-import { folderUrl } from "./audio-utils.js";
-import { splitPieces, splitSentences } from "./speech-split.js";
-import {
-  BLOCKED_TEXT, SAY_DESCRIPTION, STOPPED_TEXT, TIMEOUT_TEXT, UNAVAILABLE_TEXT, VOICE_LOAD_TEXT, VOICE_OFF_PHRASE,
-  VOICE_OFF_TEXT,
-} from "./voice-texts.js";
-import type { KokoroEngine, KokoroJob, KokoroPieceError, KokoroWait, StopGate, StopReason } from "./kokoro.types.js";
 import type {
   ActiveSpeaker,
   AgentVoice,
   AgentVoiceDeps,
-  AgentVoiceKokoroOptions,
   AgentVoiceLabels,
   AgentVoiceOptions,
-  SpeechOutcome,
-  SpeechSynthesisLike,
-  SpeechVoiceLike,
 } from "./types.js";
+import { folderUrl } from "./audio-utils.js";
+import { DEFAULT_AGENT_VOICE_LABELS } from "./labels.js";
+import { voiceLinks } from "./links.js";
+import { badgeOf, findLanguage, languageName } from "./speech-languages.js";
+import type { VoiceModel } from "./runtime.types.js";
+import { createSay } from "./voice-say.js";
+import { createVoiceSelector } from "./voice-select.js";
+import { createSystemVoice } from "./voice-system.js";
+import type { VoiceRecord } from "./voice.types.js";
+import { createVoiceCache } from "./voice-voices.js";
+import { hiddenLanguagePrompt, preferredLanguageText } from "./voice-prompt.js";
+import { createVoiceState } from "./voice-state.js";
 
 const DEFAULT_BASE_URL = "/web-agent-whisper/";
-const VOICE_LIST_TIMEOUT_MS = 5000;
-const MS_PER_CHAR = 150;
-
-const SAY_INPUT_SCHEMA = z.object({ text: z.string() }).strict();
-
-function normalizeLang(tag: string): string {
-  return tag.trim().toLowerCase().replace(/_/g, "-");
-}
 
 export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDeps): AgentVoice {
   const labels: AgentVoiceLabels = { ...DEFAULT_AGENT_VOICE_LABELS, ...(options.labels ?? {}) };
@@ -46,109 +27,121 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   const pitch = options.pitch ?? 1;
   const maxChars = options.maxChars ?? 500;
   const sentenceTimeoutMs = options.sentenceTimeoutMs ?? 15000;
-  const synthesis = deps.getSynthesis();
 
   const state = createVoiceState(defaultOn);
   const listeners = new Set<() => void>();
-  const voiceWaiters: Array<() => void> = [];
-  let usableVoice: SpeechVoiceLike | null = null;
-  let voicesEverLoaded = false;
-  let warnedUnknownVoice = false;
   let activeSpeaker: ActiveSpeaker | null = null;
-
-  // Kokoro unless the host sets `kokoro: false` or passes no kokoroRuntime(). Then `engine` is null, and
-  // every line below that reads `engine` is skipped: the system-voice code path, unchanged. `undefined` or
-  // `true` uses the default folders; an object overrides them.
-  const kokoroOpts =
-    options.kokoro === false ? null : options.kokoro === true || options.kokoro === undefined ? {} : options.kokoro;
-  // A const, so that every closure below sees it narrowed.
-  const engine: KokoroEngine | null = kokoroOpts ? kokoroEngineFor(kokoroOpts) : null;
-  function kokoroEngineFor(o: AgentVoiceKokoroOptions): KokoroEngine | null {
-    const base = folderUrl(o.baseUrl ?? DEFAULT_BASE_URL, deps.baseURI());
-    const modelUrl = folderUrl(o.modelUrl ?? `${base}models/`, deps.baseURI());
-    const wasmUrl = folderUrl(o.wasmUrl ?? `${base}ort/`, deps.baseURI());
-    if (deps.kokoro) return deps.kokoro(modelUrl, wasmUrl);
-    deps.missingKokoro(modelUrl);
-    return null;
-  }
-  let joinedAttempt = 0; // the last attempt this voice started or joined
-  let reportedAttempt = 0; // the last attempt this voice reported with onError("voice-load")
-  let warnedKokoroVoice = false;
-
-  function join(attempt: number): void {
-    joinedAttempt = attempt;
-  }
-
-  function startKokoro(): void {
-    if (engine) join(engine.ensureLoading()); // also from "failed": the off-and-on retry
-  }
-
-  engine?.subscribe(() => {
-    if (engine && engine.state() === "failed" && joinedAttempt === engine.attempt() && reportedAttempt !== joinedAttempt) {
-      reportedAttempt = joinedAttempt;
-      options.onError?.({ code: "voice-load", message: VOICE_LOAD_TEXT });
-    }
-    notify();
-  });
-
-  function kokoroVoice(): string {
-    const list = engine ? engine.voices() : [];
-    const wanted = kokoroOpts?.voice;
-    if (wanted && list.includes(wanted)) return wanted;
-    if (wanted && !warnedKokoroVoice) {
-      warnedKokoroVoice = true;
-      console.warn(`[web-agent-whisper] Kokoro voice "${wanted}" is not in models.json; using "${list[0]}".`);
-    }
-    return list[0];
-  }
-
-  function refreshVoice(): void {
-    const raw = synthesis ? synthesis.getVoices() : [];
-    if (raw.length > 0) voicesEverLoaded = true;
-    const local = raw.filter((v) => v.localService === true);
-    const wantedName = options.voice ?? "";
-    if (wantedName !== "") {
-      const exact = local.find((v) => v.name === wantedName);
-      if (exact) {
-        usableVoice = exact;
-        return;
-      }
-      if (voicesEverLoaded && !warnedUnknownVoice) {
-        warnedUnknownVoice = true;
-        console.warn(
-          `[web-agent-whisper] voice "${wantedName}" is not available; using the language instead.`,
-        );
-      }
-    }
-    const wantedRaw = options.lang?.trim() || deps.documentLang().trim() || "en-US";
-    const wanted = normalizeLang(wantedRaw);
-    const base = wanted.split("-")[0];
-    usableVoice =
-      local.find((v) => normalizeLang(v.lang) === wanted)
-      ?? local.find((v) => normalizeLang(v.lang).split("-")[0] === base)
-      ?? null;
-  }
+  // A load asked for by the user (or Live) before models.json was read. Opening a chat never sets this.
+  let loadPending = false;
 
   function notify(): void {
     for (const listener of [...listeners]) listener();
   }
 
-  function onVoicesChanged(): void {
-    refreshVoice();
-    const waiting = voiceWaiters.splice(0, voiceWaiters.length);
-    for (const finish of waiting) finish();
-    notify();
+  const base = folderUrl(options.baseUrl ?? DEFAULT_BASE_URL, deps.baseURI());
+  const modelUrl = folderUrl(options.modelUrl ?? `${base}models/`, deps.baseURI());
+  const wasmUrl = folderUrl(options.wasmUrl ?? `${base}ort/`, deps.baseURI());
+  // Kokoro unless the host sets `kokoro: false`. `undefined` or `true` uses the default folders.
+  const kokoroOpts =
+    options.kokoro === false ? null : options.kokoro === true || options.kokoro === undefined ? {} : options.kokoro;
+
+  /** The folders of one runtime: the kokoro option's own folders win, then the top-level ones. */
+  function folders(o: { baseUrl?: string; modelUrl?: string; wasmUrl?: string } | null): { modelUrl: string; wasmUrl: string } {
+    if (!o || (o.baseUrl === undefined && o.modelUrl === undefined && o.wasmUrl === undefined)) {
+      return { modelUrl, wasmUrl };
+    }
+    const b = o.baseUrl === undefined ? null : folderUrl(o.baseUrl, deps.baseURI());
+    const m = o.modelUrl !== undefined ? folderUrl(o.modelUrl, deps.baseURI()) : b ? folderUrl(`${b}models/`, deps.baseURI()) : modelUrl;
+    const w = o.wasmUrl !== undefined ? folderUrl(o.wasmUrl, deps.baseURI()) : b ? folderUrl(`${b}ort/`, deps.baseURI()) : wasmUrl;
+    return { modelUrl: m, wasmUrl: w };
   }
 
-  refreshVoice();
-  synthesis?.addEventListener("voiceschanged", onVoicesChanged);
+  function speakerOf(model: VoiceModel): string | undefined {
+    return (model.runtime === "kokoro" ? kokoroOpts?.voice : undefined) ?? options.voices?.[model.id]?.speaker;
+  }
+
+  const selector = createVoiceSelector({
+    modelUrl,
+    language: options.language,
+    languages: options.languages,
+    runtimes: options.runtimes ?? [],
+    readManifest: (modelUrl) => deps.readManifest(modelUrl),
+    documentLang: () => deps.documentLang(),
+    // `kokoro: false` turns Kokoro off even when a host passes kokoroRuntime().
+    accept: (m) => !(m.runtime === "kokoro" && kokoroOpts === null),
+    context: (m) => {
+      const f = m.runtime === "kokoro" ? folders(kokoroOpts) : { modelUrl, wasmUrl };
+      const speaker = speakerOf(m);
+      return { ...f, ...(speaker === undefined ? {} : { speaker }) };
+    },
+  });
 
   function isOn(sessionId: string): boolean {
     return state.isOn(sessionId);
   }
 
+  /** The language of the system voice when no voice model is chosen: today's rule. */
+  function systemLanguage(): string {
+    return options.lang?.trim() || deps.documentLang().trim() || "en-US";
+  }
+
+  const system = createSystemVoice({
+    getSynthesis: () => deps.getSynthesis(),
+    createUtterance: (text) => deps.createUtterance(text),
+    setTimeout: (fn, ms) => deps.setTimeout(fn, ms),
+    clearTimeout: (id) => deps.clearTimeout(id),
+    rate,
+    pitch,
+    sentenceTimeoutMs,
+    ...(options.voice === undefined ? {} : { voice: options.voice }),
+    language: systemLanguage,
+    isOn,
+    ...(options.onError === undefined ? {} : { onError: options.onError }),
+    onChange: notify,
+  });
+
+  const voices = createVoiceCache({
+    context: (m) => selector.contextOf(m),
+    runtimeOf: (m) => selector.runtimeOf(m),
+    player: () => deps.player(),
+    setTimeout: (fn, ms) => deps.setTimeout(fn, ms),
+    clearTimeout: (id) => deps.clearTimeout(id),
+    rate,
+    ...(options.onError === undefined ? {} : { onError: options.onError }),
+    onChange: () => notify(),
+  });
+
+  function hasVoice(): boolean {
+    return selector.models().length > 0;
+  }
+
+  function systemVoice(): boolean {
+    return system.pick(systemLanguage()) !== null;
+  }
+
+  function chosenRecord(): VoiceRecord | null {
+    const m = selector.model();
+    return m ? voices.get(m.id) ?? null : null;
+  }
+
+  /** Starts loading the chosen voice, when the voice is on in the active chat. Nothing for a chat that is closed. */
+  function startChosenLoad(restart: boolean): void {
+    if (!isOn(state.active())) {
+      loadPending = false;
+      return;
+    }
+    const m = selector.model();
+    if (!m) {
+      loadPending = true;
+      return;
+    }
+    loadPending = false;
+    voices.load(voices.acquire(m), restart).catch(() => undefined);
+  }
+
   function stopIfOff(sessionId: string): void {
     if (!isOn(sessionId) && activeSpeaker?.sessionId === sessionId) activeSpeaker.stop("off");
+    if (!isOn(state.active())) loadPending = false;
   }
 
   function setOn(sessionId: string, on: boolean): void {
@@ -156,7 +149,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     state.choose(sessionId, on);
     stopIfOff(sessionId);
     // Nothing loads for a chat that is not open.
-    if (on && !was && sessionId === state.active()) startKokoro();
+    if (on && !was && sessionId === state.active()) startChosenLoad(true);
     notify();
   }
 
@@ -165,7 +158,8 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     const was = isOn(sessionId);
     state.hold(sessionId);
     // The voice can be on with nothing loaded yet, because opening a chat loads nothing.
-    if (!was || engine?.state() === "idle") startKokoro();
+    const rec = chosenRecord();
+    if (!was || !rec || rec.state === "idle") startChosenLoad(true);
     notify();
   }
 
@@ -176,287 +170,63 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   }
 
   function pick(): void {
-    if (!usableVoice && !engine) return;
+    if (!hasVoice() && !systemVoice()) return;
     setOn(state.active(), !isOn(state.active()));
   }
 
-  function waitForVoices(signal: AbortSignal): Promise<void> {
-    if (!synthesis || voicesEverLoaded) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      let done = false;
-      let timer: ReturnType<typeof setTimeout> | null = null;
-
-      function finish(): void {
-        if (done) return;
-        done = true;
-        const i = voiceWaiters.indexOf(finish);
-        if (i >= 0) voiceWaiters.splice(i, 1);
-        if (timer !== null) deps.clearTimeout(timer);
-        signal.removeEventListener("abort", finish);
-        resolve();
-      }
-
-      voiceWaiters.push(finish);
-      timer = deps.setTimeout(finish, VOICE_LIST_TIMEOUT_MS);
-      if (signal.aborted) finish();
-      else signal.addEventListener("abort", finish, { once: true });
-    });
+  /** The user chose a voice language: save it, turn the voice on, and load its voice. Never stops a sentence. */
+  function chooseLanguage(code: string): void {
+    selector.set(code);
+    const sessionId = state.active();
+    if (!isOn(sessionId)) setOn(sessionId, true);
+    else startChosenLoad(true); // Live holds the voice on: the new choice counts from the next sentence
+    notify();
   }
 
-  function speakOne(
-    synth: SpeechSynthesisLike,
-    voice: SpeechVoiceLike,
-    sentence: string,
-    sessionId: string,
-    signal: AbortSignal,
-  ): Promise<SpeechOutcome> {
-    return new Promise<SpeechOutcome>((resolve) => {
-      // The local `utt` keeps the utterance referenced for the whole wait
-      // (Chrome can drop the events of an unreferenced utterance).
-      const utt = deps.createUtterance(sentence);
-      utt.voice = voice;
-      utt.lang = voice.lang;
-      utt.rate = rate;
-      utt.pitch = pitch;
-      let settled = false;
-      let timer: ReturnType<typeof setTimeout> | null = null;
-      const me: ActiveSpeaker = {
-        sessionId,
-        stop: (reason) => finish(reason === "off" ? { kind: "off" } : { kind: "abort" }),
-      };
-
-      function finish(outcome: SpeechOutcome): void {
-        if (settled) return;
-        settled = true;
-        utt.onend = null;
-        utt.onerror = null;
-        if (timer !== null) deps.clearTimeout(timer);
-        signal.removeEventListener("abort", onAbort);
-        if (activeSpeaker === me) activeSpeaker = null;
-        if (outcome.kind !== "end") synth.cancel();
-        resolve(outcome);
-      }
-      function onAbort(): void {
-        finish({ kind: "abort" });
-      }
-
-      utt.onend = () => finish({ kind: "end" });
-      utt.onerror = (ev) => finish({ kind: "error", error: ev.error });
-      activeSpeaker = me;
-      signal.addEventListener("abort", onAbort, { once: true });
-      const limit = sentenceTimeoutMs + (MS_PER_CHAR * sentence.length) / rate;
-      timer = deps.setTimeout(() => finish({ kind: "timeout" }), limit);
-      synth.speak(utt);
-      if (signal.aborted) finish({ kind: "abort" });
-    });
+  /** The badge of the voice language; none with fewer than 2 languages. */
+  function badge(): { badge: string; badgeLabel: string } | Record<string, never> {
+    const code = selector.languages().length > 0 ? selector.current() : undefined;
+    return code === undefined ? {} : { badge: badgeOf(code), badgeLabel: languageName(code) };
   }
 
-  /** The stop gate of one say call with Kokoro. It is the active speaker for its whole time. */
-  function openGate(sessionId: string, signal: AbortSignal): StopGate {
-    let done = false;
-    let resolveStop: (reason: StopReason) => void = () => undefined;
-    const stopped = new Promise<StopReason>((resolve) => {
-      resolveStop = resolve;
-    });
-    const me: ActiveSpeaker = { sessionId, stop: (reason) => finish(reason) };
-    function cleanup(): void {
-      signal.removeEventListener("abort", onAbort);
-      if (activeSpeaker === me) activeSpeaker = null;
-    }
-    function finish(reason: StopReason): void {
-      if (done) return;
-      done = true;
-      cleanup();
-      resolveStop(reason);
-    }
-    function onAbort(): void {
-      finish("abort");
-    }
-    activeSpeaker = me;
-    signal.addEventListener("abort", onAbort, { once: true });
-    if (signal.aborted) finish("abort");
-    return {
-      stopped,
-      close() {
-        if (done) return;
-        done = true;
-        cleanup();
-      },
-    };
-  }
-
-  function stopResult(reason: StopReason): ToolOutcome {
-    return { content: reason === "off" ? VOICE_OFF_TEXT : STOPPED_TEXT, isError: true };
-  }
-
-  function pieceFailed(error: KokoroPieceError): ToolOutcome {
-    if (error.kind === "timeout") {
-      options.onError?.({ code: "timeout", message: TIMEOUT_TEXT });
-      return { content: TIMEOUT_TEXT, isError: true };
-    }
-    const message = `Speech failed: ${error.message}.`;
-    options.onError?.({ code: "speech-failed", message });
-    return { content: message, isError: true };
-  }
-
-  /** The system voice, sentence by sentence. */
-  async function speakSystem(
-    synth: SpeechSynthesisLike,
-    voice: SpeechVoiceLike,
-    t: string,
-    sessionId: string,
-    signal: AbortSignal,
-  ): Promise<ToolOutcome> {
-    for (const sentence of splitSentences(t)) {
-      if (signal.aborted) return { content: STOPPED_TEXT, isError: true };
-      if (!isOn(sessionId)) return { content: VOICE_OFF_TEXT, isError: true };
-      const outcome = await speakOne(synth, voice, sentence, sessionId, signal);
-      if (outcome.kind === "end") continue;
-      if (outcome.kind === "timeout") {
-        options.onError?.({ code: "timeout", message: TIMEOUT_TEXT });
-        return { content: TIMEOUT_TEXT, isError: true };
-      }
-      if (outcome.kind === "error") {
-        const message = `Speech failed: ${outcome.error}.`;
-        options.onError?.({ code: "speech-failed", message });
-        return { content: message, isError: true };
-      }
-      if (outcome.kind === "off") return { content: VOICE_OFF_TEXT, isError: true };
-      return { content: STOPPED_TEXT, isError: true };
-    }
-    return { content: '{"spoken":true}' };
-  }
-
-  /** Kokoro is ready: make the pieces one at a time, ask for the next while this one plays. */
-  async function speakKokoro(k: KokoroEngine, t: string, gate: StopGate): Promise<ToolOutcome> {
-    const pieces = splitPieces(t);
-    const voiceName = kokoroVoice();
-    const request = (text: string): KokoroJob => {
-      const job = k.make(text, voiceName, rate);
-      job.result.catch(() => undefined); // read below; this only stops an "unhandled rejection"
-      return job;
-    };
-    let next: KokoroJob | null = request(pieces[0]);
-    for (let i = 0; next; i++) {
-      const job: KokoroJob = next;
-      const got: KokoroWait = await Promise.race([
-        job.result.then(
-          (piece): KokoroWait => ({ kind: "piece", piece }),
-          (error: KokoroPieceError): KokoroWait => ({ kind: "error", error }),
-        ),
-        gate.stopped.then((reason): KokoroWait => ({ kind: "stop", reason })),
-      ]);
-      if (got.kind === "stop") {
-        job.cancel();
-        return stopResult(got.reason);
-      }
-      if (got.kind === "error") return pieceFailed(got.error);
-      next = i + 1 < pieces.length ? request(pieces[i + 1]) : null;
-      const played = await deps.player().play(got.piece.samples, got.piece.sampleRate, gate.stopped);
-      if (played.kind === "end") continue;
-      next?.cancel();
-      if (played.kind === "stop") return stopResult(played.reason);
-      options.onError?.({ code: "speech-failed", message: BLOCKED_TEXT });
-      return { content: BLOCKED_TEXT, isError: true };
-    }
-    return { content: '{"spoken":true}' };
-  }
-
-  /** say with `kokoro` set. Runs inside the page-wide queue. */
-  async function sayKokoro(k: KokoroEngine, t: string, sessionId: string, signal: AbortSignal): Promise<ToolOutcome> {
-    const gate = openGate(sessionId, signal);
-    try {
-      if (k.state() !== "failed") join(k.ensureLoading());
-      const first = await Promise.race([
-        k.whenSettled(),
-        gate.stopped.then((reason) => ({ reason })),
-      ]);
-      if (typeof first === "object") return stopResult(first.reason);
-      if (first === "ready") return await speakKokoro(k, t, gate);
-      // failed: the system voice speaks instead
-      const waited = await Promise.race([waitForVoices(signal).then(() => null), gate.stopped]);
-      if (waited) return stopResult(waited);
-      gate.close(); // speakOne sets its own active speaker
-      const voice = usableVoice;
-      const synth = synthesis;
-      if (!voice || !synth) return { content: UNAVAILABLE_TEXT, isError: true };
-      return await speakSystem(synth, voice, t, sessionId, signal);
-    } finally {
-      gate.close();
-    }
-  }
-
-  const sayTool: CustomToolDef = {
-    name: "say",
-    description: SAY_DESCRIPTION,
-    inputSchema: SAY_INPUT_SCHEMA,
-    promptSnippet: SAY_DESCRIPTION,
-    icon: "volume_up",
-    phrase: (step, agent) => {
-      const text = typeof step.input.text === "string" ? step.input.text : "";
-      if (step.failed) {
-        // "Reply in text." is an instruction for the model; the user sees only the cause.
-        if (step.outcomeSummary === VOICE_OFF_TEXT) return `${agent} could not speak: ${VOICE_OFF_PHRASE}`;
-        return `${agent} could not speak: ${step.outcomeSummary}`;
-      }
-      return text ? `${agent} said: "${text}"` : `${agent} said something`;
+  const say = createSay({
+    selector,
+    voices,
+    system,
+    maxChars,
+    systemLanguage: () => systemLanguage(),
+    isOn: (sessionId) => isOn(sessionId),
+    active: () => state.active(),
+    setActive: (speaker) => {
+      activeSpeaker = speaker;
     },
-    inProgressPhrase: (agent, step) => {
-      const raw = step ? step.input.text : undefined;
-      const text = typeof raw === "string" ? raw : "";
-      return text ? `${agent} is saying "${text}"` : `${agent} is speaking…`;
-    },
-    phraseWraps: () => true,
-    async execute(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
-      const t = (typeof input.text === "string" ? input.text : "").trim();
-      if (t.length === 0 || t.length > maxChars) {
-        return { content: `Text must be 1-${maxChars} characters.`, isError: true };
-      }
-      const sessionId = ctx.sessionId ?? state.active();
-      if (engine) {
-        if (!isOn(sessionId)) return { content: VOICE_OFF_TEXT, isError: true };
-        const release = await enterSpeechQueue();
-        try {
-          if (ctx.signal.aborted) return { content: STOPPED_TEXT, isError: true };
-          if (!isOn(sessionId)) return { content: VOICE_OFF_TEXT, isError: true };
-          return await sayKokoro(engine, t, sessionId, ctx.signal);
-        } finally {
-          release();
-        }
-      }
-      // kokoro unset or false: today's code, unchanged
-      await waitForVoices(ctx.signal);
-      const voice = usableVoice;
-      const synth = synthesis;
-      if (!voice || !synth) return { content: UNAVAILABLE_TEXT, isError: true };
-      if (!isOn(sessionId)) return { content: VOICE_OFF_TEXT, isError: true };
-      const release = await enterSpeechQueue();
-      try {
-        if (ctx.signal.aborted) return { content: STOPPED_TEXT, isError: true };
-        if (!isOn(sessionId)) return { content: VOICE_OFF_TEXT, isError: true };
-        return await speakSystem(synth, voice, t, sessionId, ctx.signal);
-      } finally {
-        release();
-      }
-    },
-  };
+  });
 
-  const toggle: AttachmentProvider = {
+  // The one read of models.json: it brings the voice languages, the menu and the runtime hints.
+  void selector.read().then(() => {
+    if (loadPending) {
+      loadPending = false;
+      if (isOn(state.active())) startChosenLoad(true);
+    }
+    notify();
+  });
+
+  const toggle: AgentVoice["toggle"] = {
     id: "agent-voice",
     label: labels.off,
     icon: "volume_off",
-    view(): AttachmentProviderView {
-      if (engine) {
-        // With Kokoro the button is always enabled.
-        if (!isOn(state.active())) return { icon: "volume_off", label: labels.off, tooltip: labels.off };
-        if (engine.state() === "loading") {
-          const pct = engine.percent();
+    view() {
+      const b = badge();
+      if (isOn(state.active())) {
+        const rec = chosenRecord();
+        if (rec && rec.state === "loading") {
+          const pct = rec.percent;
           const text = labels.loading.replace("{pct}", String(pct));
-          return { icon: "volume_up", label: text, tooltip: text, progress: pct };
+          return { icon: "volume_up", label: text, tooltip: text, progress: pct, ...b };
         }
-        return { icon: "volume_up", label: labels.on, tooltip: labels.on };
+        return { icon: "volume_up", label: labels.on, tooltip: labels.on, ...b };
       }
-      if (!usableVoice) {
+      if (!hasVoice() && !systemVoice()) {
         return {
           icon: "volume_off",
           label: labels.unavailable,
@@ -464,33 +234,57 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
           tooltip: labels.unavailable,
         };
       }
-      if (isOn(state.active())) return { icon: "volume_up", label: labels.on, tooltip: labels.on };
-      return { icon: "volume_off", label: labels.off, tooltip: labels.off };
+      return { icon: "volume_off", label: labels.off, tooltip: labels.off, ...b };
     },
     pick,
     hasPending: () => false,
-    onUserPrompt: () => undefined,
+    onUserPrompt: ({ parts }) => {
+      const code = selector.chosen();
+      if (code === undefined) return undefined; // only after the user chose a language in this chat
+      const text = options.languagePrompt ?? preferredLanguageText(code);
+      if (text === "") return undefined; // the host switched the text off
+      return hiddenLanguagePrompt(text, parts);
+    },
+    contextChoices() {
+      const langs = selector.languages();
+      const current = selector.current();
+      const checked = current === undefined ? undefined : findLanguage(langs, current);
+      return langs.map((code) => ({
+        id: code, label: languageName(code), badge: badgeOf(code), checked: code === checked,
+      }));
+    },
+    pickContext(id) {
+      chooseLanguage(id);
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
-    attachPreferences: (prefs) => state.attach(prefs),
-    // Opening a chat loads nothing, also when its voice is on. `say`, a press
-    // that turns the voice on, and Live start the load.
+    attachPreferences(prefs) {
+      state.attach(prefs);
+      selector.attach(prefs);
+    },
+    // Opening a chat loads nothing, also when its voice is on. `say`, a press that turns
+    // the voice on, and Live start the load.
     onSessionChange(sessionId) {
+      // A sentence that is being made for the old chat is not spoken in the new one.
+      if (activeSpeaker && activeSpeaker.sessionId !== sessionId) activeSpeaker.stop("dispose");
+      loadPending = false;
       state.open(sessionId);
       notify();
     },
-    // Closing the session stops a sentence that is speaking and settles its
-    // `say` call as "Stopped.". Listeners and state stay: a host can reuse this provider.
+    // Closing the session stops a sentence that is speaking and settles its `say` call as
+    // "Stopped.". It also ends this voice's workers, except an engine another voice on the page
+    // shares; the next sentence loads again from the browser cache. Listeners and state stay.
     dispose() {
       activeSpeaker?.stop("dispose");
+      voices.dispose();
     },
   };
 
-  const voice: AgentVoice = { toggle, sayTool, isOn, setOn };
+  const voice: AgentVoice = { toggle, sayTool: say.plain, toolProvider: say.provider, isOn, setOn };
   voiceLinks.set(voice, { hold, release });
   return voice;
 }

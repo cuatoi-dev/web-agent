@@ -1,5 +1,5 @@
-import type { AttachmentProvider, CustomToolDef } from "@cuatoi/web-agent-core";
-import type { AgentVoiceKokoroOptions, AudioPlayer, KokoroEngine } from "./kokoro.types.js";
+import type { AttachmentProvider, CustomToolDef, ToolProvider } from "@cuatoi/web-agent-core";
+import type { AgentVoiceKokoroOptions, AudioPlayer } from "./kokoro.types.js";
 import type { SttRuntime, VoiceRuntime } from "./runtime.types.js";
 import type { PageManifest, SpeechChoice, WhisperEngine } from "./speech.types.js";
 export type { AgentVoiceKokoroOptions };
@@ -136,8 +136,31 @@ export interface AgentVoiceLabels {
   loading: string;
 }
 
+/** Settings of one voice model, by model id in the `voices` option. */
+export interface VoiceModelOptions {
+  /** A speaker of that voice model: a Kitten voice name such as "danny", or "male" for Pocket Voices. */
+  speaker?: string;
+}
+
 /** `agentVoice(options)` — every field optional. */
 export interface AgentVoiceOptions {
+  /** Folder that holds `models/` and `ort/`. Default `"/web-agent-whisper/"`, as in whisperDictation(). */
+  baseUrl?: string;
+  /** Overrides only the model folder. Default `baseUrl + "models/"`. */
+  modelUrl?: string;
+  /** Overrides only the ONNX Runtime folder. Default `baseUrl + "ort/"`. */
+  wasmUrl?: string;
+  /**
+   * The language of a new chat, for example "vi" or "zh-Hant". With a language list in `models.json`, the
+   * user's choice on the speaker wins. Without one: the system voice language, the document language, then "en-US".
+   */
+  language?: string;
+  /** The languages the speaker menu offers, in this order, as far as a voice model with a runtime has them. */
+  languages?: string[];
+  /** Replaces the preferred-language hidden text. "" adds none. Default: the text of `preferredLanguageText()`. */
+  languagePrompt?: string;
+  /** Settings of one voice model, by id of its `tts` entry of `models.json`, for example `{ "kitten-nano-en": { speaker: "danny" } }`. */
+  voices?: Record<string, VoiceModelOptions>;
   /** State of a chat where nobody chose on or off yet. Default false.
    *  `true` loads nothing by itself: the voice loads when it is first needed. */
   defaultOn?: boolean;
@@ -163,7 +186,10 @@ export interface AgentVoiceOptions {
    * to use the system voice only. Kokoro needs `runtimes: [kokoroRuntime()]`.
    */
   kokoro?: boolean | AgentVoiceKokoroOptions;
-  /** Voice engines, for example `kokoroRuntime()` from "@cuatoi/web-agent-whisper/kokoro". Without one, the system voice speaks. */
+  /**
+   * Voice engines, for example `kittenRuntime()` from "@cuatoi/web-agent-whisper/kitten" or `kokoroRuntime()`
+   * from "@cuatoi/web-agent-whisper/kokoro". Without one, the system voice speaks.
+   */
   runtimes?: VoiceRuntime[];
 }
 
@@ -171,8 +197,14 @@ export interface AgentVoiceOptions {
 export interface AgentVoice {
   /** Attachment provider that draws the speaker button in the composer. */
   toggle: AttachmentProvider;
-  /** The `say` tool the model calls. */
+  /** The `say` tool without the `model` parameter. Keep it for a host that passes `tools`; `toolProvider` is the one with `model`. */
   sayTool: CustomToolDef;
+  /**
+   * The `say` tool for `SessionConfig.toolProviders`: `load()` waits for the one read of `models.json` and
+   * returns `say` with `model` when there are 2 or more usable voices. Pass it in `toolProviders`, not
+   * `tools`, unless the host also wants the plain `sayTool`.
+   */
+  toolProvider: ToolProvider;
   /** True when the agent voice is on in this chat, also while only Live holds it on. */
   isOn(sessionId: string): boolean;
   /** Turns the agent voice on or off in this chat and saves that with the chat, as the button does.
@@ -335,12 +367,10 @@ export interface AgentVoiceDeps {
   documentLang(): string;
   setTimeout(fn: () => void, ms: number): ReturnType<typeof setTimeout>;
   clearTimeout(id: ReturnType<typeof setTimeout>): void;
-  /** The page's base address, to make the Kokoro folders absolute. Called only with `kokoro`. */
+  /** The page's base address, to make the model and runtime folders absolute. */
   baseURI(): string;
-  /** The page-wide Kokoro engine for this pair of absolute folders; null without `kokoroRuntime()`. */
-  kokoro: ((modelUrl: string, wasmUrl: string) => KokoroEngine) | null;
-  /** Kokoro is asked for and there is no runtime: one console line when `models.json` has a Kokoro model. */
-  missingKokoro(modelUrl: string): void;
+  /** `<modelUrl>models.json`, read once per page; null when it is missing or not valid. A test may answer at once. */
+  readManifest(modelUrl: string): PageManifest | null | Promise<PageManifest | null>;
   /** The page-wide audio player. */
   player(): AudioPlayer;
 }

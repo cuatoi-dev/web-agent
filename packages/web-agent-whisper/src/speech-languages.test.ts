@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  availableLanguages, badgeOf, chooseLanguage, chooseModel, findLanguage, languageName, runtimeHints,
+  availableLanguages, badgeOf, chooseLanguage, chooseModel, findLanguage, hostLanguages, languageName,
+  runtimeHints, voiceRuntimeHints,
 } from "./speech-languages.js";
 import type { SttModel } from "./runtime.types.js";
 
@@ -44,6 +45,32 @@ describe("speech languages", () => {
     expect(languageName("vi")).toBe("Tiếng Việt");
     expect(languageName("zh")).toBe("中文");
     expect(languageName("x!")).toBe("x!");
+  });
+  it("keeps the host's language order, warns once about a code no model has, and falls back to all", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(hostLanguages(["en", "vi", "zh"], ["vi", "en"], ["en", "vi", "zh"], "voice")).toEqual(["vi", "en"]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(hostLanguages(["en", "vi"], ["en", "fr"], ["en", "vi"], "speech")).toEqual(["en"]);
+    expect(String(warn.mock.calls[0]?.[0])).toContain('no speech model with a runtime on this page has it');
+    expect(String(warn.mock.calls[0]?.[0])).toContain('"fr"');
+    // a listed language without a runtime has its own hint, no extra warning
+    warn.mockClear();
+    expect(hostLanguages(["en"], ["ru"], ["en", "ru"], "speech")).toEqual(["en"]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(hostLanguages(["en", "vi"], ["fr"], ["en", "vi"], "voice")).toEqual(["en", "vi"]);
+    warn.mockRestore();
+  });
+  it("names the import and the install command for a voice runtime that is missing", () => {
+    const kitten = model("kitten-nano-en", "kitten", ["en"]);
+    const kokoro = model("kokoro-v1.0", "kokoro", ["en"]);
+    const pocket = model("pocket-vi", "pocket", ["vi"]);
+    expect(voiceRuntimeHints([kitten], new Set())).toEqual([
+      expect.stringContaining('import { kittenRuntime } from "@cuatoi/web-agent-whisper/kitten"'),
+    ]);
+    expect(voiceRuntimeHints([kitten], new Set())[0]).toContain("npm install kokoro-js@1.2.1");
+    expect(voiceRuntimeHints([kokoro], new Set())[0]).toContain('import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro"');
+    expect(voiceRuntimeHints([pocket], new Set())[0]).toContain('Pass a runtime with the id "pocket"');
+    expect(voiceRuntimeHints([kitten], new Set(["kitten"]))).toEqual([]);
   });
   it("names the import for a TinyASR model without the runtime, once per runtime", () => {
     const lines = runtimeHints([BASE, VI, ZH], new Set(["transformers"]));

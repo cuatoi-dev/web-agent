@@ -3,6 +3,7 @@ import { createAgentVoice } from "./voice.js";
 import { voiceLinks } from "./links.js";
 import { resetSpeechQueue } from "./voice-queue.js";
 import { createPageKokoro, PIECE_LIMIT_MS, STALL_MS } from "./kokoro-engine.js";
+import { createKokoroRuntime } from "./kokoro-voice.js";
 import { createAudioPlayer, RESUME_LIMIT_MS } from "./audio-player.js";
 import { FakeAudioContext, flush, workerFactory } from "./kokoro-fakes.test-helpers.js";
 import type { ToolContext } from "@cuatoi/web-agent-core";
@@ -34,21 +35,23 @@ function page() {
   return { f, kokoro, ctx, player, worker, answerAll, endAll, drive };
 }
 
+const KOKORO_MODEL = { id: "kokoro-v1.0", runtime: "kokoro", dir: "kokoro-v1.0", languages: ["en"], files: {} };
+
 function setup(options: AgentVoiceOptions = { kokoro: true }, p = page(), over: { voices?: SpeechVoiceLike[] } = {}) {
   const voices = over.voices ?? [VOICE_US];
   const spoken: SpeechUtteranceLike[] = [];
   const speak = vi.fn((u: SpeechUtteranceLike) => { spoken.push(u); });
   const synthesis: SpeechSynthesisLike = { getVoices: () => voices, speak, cancel: vi.fn(), addEventListener: () => undefined, removeEventListener: () => undefined };
   const onError = vi.fn();
-  const voice = createAgentVoice({ onError, ...options }, {
+  const runtimes = options.kokoro === false ? [] : [createKokoroRuntime(p.kokoro)];
+  const voice = createAgentVoice({ onError, ...options, runtimes }, {
     getSynthesis: () => synthesis,
     createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
     documentLang: () => "en-US",
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "https://shop.test/app/",
-    kokoro: p.kokoro,
-    missingKokoro: () => undefined,
+    readManifest: () => ({ stt: [], tts: [KOKORO_MODEL], vadFile: null, runtimes: {} }),
     player: () => p.player,
   });
   const ctx = (sessionId = "s1", signal = new AbortController().signal): ToolContext => ({ app: {}, signal, sessionId });
@@ -99,7 +102,7 @@ describe("agentVoice with kokoro", () => {
     expect(t.p.f.workers).toHaveLength(1);
   });
 
-  it("K4 while loading the button shows the percent and a ring", () => {
+  it("K4 while loading the button shows the percent and a ring", async () => {
     const t = setup();
     t.turnOn();
     t.p.worker().emit({ type: "progress", loaded: 50, total: 100 });
@@ -107,6 +110,7 @@ describe("agentVoice with kokoro", () => {
       icon: "volume_up", label: "Turn off agent voice. Loading natural voice: 50%", tooltip: "Turn off agent voice. Loading natural voice: 50%", progress: 50,
     });
     t.p.worker().ready();
+    await flush();
     expect(t.voice.toggle.view?.()).toEqual({ icon: "volume_up", label: "Turn off agent voice", tooltip: "Turn off agent voice" });
   });
 
@@ -439,22 +443,25 @@ describe("agentVoice with kokoro", () => {
     expect(t.p.ctx.sources).toHaveLength(1);
   });
 
-  it("K27 onError voice-load once per attempt", () => {
+  it("K27 onError voice-load once per attempt", async () => {
     const t = setup();
     t.turnOn();
     t.p.worker().emit({ type: "error", kind: "load", message: "x" });
+    await flush();
     void t.voice.toggle.pick();
     void t.voice.toggle.pick();
     t.p.worker().emit({ type: "error", kind: "load", message: "x" });
+    await flush();
     expect(t.onError.mock.calls.filter(([e]) => e.code === "voice-load")).toHaveLength(2);
   });
 
-  it("K28 a voice that never joined an attempt does not report it", () => {
+  it("K28 a voice that never joined an attempt does not report it", async () => {
     const p = page();
     const a = setup({ kokoro: true }, p);
     const b = setup({ kokoro: true }, p);
     a.turnOn();
     p.worker().emit({ type: "error", kind: "load", message: "x" });
+    await flush();
     expect(a.onError).toHaveBeenCalledTimes(1);
     expect(b.onError).not.toHaveBeenCalled();
   });
@@ -474,6 +481,26 @@ describe("agentVoice with kokoro", () => {
     t.voice.toggle.onSessionChange?.("s1");
     await expect(t.say("Hello.")).resolves.toEqual(OFF);
     expect(t.p.f.workers).toHaveLength(0);
+  });
+
+  it("K32 dispose of one voice ends the shared worker only when no other voice holds it", async () => {
+    const p = page();
+    const a = setup({ kokoro: true }, p);
+    const b = setup({ kokoro: true }, p);
+    a.turnOn("s1");
+    b.turnOn("s2");
+    p.worker().ready();
+    const ra = track(a.say("One.", "s1"));
+    await p.drive();
+    expect(ra.value).toEqual(OK);
+    const rb = track(b.say("Two.", "s2"));
+    await p.drive();
+    expect(rb.value).toEqual(OK);
+    expect(p.f.workers).toHaveLength(1); // one page-wide Kokoro engine for both voices
+    a.voice.toggle.dispose?.();
+    expect(p.f.workers[0].terminated).toBe(false); // b still holds it
+    b.voice.toggle.dispose?.();
+    expect(p.f.workers[0].terminated).toBe(true);
   });
 
   it("K31 kokoro unset uses Kokoro with the default folders", () => {

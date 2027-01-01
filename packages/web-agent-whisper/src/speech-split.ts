@@ -1,10 +1,18 @@
 /** Longest piece Kokoro gets in one request. kokoro-js 1.2.1 silently drops what is over its token limit. */
 export const PIECE_MAX_CHARS = 250;
 
-/** Sentences with Intl.Segmenter; the whole text when the browser has none. Moved from voice.ts unchanged. */
-export function splitSentences(text: string): string[] {
+/**
+ * Sentences with Intl.Segmenter in `language`, for example "vi" or "zh"; the whole text when the browser
+ * has none. A language the browser does not know falls back to the default locale.
+ */
+export function splitSentences(text: string, language?: string): string[] {
   if (typeof Intl.Segmenter !== "function") return [text];
-  const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
+  let segmenter: Intl.Segmenter;
+  try {
+    segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
+  } catch {
+    segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
+  }
   const parts: string[] = [];
   for (const seg of segmenter.segment(text)) {
     if (seg.segment.trim().length > 0) parts.push(seg.segment);
@@ -48,9 +56,9 @@ export function cutSentence(sentence: string, max: number = PIECE_MAX_CHARS): st
   return pieces;
 }
 
-/** Every piece Kokoro speaks, in order: the sentences, each cut to at most PIECE_MAX_CHARS. */
-export function splitPieces(text: string): string[] {
+/** Every piece a voice speaks, in order: the sentences in `language`, each cut to at most PIECE_MAX_CHARS. */
+export function splitPieces(text: string, language?: string): string[] {
   const pieces: string[] = [];
-  for (const sentence of splitSentences(text)) pieces.push(...cutSentence(sentence));
+  for (const sentence of splitSentences(text, language)) pieces.push(...cutSentence(sentence));
   return pieces;
 }

@@ -36,7 +36,35 @@ export interface SttRuntime {
   createEngine(model: SttModel, ctx: RuntimeContext): SttEngine;
 }
 
-/** A voice engine for `agentVoice({ runtimes })`. Only `id` is public so far. */
+/** One voice model of `models.json`: an entry of its `tts` list. */
+export type VoiceModel = ModelListEntry;
+
+/** What a voice runtime gets with each model. Every address is absolute. */
+export interface VoiceContext {
+  /** Folder of `models.json`, ending in "/". The model's files are under `modelUrl + model.dir + "/"`. */
+  modelUrl: string;
+  /** The runtime's own files: the ONNX Runtime folder, ending in "/". */
+  wasmUrl: string;
+  /** The speaker within the model: the `kokoro.voice` option, or `voices[model.id].speaker`. */
+  speaker?: string;
+}
+
+/** One voice model's speech, ready to load. */
+export interface VoiceEngine {
+  /** Loads every file. `onPercent` receives 0 to 100. A failed load rejects; a later call tries again. */
+  load(onPercent: (pct: number) => void): Promise<void>;
+  /** Makes the speech of one sentence. Resolves with mono samples and their sample rate. */
+  make(
+    sentence: string,
+    options: { speed: number; signal: AbortSignal },
+  ): Promise<{ samples: Float32Array; sampleRate: number }>;
+  /** Frees the model and its worker. */
+  dispose(): void;
+}
+
+/** The voice engine for the models of one `runtime` of `models.json`. */
 export interface VoiceRuntime {
-  readonly id: string;
+  /** The `runtime` value of the models it runs, for example "kitten" or "kokoro". */
+  id: string;
+  createVoice(model: VoiceModel, ctx: VoiceContext): VoiceEngine;
 }

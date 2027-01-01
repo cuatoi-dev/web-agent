@@ -1,6 +1,7 @@
 import "@cuatoi/web-agent-lit";
 import { agentVoice, liveMode, whisperDictation } from "../dist/index.js";
 import { tinyasrRuntime } from "../dist/tinyasr/index.js";
+import { kittenRuntime } from "../dist/kitten/index.js";
 import { kokoroRuntime } from "../dist/kokoro.js";
 
 const q = new URLSearchParams(location.search);
@@ -8,15 +9,48 @@ if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
 const errors = [];
 const voiceErrors = [];
 const labels = q.get("labels") === "fr" ? { dictate: "Dicter", stop: "Arrêter la dictée", listening: "Écoute..." } : undefined;
-// Kokoro is on by default; ?kokoro=0 uses the system voice only, ?kokoro-runtime=0 passes no kokoroRuntime()
-// (the console line of a missing runtime). ?kokoro-base=/x/ and ?kokoro-voice=af_bella pass the options.
-function kokoroOption() {
-  const runtimes = q.get("kokoro-runtime") === "0" ? {} : { runtimes: [kokoroRuntime()] };
-  if (q.get("kokoro") === "0") return { kokoro: false };
-  const o = {};
-  if (q.get("kokoro-base")) o.baseUrl = q.get("kokoro-base");
-  if (q.get("kokoro-voice")) o.voice = q.get("kokoro-voice");
-  return Object.keys(o).length ? { kokoro: o, ...runtimes } : runtimes;
+// Kitten is the default voice. ?kitten=0 passes no kittenRuntime(), ?kokoro=1 adds kokoroRuntime(),
+// ?kokoro=0 keeps Kokoro off even then (kokoro: false). ?kokoro-base=/x/ and ?kokoro-voice=af_bella pass
+// the Kokoro options. ?voice-languages=vi,en, ?voice-lang=vi, ?voice-speaker=danny, ?voice-base=/x/ and
+// ?language-prompt=<text> pass the voice options. With no runtime the console names it (the hint line).
+function voiceOption() {
+  const runtimes = [];
+  if (q.get("kitten") !== "0") runtimes.push(kittenRuntime());
+  if (q.get("kokoro") === "1" && q.get("kokoro-runtime") !== "0") runtimes.push(kokoroRuntime());
+  if (q.get("testvoices") === "1") {
+    window.__made = window.__made || [];
+    runtimes.push({
+      id: "pocket",
+      createVoice: (model) => ({
+        load: async () => {},
+        make: async (sentence, { signal } = {}) => {
+          window.__made.push([model.id, sentence]);
+          const delay = Number(window.__makeDelayMs || 0);
+          if (delay > 0) {
+            await new Promise((resolve, reject) => {
+              const t = setTimeout(resolve, delay);
+              signal?.addEventListener("abort", () => { clearTimeout(t); reject(new Error("aborted")); }, { once: true });
+            });
+          }
+          const n = Number(window.__makeSamples || 2400);
+          return { samples: new Float32Array(n), sampleRate: 24000 };
+        },
+        dispose() {},
+      }),
+    });
+  }
+  const o = { runtimes };
+  if (q.get("kokoro") === "0") o.kokoro = false;
+  const kokoro = {};
+  if (q.get("kokoro-base")) kokoro.baseUrl = q.get("kokoro-base");
+  if (q.get("kokoro-voice")) kokoro.voice = q.get("kokoro-voice");
+  if (Object.keys(kokoro).length) o.kokoro = { ...kokoro };
+  if (q.get("voice-languages")) o.languages = q.get("voice-languages").split(",");
+  if (q.get("voice-lang")) o.language = q.get("voice-lang");
+  if (q.get("voice-speaker")) o.voices = { "kitten-nano-en": { speaker: q.get("voice-speaker") } };
+  if (q.get("voice-base")) o.baseUrl = q.get("voice-base");
+  if (q.get("language-prompt") !== null) o.languagePrompt = q.get("language-prompt");
+  return o;
 }
 // TinyASR is on; ?tinyasr=0 passes no tinyasrRuntime(). ?words=pounds,pence, ?dictation-lang=vi and ?languages=en,vi pass the options.
 function speechOptions() {
@@ -45,7 +79,7 @@ const voice = agentVoice({
   ...(q.get("default-on") === "1" ? { defaultOn: true } : {}),
   ...(q.get("lang") ? { lang: q.get("lang") } : {}),
   ...(q.get("voice") ? { voice: q.get("voice") } : {}),
-  ...kokoroOption(),
+  ...voiceOption(),
   onError: (e) => { voiceErrors.push(e); window.__voiceErrors = voiceErrors; },
 });
 const panel = document.createElement("agent-chat-panel");
@@ -64,7 +98,9 @@ const dictation = whisperDictation({
 const liveOptions = q.get("idle") ? { idleTimeoutMs: Number(q.get("idle")) } : {};
 const live = q.get("live") === "1" ? liveMode({ dictation, voice, ...liveOptions }) : null;
 panel.attachmentProviders = live ? [dictation, voice.toggle, live] : [dictation, voice.toggle];
-panel.tools = [voice.sayTool];
+// The say tool with `model` comes from the provider, after one read of models.json.
+panel.toolProviders = [voice.toolProvider];
+panel.tools = [];
 if (q.get("noplugin") === "1") panel.attachmentProviders = [];
 window.__dictationErrors = errors;
 window.__voiceErrors = voiceErrors;
@@ -73,14 +109,15 @@ document.getElementById("app").appendChild(panel);
 
 // ?panels=2: a second panel with its own providers, for the "two panels" check.
 if (q.get("panels") === "2") {
-  const voice2 = agentVoice({ ...kokoroOption() });
+  const voice2 = agentVoice({ ...voiceOption() });
   const dictation2 = whisperDictation({ ...(q.get("base") ? { baseUrl: q.get("base") } : {}), ...speechOptions() });
   const panel2 = document.createElement("agent-chat-panel");
   panel2.type = "mock";
   panel2.model = "mock";
   panel2.imageInput = false;
   panel2.attachmentProviders = live ? [dictation2, voice2.toggle, liveMode({ dictation: dictation2, voice: voice2, ...liveOptions })] : [dictation2, voice2.toggle];
-  panel2.tools = [voice2.sayTool];
+  panel2.toolProviders = [voice2.toolProvider];
+  panel2.tools = [];
   panel2.id = "panel-2";
   window.__voice2 = voice2;
   document.getElementById("app").appendChild(panel2);

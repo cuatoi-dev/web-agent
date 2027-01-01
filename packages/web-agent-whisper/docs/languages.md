@@ -8,6 +8,11 @@ Dictation and Live can listen in English, Vietnamese and Chinese with the
 TinyASR engine. The user chooses the language on the microphone button. Live
 listens in the same language.
 
+The speaker has its own language menu, separate from the microphone. The agent
+writes and speaks in the language the user chose there. See
+[Agent voice](./agent-voice.md#voice-languages) for the speaker menu, the
+`voice.language` preference and the preferred-language hidden text.
+
 ## Copy the TinyASR models
 
 Copy the TinyASR models with `copy-assets`. This command copies English,

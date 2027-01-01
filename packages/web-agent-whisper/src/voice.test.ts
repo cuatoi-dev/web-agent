@@ -39,10 +39,7 @@ function setup(
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "http://localhost/",
-    kokoro: () => {
-      throw new Error("kokoro is not configured in this test");
-    },
-    missingKokoro: () => undefined,
+    readManifest: () => ({ stt: [], tts: [], vadFile: null, runtimes: {} }),
     player: () => {
       throw new Error("the player is not used by the system voice");
     },

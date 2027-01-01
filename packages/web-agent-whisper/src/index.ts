@@ -5,8 +5,6 @@ import { dictationLinks, voiceLinks } from "./links.js";
 import { createLiveMode } from "./live-mode.js";
 import { createDictationProvider } from "./provider.js";
 import { startRecording } from "./recorder.js";
-import { kokoroOf } from "./kokoro-link.js";
-import { warnMissingKokoro } from "./kokoro-hint.js";
 import { readPageManifest, whisperSpecOf } from "./models-manifest.js";
 import { engineFromRuntime } from "./speech-engines.js";
 import { pagePlayer } from "./audio-player.js";
@@ -24,7 +22,9 @@ import type {
 } from "./types.js";
 
 export { DEFAULT_WHISPER_LABELS } from "./labels.js";
-export type { RuntimeContext, SttEngine, SttModel, SttRuntime, VoiceRuntime } from "./runtime.types.js";
+export type {
+  RuntimeContext, SttEngine, SttModel, SttRuntime, VoiceContext, VoiceEngine, VoiceModel, VoiceRuntime,
+} from "./runtime.types.js";
 export type {
   WhisperDictationErrorCode,
   WhisperDictationErrorInfo,
@@ -39,6 +39,7 @@ export type {
   AgentVoiceKokoroOptions,
   AgentVoiceLabels,
   AgentVoiceOptions,
+  VoiceModelOptions,
 } from "./types.js";
 export type {
   LiveModeErrorCode,
@@ -80,8 +81,7 @@ export function agentVoice(options: AgentVoiceOptions = {}): AgentVoice {
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => (typeof document === "undefined" ? "" : document.baseURI),
-    kokoro: kokoroOf(options.runtimes),
-    missingKokoro: (modelUrl) => void warnMissingKokoro(modelUrl),
+    readManifest: (modelUrl) => readPageManifest(modelUrl),
     player: pagePlayer,
   });
 }

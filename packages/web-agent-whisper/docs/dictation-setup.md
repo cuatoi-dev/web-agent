@@ -13,8 +13,8 @@ package is tested with.
 npm install @cuatoi/web-agent-core @cuatoi/web-agent-lit @cuatoi/web-agent-whisper lit-html
 ```
 
-For the Kokoro voice, also install `kokoro-js`. It is an optional peer dependency,
-so the command above does not add it:
+For the Kitten and Kokoro voices, also install `kokoro-js`. It is an optional peer
+dependency, so the command above does not add it:
 
 ```bash
 npm install kokoro-js@1.2.1
@@ -32,26 +32,29 @@ npx web-agent-whisper copy-assets ./dist/web-agent-whisper
 ```
 
 The command downloads the Whisper speech model and its tokenizer files from
-Hugging Face and the Silero file from GitHub. It also downloads the Kokoro
-speech model (`kokoro-v1.0`, about 326 MB) from GitHub and its three tokenizer
-and config files from Hugging Face. It copies the `af_heart` voice file from
-the installed `kokoro-js` package, so the voice needs no download. Without
-`kokoro-js`, the command stops before any download and says what to do: install
-it, or pass `--no-kokoro` or another `--tts` model. It checks
-the size and sha256 hash of every file, then copies them into your folder. The
-cache folder is `.cache/web-agent/models` under your home folder. A second run
-uses the cache and makes no network request.
+Hugging Face and the Silero file from GitHub. It also downloads the default
+Kitten voice (`kitten-nano-en`, about 23 MB): the model file and its voice file
+from Hugging Face, and the two tokenizer files of Kokoro from Hugging Face. It
+checks the size and sha256 hash of every file, then copies them into your
+folder. The cache folder is `.cache/web-agent/models` under your home folder. A
+second run uses the cache and makes no network request.
 
-The default models are `whisper-base.en` and `kokoro-v1.0`. The output holds
-about 421 MB:
+The default models are `whisper-base.en` and `kitten-nano-en`. The output holds
+about 120 MB:
 
 | Folder | Contents |
 |---|---|
 | `models/whisper-base.en/` | 12 model files of `whisper-base.en` |
 | `models/silero-vad/` | `silero_vad_v5.onnx` |
-| `models/kokoro-v1.0/` | `kokoro-v1.0.onnx`, its three tokenizer and config files, and `voices/af_heart.bin` |
+| `models/kitten-nano-en/` | `kitten_tts_2_nano_en.onnx`, `voices_en.npz`, `tokenizer.json` and `tokenizer_config.json` |
 | `models/models.json` | the chosen models, their types and the voice list |
 | `ort/` | `ort-wasm-simd-threaded.wasm` and `ort-wasm-simd-threaded.mjs` |
+
+For the much larger Kokoro voice, ask for it with `--tts kokoro-v1.0` or
+`--kokoro kokoro-v1.0`. The command then needs the `kokoro-js` package: without
+it, it stops before any download and says what to do. It copies the `af_heart`
+voice file from the installed `kokoro-js` package, so the voice needs no
+download. See "Choose a Kokoro model" below.
 
 The command copies the Silero file when you choose at least one `--stt` model.
 It copies the `ort/` folder when it copies Silero or a model whose runtime is
@@ -76,15 +79,15 @@ An option wins over its environment variable.
 | Option | Environment variable | Default | Meaning |
 |---|---|---|---|
 | `--stt <list>` | — | `whisper-base.en` | One or more speech model ids from `list-models`, separated by commas, or `none`. |
-| `--tts <list>` | — | `kokoro-v1.0` | One or more voice model ids from `list-models`, separated by commas, or `none`. |
+| `--tts <list>` | — | `kitten-nano-en` | One or more voice model ids from `list-models`, separated by commas, or `none`. |
 | `--runtime <name>` | — | — | The runtime of an own model: `transformers`, `tinyasr`, `kokoro`, `kitten` or `pocket`. Required with an own model. |
 | `--languages <a,b>` | — | — | Language codes of an own model, each 2 or 3 lowercase letters, separated by commas. Required with an own model. |
 | `--whisper <model>` | `WEB_AGENT_WHISPER_MODEL` | `whisper-base.en` | The model to copy. See "Choose a model" below. Cannot be combined with `--stt`. |
 | `--whisper-dtype <type>` | — | `q8` | The ONNX type. Also `fp32`, `fp16`, `int8`, `uint8`, `q4` and `q4f16`. |
-| `--kokoro <model>` | `WEB_AGENT_KOKORO_MODEL` | `kokoro-v1.0` | The Kokoro model to copy. See "Choose a Kokoro model" below. Cannot be combined with `--tts`. |
+| `--kokoro <model>` | `WEB_AGENT_KOKORO_MODEL` | `kokoro-v1.0` | Copies this Kokoro model instead of the default voice. See "Choose a Kokoro model" below. Cannot be combined with `--tts`. |
 | `--kokoro-dtype <type>` | — | `fp32` | The Kokoro ONNX type. `kokoro-v1.0` supports `fp32` only; use `kokoro-82m-v1.0` for `fp16`, `q8`, `q4` and `q4f16`. |
 | `--kokoro-voices <list>` | — | `af_heart` | A comma-separated list of English voices (`af_`, `am_`, `bf_`, `bm_`). |
-| `--no-kokoro` | `WEB_AGENT_KOKORO=0` | — | Skip the Kokoro download and copy. `models.json` has no `kokoro` field. Do not combine it with another `--kokoro...` option. |
+| `--no-kokoro` | `WEB_AGENT_KOKORO=0` | — | Accepted for older scripts. It changes nothing when Kokoro was not asked for. `WEB_AGENT_KOKORO=0` copies no voice model by default. Do not combine `--no-kokoro` with another `--kokoro...` option. |
 | `--models <dir>` | `WEB_AGENT_MODELS_DIR` | — | Take every model from this folder. Never use the network. |
 | `--offline` | `WEB_AGENT_OFFLINE=1` or `HF_HUB_OFFLINE=1` | — | Use the cache only. Never use the network. |
 | — | `WEB_AGENT_CACHE_DIR` | `.cache/web-agent/models` under your home folder | The cache folder. |
@@ -92,9 +95,10 @@ An option wins over its environment variable.
 | — | `HF_TOKEN` | — | A token for a private or gated model. The command sends it only to the Hugging Face address. |
 
 `--whisper`, `--whisper-dtype`, `--kokoro`, `--kokoro-dtype`, `--kokoro-voices` and
-`--no-kokoro` still work. You cannot combine `--whisper` with `--stt`, or
-`--kokoro...` and `--no-kokoro` with `--tts`. The command stops with a usage
-error.
+`--no-kokoro` still work. `--kokoro` and `--kokoro-voices` choose a Kokoro
+model; they do not choose the default voice. You cannot combine `--whisper`
+with `--stt`, or `--kokoro...` and `--no-kokoro` with `--tts`. The command stops
+with a usage error.
 
 ### List the models
 
@@ -162,7 +166,7 @@ offline mode it does not download.
 
 `--kokoro` accepts three kinds of value:
 
-1. A short name from the manifest: `kokoro-v1.0` (the default, `fp32` only) or
+1. A short name from the manifest: `kokoro-v1.0` (`fp32` only) or
    `kokoro-82m-v1.0` (all types). Each one is pinned, and every size and sha256
    hash is in the manifest.
 2. Any Hugging Face repository in the Kokoro ONNX layout: `<owner>/<name>` or
@@ -185,10 +189,10 @@ cannot find a voice.
 `models.json` stores the sha256 hash of the copied model file. The page uses
 that hash as the model version.
 
-Use `--no-kokoro` to skip Kokoro completely. The command makes no Kokoro
-request, copies no Kokoro file, and writes no `kokoro` field in `models.json`.
-Set `WEB_AGENT_KOKORO=0` for the same result. A `--kokoro...` option on the
-command line wins over `WEB_AGENT_KOKORO=0`.
+A command that does not ask for Kokoro makes no Kokoro request, copies no Kokoro
+file, and writes no `kokoro` field in `models.json`. To copy no voice model at
+all, pass `--tts none` (or set `WEB_AGENT_KOKORO=0`). A `--kokoro...` option on
+the command line wins over `WEB_AGENT_KOKORO=0`.
 
 ### Copy a folder for a machine with no network
 
@@ -215,10 +219,11 @@ earlier version, which has only `models`, `vad` and `kokoro`, still works.
 `--models` checks the size and sha256 hash of a pinned model. For any other
 model, it checks only that the required files exist and says so.
 
-A `--models` folder must contain the Kokoro files by default. It holds them in
-`<dir>/kokoro-v1.0/`. When the Kokoro files are missing, the command stops, and
-the message ends with "Add the Kokoro files, or pass --no-kokoro." Pass
-`--no-kokoro` to use a folder that has no Kokoro files.
+A `--models` folder must contain the files of every model the run copies. With
+the default voice that is `kitten-nano-en/`. The Kokoro files in
+`<dir>/kokoro-v1.0/` are needed only when the run asks for Kokoro with
+`--tts kokoro-v1.0` or `--kokoro`. When they are missing, the command stops,
+and the message ends with "Add the Kokoro files, or pass --no-kokoro."
 
 The folder has this layout:
 
@@ -241,6 +246,11 @@ models-pack/
       decoder_model_merged_quantized.onnx
   silero-vad/
     silero_vad_v5.onnx
+  kitten-nano-en/
+    kitten_tts_2_nano_en.onnx
+    voices_en.npz
+    tokenizer.json
+    tokenizer_config.json
   kokoro-v1.0/
     kokoro-v1.0.onnx
     config.json
@@ -514,3 +524,17 @@ text arrives. More threads make it arrive sooner.
 | `copy-assets` lists missing files in the cache | The machine is offline or the cache is empty | Run `download-models` on a machine with a network and pass its folder with `--models`. |
 | `copy-assets` cannot write to the cache folder | The cache folder is not writable | Set `WEB_AGENT_CACHE_DIR` to a folder you can write. |
 | Names, amounts or currencies are wrong | The model is small or does not match the language | Use a larger model with `--whisper`, for example `onnx-community/whisper-small.en`. Ask the user to check the text before they send it. |
+
+### The Kitten voice
+
+The default voice is Kitten TTS 2 nano, English only. The `kitten-nano-en` entry
+copies three files of the model and the two tokenizer files of Kokoro (3.6 kB;
+Kitten speaks Kokoro's phoneme tokens). It has ten voices: `eleanor`, `martha`,
+`serena` (the default), `iris`, `grace`, `edith`, `otis`, `vincent`, `max` and
+`danny`. Choose one with the `voices` option of `agentVoice()`; see
+[Agent voice](./agent-voice.md).
+
+Kitten runs in its own worker at `@cuatoi/web-agent-whisper/kitten` and needs
+`kokoro-js` 1.2.1 for its text rules and tokenizer, as Kokoro does. A page that
+does not import `/kitten` has no Kitten code. Its files are kept in the browser
+cache `web-agent-whisper-kitten`, one copy of each file.

@@ -267,10 +267,10 @@ test.describe('Kokoro voice', () => {
     await installAudioTap(page);
     await installSayMockScript(page, 'Looking up your orders now.', 'Here are your orders.');
 
-    // Hold models.json so the loading state (ring and percent) is observable.
+    // Hold the Kokoro model file so the loading state (ring and percent) is observable.
     let releaseModels: () => void = () => undefined;
     const held = new Promise<void>((resolve) => { releaseModels = resolve; });
-    await page.route('**/web-agent-whisper/models/models.json', async (route) => {
+    await page.route('**/kokoro-v1.0.onnx', async (route) => {
       await held;
       await route.continue();
     });

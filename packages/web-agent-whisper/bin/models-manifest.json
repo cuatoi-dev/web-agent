@@ -1,7 +1,7 @@
 {
   "version": 1,
   "defaultStt": "whisper-base.en",
-  "defaultTts": "kokoro-v1.0",
+  "defaultTts": "kitten-nano-en",
   "models": {
     "whisper-base.en": {
       "repo": "onnx-community/whisper-base.en",

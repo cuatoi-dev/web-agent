@@ -31,6 +31,34 @@ describe("parsePageManifest (the page)", () => {
       { ...BASE_EN, options: { dtype: "nope", multilingual: false } }, { ...TINY_VI, languages: ["Vietnamese"] }];
     expect(parsePageManifest({ version: 1, vad: VAD, stt: [...bad, BASE_EN] })?.stt.map((e) => e.id)).toEqual(["whisper-base.en"]);
   });
+  it("reads the tts list: the voice models, and [] when the file has none", () => {
+    const entry = { id: "kitten-nano-en", runtime: "kitten", dir: "kitten-nano-en", languages: ["en"],
+      files: { model: { path: "k.npz", sha256: SHA } } };
+    const m = parsePageManifest({ version: 1, vad: VAD, stt: [], tts: [entry, { id: "bad" }] });
+    expect(m?.tts.map((e) => e.id)).toEqual(["kitten-nano-en"]);
+    expect(parsePageManifest({ version: 1, vad: VAD })?.tts).toEqual([]);
+    expect(parsePageManifest({ version: 1, vad: VAD, tts: "x" })?.tts).toEqual([]);
+  });
+  it("an older models.json with a kokoro field and no tts list gives one Kokoro voice model", () => {
+    const m = parsePageManifest({
+      version: 1, vad: VAD,
+      kokoro: { dir: "kokoro-v1.0", file: "kokoro-v1.0.onnx", sha256: SHA, voices: ["af_heart"] },
+    });
+    expect(m?.tts).toEqual([{
+      id: "kokoro-v1.0", runtime: "kokoro", dir: "kokoro-v1.0", languages: ["en"],
+      files: { model: { path: "kokoro-v1.0.onnx", sha256: SHA } },
+      options: { voices: ["af_heart"] },
+    }]);
+    // a kokoro field that is not valid gives no voice model, not an invalid file
+    expect(parsePageManifest({ version: 1, vad: VAD, kokoro: { dir: "../x" } })?.tts).toEqual([]);
+  });
+  it("with a tts list the kokoro field does not count", () => {
+    const k = { id: "kokoro-82m-v1.0", runtime: "kokoro", dir: "kokoro-82m-v1.0", languages: ["en"], files: {} };
+    const older = { dir: "kokoro-v1.0", file: "kokoro-v1.0.onnx", sha256: SHA, voices: ["af_heart"] };
+    expect(parsePageManifest({ version: 1, vad: VAD, tts: [k], kokoro: older })?.tts.map((e) => e.id))
+      .toEqual(["kokoro-82m-v1.0"]);
+    expect(parsePageManifest({ version: 1, vad: VAD, tts: [], kokoro: older })?.tts).toEqual([]);
+  });
   it("reads the engine file and hash of each runtime", () => {
     const m = parsePageManifest({ version: 1, vad: VAD, stt: [], runtimes: { tinyasr: { engine: "runtimes/tinyasr/tinyasr.wasm", sha256: SHA } } });
     expect(m?.runtimes).toEqual({ tinyasr: { engine: "runtimes/tinyasr/tinyasr.wasm", sha256: SHA } });

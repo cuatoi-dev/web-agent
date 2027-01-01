@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cutSentence, PIECE_MAX_CHARS, splitPieces } from "./speech-split.js";
+import { cutSentence, PIECE_MAX_CHARS, splitPieces, splitSentences } from "./speech-split.js";
 
 describe("splitPieces", () => {
   it("S1 a sentence of exactly 250 characters is one piece", () => {
@@ -30,5 +30,13 @@ describe("splitPieces", () => {
   });
   it("S6 three sentences stay three pieces", () => {
     expect(splitPieces("One. Two! Three?").map((p) => p.trim())).toEqual(["One.", "Two!", "Three?"]);
+  });
+  it("S7 splits Chinese and Vietnamese sentences with the voice's language", () => {
+    expect(splitPieces("你好。世界！", "zh")).toEqual(["你好。", "世界！"]);
+    expect(splitPieces("Câu một. Câu hai.", "vi")).toEqual(["Câu một.", "Câu hai."]);
+    expect(splitSentences("Một câu. Hai câu.", "vi").length).toBe(2);
+  });
+  it("S8 a language tag the browser does not know falls back to the default locale", () => {
+    expect(splitSentences("One. Two.", "not a tag!").length).toBe(2);
   });
 });

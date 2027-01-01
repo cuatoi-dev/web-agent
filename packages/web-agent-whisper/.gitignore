@@ -2,4 +2,5 @@ dist/
 harness/dist/
 harness/dist-dictation-only/
 harness/dist-no-guard/
+harness/dist-no-kitten/
 harness/www/

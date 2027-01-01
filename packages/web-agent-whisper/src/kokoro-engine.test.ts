@@ -36,17 +36,16 @@ describe("createKokoroEngine", () => {
     await expect(settled).resolves.toBe("ready");
     expect(e.voices()).toEqual(["af_heart"]);
   });
-  it("E3 a load error ends the worker, fails, warns once; ensureLoading starts attempt 2", () => {
-    const { e, f, warn } = engine();
+  it("E3 a load error ends the worker, fails, keeps the reason; ensureLoading starts attempt 2", () => {
+    const { e, f } = engine();
     e.ensureLoading();
     f.workers[0].emit({ type: "error", kind: "load", message: "kokoro-v1.0.onnx: HTTP 404" });
     expect(e.state()).toBe("failed");
     expect(f.workers[0].terminated).toBe(true);
-    expect(warn).toHaveBeenCalledTimes(1);
-    const message = String(warn.mock.calls[0]?.[0] ?? "");
-    expect(message).toContain("web-agent-whisper copy-assets");
-    expect(message).toContain("kokoro: false");
+    // The voice layer logs the one console warning and calls onError("voice-load") with this reason.
+    expect(e.reason()).toContain("kokoro-v1.0.onnx: HTTP 404");
     expect(e.ensureLoading()).toBe(2);
+    expect(e.reason()).toBeNull();
     expect(f.workers).toHaveLength(2);
   });
   it("E4 60 s without progress fails the load", async () => {
