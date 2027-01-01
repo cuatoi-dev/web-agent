@@ -135,6 +135,8 @@ export interface AttachmentProviderView {
   tooltip?: string;
   /** True while the provider is recording or working in the input box. */
   active?: boolean;
+  /** 0-100: the binding draws a thin progress ring around the button. Undefined: no ring. */
+  progress?: number;
   /** When set, mounted in the provider's slot in the composer row instead of
    *  the `<wa-icon-button>`. Same element on every call; the provider owns its
    *  look and its keyboard handling. */

@@ -43,25 +43,27 @@ stays, so a host can use the same `AgentVoice` again.
 | Option | Default | Meaning |
 |---|---|---|
 | `defaultOn` | `false` | State of a chat with no entry yet. |
-| `lang` | the document language, then `"en-US"` | Language tag used to pick a voice, for example `"en-US"`. |
-| `voice` | none | Exact voice name. An unknown name logs one warning and falls back to the language. |
-| `rate` | `1` | Speech rate for every utterance. |
-| `pitch` | `1` | Speech pitch for every utterance. |
+| `lang` | the document language, then `"en-US"` | Language tag used to pick a voice, for example `"en-US"`. System voice only. |
+| `voice` | none | Exact voice name. An unknown name logs one warning and falls back to the language. System voice only. |
+| `rate` | `1` | Speech rate for every utterance. Also the Kokoro speed. |
+| `pitch` | `1` | Speech pitch for every utterance. System voice only. |
 | `maxChars` | `500` | Longest text the `say` tool speaks, in characters. |
-| `sentenceTimeoutMs` | `15000` | Base limit for one sentence. The limit grows by 150 ms per character, divided by `rate`. |
-| `labels` | English strings | Replaces any of the three button strings. |
-| `onError` | none | Called with `{ code, message }` for a speech failure or a sentence timeout. |
+| `sentenceTimeoutMs` | `15000` | Base limit for one sentence. The limit grows by 150 ms per character, divided by `rate`. System voice only. |
+| `labels` | English strings | Replaces any of the button strings. |
+| `onError` | none | Called with `{ code, message }` for a speech failure, a sentence timeout, or a Kokoro model that could not load. |
+| `kokoro` | `false` | `boolean` or `{ baseUrl?, modelUrl?, wasmUrl?, voice? }`. Speaks with the Kokoro model, from your own web server. |
 
 ## Button states
 
 | State | Icon | Label and tooltip |
 |---|---|---|
 | No usable voice | `volume_off`, disabled | `Agent voice is not available on this computer` |
+| Loading (Kokoro) | `volume_up`, thin progress ring | `Turn off agent voice. Loading natural voice: 48%` |
 | Voice on | `volume_up` | `Turn off agent voice` |
 | Voice off | `volume_off` | `Turn on agent voice` |
 
-The button becomes active when a `voiceschanged` event brings a matching local
-voice.
+With `kokoro`, the button is never disabled. Without `kokoro`, the button
+becomes active when a `voiceschanged` event brings a matching local voice.
 
 ## The `say` tool
 
@@ -75,6 +77,7 @@ same time speak one after the other.
 | `Speech is not available on this computer.` | No installed voice matches the language. |
 | `The user turned the agent voice off. Reply in text.` | The voice is off for this chat. |
 | `Speech failed: <error>.` | The engine fired an `error` event. `onError` receives `code: "speech-failed"`. |
+| `Speech failed: audio is blocked.` | The browser did not start the sound in 5 seconds, because the user has not used the page yet. `onError` receives `code: "speech-failed"`. |
 | `Speech timed out.` | One sentence did not end before its limit. `onError` receives `code: "timeout"`. |
 | `Stopped.` | The turn was stopped, or the session was closed, while the tool spoke. |
 
@@ -89,6 +92,23 @@ instruction "Reply in text.". Other failures show their result text.
 After the user presses Stop, core replaces the tool result with
 `Tool execution aborted.`, so the model does not see `Stopped.`. The speech
 still stops at once.
+
+## Files the Kokoro voice needs
+
+The `copy-assets` command writes these files to your web server:
+
+- `models/models.json` with a `kokoro` entry (`dir`, `file`, `sha256`, `voices`)
+- the model file (`<dir>/<file>`)
+- the voice files (`<dir>/voices/<name>.bin`)
+- `<dir>/tokenizer.json` and `<dir>/tokenizer_config.json`
+- the `ort/` folder (`ort-wasm-simd-threaded.mjs` and `ort-wasm-simd-threaded.wasm`)
+
+The worker downloads nothing from external hosts at run time. Every request
+outside the page's origin, the model folder, and the ONNX Runtime folder is
+refused.
+
+When the Kokoro model cannot load, `onError` receives `code: "voice-load"` once
+for each load attempt, and the system voice speaks instead.
 
 ## Browser limits
 
@@ -109,6 +129,7 @@ still stops at once.
 - `agentVoice(options)` returns an `AgentVoice`.
 - `AgentVoice` holds `toggle`, `sayTool`, `isOn(sessionId)` and `setOn(sessionId, on)`.
 - `AgentVoiceOptions` describes the options.
-- `AgentVoiceLabels` describes the three button strings.
+- `AgentVoiceKokoroOptions` describes the `kokoro` object option.
+- `AgentVoiceLabels` describes the button strings.
 - `AgentVoiceErrorInfo` is the object that `onError` receives.
-- `AgentVoiceErrorCode` is `"speech-failed"` or `"timeout"`.
+- `AgentVoiceErrorCode` is `"speech-failed"`, `"timeout"`, or `"voice-load"`.

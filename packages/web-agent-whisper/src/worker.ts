@@ -1,3 +1,4 @@
+import { guard } from "./worker-guard.js"; // FIRST import: the fetch guard
 import { createWorkerHandler } from "./worker-core.js";
 import type { TransformersLib, WorkerRequest, WorkerResponse } from "./types.js";
 
@@ -14,5 +15,9 @@ const handle = createWorkerHandler(
 );
 
 scope.onmessage = (ev) => {
+  if (ev.data.type === "load") {
+    guard.allow(ev.data.modelUrl);
+    guard.allow(ev.data.wasmUrl);
+  }
   void handle(ev.data);
 };

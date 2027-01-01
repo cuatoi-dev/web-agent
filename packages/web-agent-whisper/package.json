@@ -56,7 +56,8 @@
     "test": "vitest run && node --test bin/copy-assets.test.mjs bin/model-store.test.mjs",
     "lint": "eslint .",
     "harness:build": "pnpm build && webpack --config harness/webpack.config.cjs",
-    "harness:serve": "node harness/serve.mjs"
+    "harness:serve": "node harness/serve.mjs",
+    "harness:check": "node harness/check-bundles.mjs"
   },
   "dependencies": {
     "@cuatoi/web-agent-core": "workspace:*",

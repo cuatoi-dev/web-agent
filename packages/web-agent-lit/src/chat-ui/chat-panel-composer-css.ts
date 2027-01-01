@@ -13,6 +13,15 @@ import { CONTEXT_GAUGE_CSS } from "./context-gauge.js";
 import { SCHEDULE_CLOCK_CSS } from "./schedule-clock.js";
 import { TODO_INDICATOR_CSS } from "./todo-indicator.js";
 
+/** One rule per percent: `[data-progress="48"]` sets --web-agent-progress to 48%. An attribute cannot
+ *  reach CSS as a length in today's browsers (attr() with a type is not in Chrome 137), so the value
+ *  comes from a rule. 101 short rules. */
+const PROGRESS_STEPS = Array.from(
+  { length: 101 },
+  (_, i) =>
+    `        agent-chat-panel .composer-controls [data-attachment-provider][data-progress="${i}"] { --web-agent-progress: ${i}%; }`,
+).join("\n");
+
 export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
           display: block;
           padding: var(--wa-padding-l, 0.5rem);   /* 8px, was 12px */
@@ -72,6 +81,26 @@ export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
           flex: 1;
           min-width: 0;
         }
+        /* The progress ring of a provider button (AttachmentProviderView.progress). It is drawn on
+           the button's own host, so the button keeps its size, its place in the row and its focus
+           ring. The bar is the info colour, the track the border colour, 2px wide. */
+        agent-chat-panel .composer-controls [data-attachment-provider][data-progress] {
+          position: relative;
+        }
+        agent-chat-panel .composer-controls [data-attachment-provider][data-progress]::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: 50%;
+          pointer-events: none;
+          background: conic-gradient(
+            var(--wa-action-color-info, #1976d2) 0 var(--web-agent-progress, 0%),
+            var(--wa-border-color, #c9d0d6) 0
+          );
+          -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), var(--wa-black-color, #000000) calc(100% - 2px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 2px), var(--wa-black-color, #000000) calc(100% - 2px));
+        }
+${PROGRESS_STEPS}
         /* The "/" menu. Every colour is a --wa-* token; the
            literals are only the var() fallbacks, matching the history panel
            (chat-panel-history.ts:80-91). Contrast measured 2026-09-05 across

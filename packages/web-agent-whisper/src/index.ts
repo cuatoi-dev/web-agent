@@ -5,6 +5,8 @@ import { dictationLinks, voiceLinks } from "./links.js";
 import { createLiveMode } from "./live-mode.js";
 import { createDictationProvider } from "./provider.js";
 import { startRecording } from "./recorder.js";
+import { pageKokoro } from "./kokoro-engine.js";
+import { pagePlayer } from "./audio-player.js";
 import { createSpeechDetector } from "./vad.js";
 import { createAgentVoice } from "./voice.js";
 import type {
@@ -30,6 +32,7 @@ export type {
   AgentVoice,
   AgentVoiceErrorCode,
   AgentVoiceErrorInfo,
+  AgentVoiceKokoroOptions,
   AgentVoiceLabels,
   AgentVoiceOptions,
 } from "./types.js";
@@ -68,6 +71,9 @@ export function agentVoice(options: AgentVoiceOptions = {}): AgentVoice {
     documentLang: () => (typeof document === "undefined" ? "" : document.documentElement.lang),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
+    baseURI: () => (typeof document === "undefined" ? "" : document.baseURI),
+    kokoro: pageKokoro,
+    player: pagePlayer,
   });
 }
 

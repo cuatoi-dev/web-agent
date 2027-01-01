@@ -8,6 +8,16 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.WHISPER_HARNESS_PORT ?? 10046);
 const brokenFixed = process.env.WHISPER_BROKEN_FIXED === "1";
+// COOP/COEP on every response: the page is cross-origin isolated, ORT uses 4 threads.
+const isolated = process.env.WHISPER_HARNESS_ISOLATED === "1";
+// Bytes per second for files under /models/kokoro* (the slow-download proof). 0 = no limit.
+const kokoroRate = Number(process.env.WHISPER_HARNESS_KOKORO_RATE ?? 0);
+// Send 64 KB of a /models/kokoro* model file, then nothing more (the 60 s stall proof).
+const kokoroStall = process.env.WHISPER_HARNESS_KOKORO_STALL === "1";
+// Serve the page scripts from another webpack output (the no-guard build of the proxy proof).
+const distDir = path.resolve(here, process.env.WHISPER_HARNESS_DIST ?? "dist");
+// Cache-Control max-age in seconds on every /web-agent-whisper/ file. Unset = no header.
+const maxAge = process.env.WHISPER_HARNESS_MAX_AGE;
 const require = createRequire(import.meta.url);
 
 const MIME = {
@@ -36,14 +46,26 @@ const LIVE_PAGE = `<!doctype html><html data-theme="wa2-light"><head><meta chars
 <link rel="stylesheet" href="/wa-tokens.css"></head><body>
 <div id="live"></div><script src="/live.js"></script></body></html>`;
 
-function send(res, status, file) {
+function send(res, status, file, slow) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); res.end("not found"); console.log(`404 ${file}`); return; }
     res.writeHead(status, {
       "Content-Type": MIME[path.extname(file)] ?? "application/octet-stream",
       "Content-Length": st.size,
+      ...(maxAge && slow !== undefined ? { "Cache-Control": `max-age=${maxAge}` } : {}),
     });
-    fs.createReadStream(file).pipe(res);
+    const stream = fs.createReadStream(file, { highWaterMark: 64 * 1024 });
+    if (slow && kokoroStall && file.endsWith(".onnx")) {
+      stream.once("data", (chunk) => { res.write(chunk); stream.destroy(); }); // then silence; the socket stays open
+      return;
+    }
+    if (!slow || kokoroRate <= 0) { stream.pipe(res); return; }
+    stream.on("data", (chunk) => {
+      stream.pause();
+      res.write(chunk);
+      setTimeout(() => stream.resume(), (chunk.length / kokoroRate) * 1000);
+    });
+    stream.on("end", () => res.end());
   });
 }
 
@@ -56,6 +78,10 @@ http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   const p = decodeURIComponent(url.pathname);
   res.on("finish", () => console.log(`${res.statusCode} ${p}`));
+  if (isolated) {
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+  }
   const www = path.join(here, "www");
   if (p === "/") {
     res.writeHead(200, { "Content-Type": "text/html", "Content-Length": Buffer.byteLength(PAGE) });
@@ -76,9 +102,9 @@ http.createServer((req, res) => {
     if (f) send(res, 200, f); else { res.writeHead(404); res.end(); }
   } else if (p.startsWith("/web-agent-whisper/")) {
     const f = inside(path.join(www, "web-agent-whisper"), p.slice("/web-agent-whisper/".length));
-    if (f) send(res, 200, f); else { res.writeHead(404); res.end(); }
+    if (f) send(res, 200, f, p.includes("/models/kokoro")); else { res.writeHead(404); res.end(); }
   } else {
-    const f = inside(path.join(here, "dist"), p.slice(1));
+    const f = inside(distDir, p.slice(1));
     if (f) send(res, 200, f); else { res.writeHead(404); res.end(); }
   }
-}).listen(port, "0.0.0.0", () => console.log(`whisper harness on :${port}`));
+}).listen(port, "0.0.0.0", () => console.log(`whisper harness on :${port} isolated=${isolated} kokoroRate=${kokoroRate} stall=${kokoroStall}`));

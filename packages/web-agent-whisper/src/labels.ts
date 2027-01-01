@@ -27,6 +27,7 @@ export const DEFAULT_AGENT_VOICE_LABELS: Readonly<AgentVoiceLabels> = Object.fre
   on: "Turn off agent voice",
   off: "Turn on agent voice",
   unavailable: "Agent voice is not available on this computer",
+  loading: "Turn off agent voice. Loading natural voice: {pct}%",
 });
 
 /** The English strings of the Live button. A host replaces any of them with `labels`. */

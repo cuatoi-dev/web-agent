@@ -100,6 +100,11 @@ export abstract class ChatPanelElements extends ChatPanelState {
     const label = v.label ?? p.label;
     const disabled = v.disabled ?? false;
     const tooltip = v.tooltip;
+    // 0-100, whole numbers; undefined draws no ring (and leaves the output as it was).
+    const progress =
+      typeof v.progress === "number" && Number.isFinite(v.progress)
+        ? String(Math.round(Math.min(100, Math.max(0, v.progress))))
+        : undefined;
     if (v.element) {
       const el = v.element;
       el.id = `${this._attachAnchorPrefix}-${p.id}`;
@@ -109,12 +114,15 @@ export abstract class ChatPanelElements extends ChatPanelState {
       else el.removeAttribute("title");
       if ("disabled" in el) (el as HTMLButtonElement).disabled = disabled;
       else el.toggleAttribute("disabled", disabled);
+      if (progress !== undefined) el.setAttribute("data-progress", progress);
+      else el.removeAttribute("data-progress");
       return html`${el}`;
     }
     const icon = v.icon ?? p.icon;
     return html`<wa-icon-button
       id=${`${this._attachAnchorPrefix}-${p.id}`}
       data-attachment-provider=${p.id}
+      data-progress=${progress ?? nothing}
       .icon=${icon}
       .label=${label}
       .disabled=${disabled}

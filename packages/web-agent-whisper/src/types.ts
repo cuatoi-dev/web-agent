@@ -1,4 +1,6 @@
 import type { AttachmentProvider, CustomToolDef } from "@cuatoi/web-agent-core";
+import type { AgentVoiceKokoroOptions, AudioPlayer, KokoroEngine } from "./kokoro.types.js";
+export type { AgentVoiceKokoroOptions };
 
 /** The `code` passed to `onError`, one per error message. */
 export type WhisperDictationErrorCode = "mic-blocked" | "no-mic" | "model-load" | "no-speech";
@@ -99,9 +101,9 @@ export interface LiveModeOptions {
 export type LiveModeProvider = AttachmentProvider;
 
 /** The `code` passed to agentVoice's `onError`, one per speech error. */
-export type AgentVoiceErrorCode = "speech-failed" | "timeout";
+export type AgentVoiceErrorCode = "speech-failed" | "timeout" | "voice-load";
 
-/** What agentVoice's `onError` receives for a speech failure or a sentence timeout. */
+/** What agentVoice's `onError` receives: a speech failure, a sentence timeout, or a Kokoro model that could not load. */
 export interface AgentVoiceErrorInfo {
   code: AgentVoiceErrorCode;
   message: string;
@@ -115,6 +117,8 @@ export interface AgentVoiceLabels {
   off: string;
   /** Label and tooltip when no usable voice is installed. */
   unavailable: string;
+  /** Label and tooltip while the voice is on and the Kokoro model loads. Contains `{pct}`. */
+  loading: string;
 }
 
 /** `agentVoice(options)` — every field optional. */
@@ -125,18 +129,23 @@ export interface AgentVoiceOptions {
   lang?: string;
   /** Exact voice name. An unknown name warns once and falls back to the language. */
   voice?: string;
-  /** Speech rate for every utterance. Default 1. */
+  /** Speech rate for every utterance, and the Kokoro speed. Default 1. */
   rate?: number;
-  /** Speech pitch for every utterance. Default 1. */
+  /** Speech pitch for every utterance of the system voice. Default 1. */
   pitch?: number;
   /** Longest text the say tool speaks, in characters. Default 500. */
   maxChars?: number;
-  /** Base limit for one sentence, in milliseconds. Default 15000. */
+  /** Base limit for one sentence of the system voice, in milliseconds. Default 15000. */
   sentenceTimeoutMs?: number;
-  /** Replaces any of the three button strings. Missing keys keep the default. */
+  /** Replaces any of the button strings. Missing keys keep the default. */
   labels?: Partial<AgentVoiceLabels>;
-  /** Called for a speech failure or a sentence timeout. */
+  /** Called for a speech failure, a sentence timeout, or a Kokoro model that could not load. */
   onError?: (info: AgentVoiceErrorInfo) => void;
+  /**
+   * Speak with the Kokoro model in a worker. All files come from the host's own web server. The system
+   * voice speaks only when the model cannot load. `true` uses the defaults. Default `false`.
+   */
+  kokoro?: boolean | AgentVoiceKokoroOptions;
 }
 
 /** What `agentVoice()` returns. Every part shares one state. */
@@ -322,6 +331,12 @@ export interface AgentVoiceDeps {
   documentLang(): string;
   setTimeout(fn: () => void, ms: number): ReturnType<typeof setTimeout>;
   clearTimeout(id: ReturnType<typeof setTimeout>): void;
+  /** The page's base address, to make the Kokoro folders absolute. Called only with `kokoro`. */
+  baseURI(): string;
+  /** The page-wide Kokoro engine for this pair of absolute folders. Called only with `kokoro`. */
+  kokoro(modelUrl: string, wasmUrl: string): KokoroEngine;
+  /** The page-wide audio player. */
+  player(): AudioPlayer;
 }
 
 /** One sentence's ending, for the say tool's wait loop. */

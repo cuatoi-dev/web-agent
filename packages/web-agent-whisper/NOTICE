@@ -28,6 +28,11 @@ bundled in this package):
    License: phonemizer wrapper: Apache License, Version 2.0;
             embedded eSpeak NG: GNU General Public License, Version 3.0 (GPL-3.0).
 
+An app that uses agentVoice() bundles kokoro-js and phonemizer into the Kokoro
+voice worker. phonemizer contains eSpeak NG, which is licensed under the GNU
+General Public License, version 3 (GPL-3.0). That code is loaded only when the
+host sets the kokoro option and the voice goes on.
+
 Model files
 -----------
 

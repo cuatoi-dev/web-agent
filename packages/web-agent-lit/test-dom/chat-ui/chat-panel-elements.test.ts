@@ -1037,3 +1037,86 @@ describe("AgentChatPanel — attachment provider composer functions", () => {
     expect(composerTextarea().value).toBe("");
   });
 });
+
+describe("AgentChatPanel — provider button progress ring", () => {
+  let element: AgentChatPanel;
+
+  beforeEach(() => {
+    element = document.createElement("agent-chat-panel");
+    element.session = makeMockSession();
+    element.imageInput = false;
+    document.body.appendChild(element);
+  });
+
+  afterEach(() => {
+    element.remove();
+  });
+
+  function iconBtn(id: string): HTMLElement & { disabled: boolean } {
+    const btn = element.querySelector(`wa-icon-button[data-attachment-provider="${id}"]`);
+    expect(btn).not.toBeNull();
+    return btn as HTMLElement & { disabled: boolean };
+  }
+
+  function innerBtn(host: HTMLElement): HTMLButtonElement {
+    const btn = host.querySelector("button");
+    expect(btn).not.toBeNull();
+    return btn as HTMLButtonElement;
+  }
+
+  async function mount(initial: AttachmentProviderView) {
+    let state = initial;
+    const { provider, fireChange } = makeDynamicProvider("ring", () => state);
+    element.attachmentProviders = [provider];
+    await element.updateComplete;
+    return {
+      provider,
+      set(next: AttachmentProviderView) {
+        state = next;
+        fireChange();
+      },
+    };
+  }
+
+  it("R1 progress 48 sets data-progress=48 on the same element and the custom property resolves", async () => {
+    const m = await mount({ icon: "volume_up", label: "x" });
+    const before = iconBtn(m.provider.id);
+    m.set({ icon: "volume_up", label: "x", progress: 48 });
+    await element.updateComplete;
+    const after = iconBtn(m.provider.id);
+    expect(after).toBe(before);
+    expect(after.getAttribute("data-progress")).toBe("48");
+    expect(getComputedStyle(after).getPropertyValue("--web-agent-progress").trim()).toBe("48%");
+  });
+
+  it("R2 no progress: no data-progress attribute (output as before)", async () => {
+    const m = await mount({ icon: "volume_up", label: "x" });
+    expect(iconBtn(m.provider.id).hasAttribute("data-progress")).toBe(false);
+  });
+
+  it.each([[-5, "0"], [100.4, "100"], [250, "100"], [33.6, "34"]])("R3 progress %d is drawn as %s", async (value, shown) => {
+    const m = await mount({ icon: "volume_up", label: "x" });
+    m.set({ icon: "volume_up", label: "x", progress: value });
+    await element.updateComplete;
+    expect(iconBtn(m.provider.id).getAttribute("data-progress")).toBe(shown);
+  });
+
+  it("R4 the ring comes and goes without losing focus", async () => {
+    const m = await mount({ icon: "volume_up", label: "x" });
+    innerBtn(iconBtn(m.provider.id)).focus();
+    m.set({ icon: "volume_up", label: "x", progress: 10 });
+    await element.updateComplete;
+    m.set({ icon: "volume_up", label: "x" });
+    await element.updateComplete;
+    expect(document.activeElement).toBe(innerBtn(iconBtn(m.provider.id)));
+    expect(iconBtn(m.provider.id).hasAttribute("data-progress")).toBe(false);
+  });
+
+  it("R5 a provider element (view.element) gets data-progress too", async () => {
+    const el = document.createElement("button");
+    const m = await mount({ element: el, label: "x" });
+    m.set({ element: el, label: "x", progress: 60 });
+    await element.updateComplete;
+    expect(el.getAttribute("data-progress")).toBe("60");
+  });
+});

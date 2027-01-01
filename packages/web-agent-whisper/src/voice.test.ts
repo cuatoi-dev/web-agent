@@ -39,6 +39,13 @@ function setup(
     documentLang: () => over.documentLang ?? "en-US",
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
+    baseURI: () => "http://localhost/",
+    kokoro: () => {
+      throw new Error("kokoro is not configured in this test");
+    },
+    player: () => {
+      throw new Error("the player is not used by the system voice");
+    },
   });
   const ctx = (sessionId?: string, signal = new AbortController().signal): ToolContext =>
     ({ app: {}, signal, sessionId });
