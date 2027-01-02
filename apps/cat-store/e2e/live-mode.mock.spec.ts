@@ -19,6 +19,7 @@ const LIVE = 'agent-chat-panel .composer-controls [data-attachment-provider="liv
 const SLOT = 'agent-chat-panel .wa-dictation-slot[data-attachment-slot="whisper-dictation"]';
 const SPEAKER = 'agent-chat-panel .composer-controls wa-icon-button[data-attachment-provider="agent-voice"]';
 const MIC_BTN = 'agent-chat-panel .composer-controls wa-icon-button[data-attachment-provider="whisper-dictation"] > md-icon-button';
+const MENU_ROWS = 'agent-chat-panel .wa-attach-menu md-menu-item:visible';
 const QUEUE_ROW = 'agent-chat-panel .wa-queue-item .wa-queue-text';
 const USER_BUBBLE = 'agent-message-view .user .content';
 const ASSISTANT_BUBBLE = 'agent-message-view .assistant .content';
@@ -204,10 +205,16 @@ test('4. stop paths end the microphone track and restore the speaker', async ({ 
   await live.click();
   await expect(live).toHaveAttribute('data-state', LOADED, { timeout: 90_000 });
   await expect(speaker).toHaveAttribute('title', 'Turn off agent voice');
+  await speaker.click({ button: 'right' });
+  await expect(page.locator(MENU_ROWS)).toHaveCount(0);
   await live.click();
   await expect(live).toHaveAttribute('data-state', 'off');
   await allEnded();
   await expect(speaker).toHaveAttribute('title', 'Turn on agent voice');
+  await speaker.click({ button: 'right' });
+  await expect(page.locator(MENU_ROWS)).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(page.locator(MENU_ROWS)).toHaveCount(0);
 
   // (b) chat switch
   await live.click();

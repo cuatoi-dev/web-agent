@@ -77,8 +77,8 @@ code in capital letters), and a check mark on the current one.
   choice survives a reload.
 - The language of a chat is the saved choice, else the `language` option, else
   the document language, else the first language.
-- While Live is on, the speaker's menu stays usable. A new choice counts from
-  the next sentence; the sentence that is speaking keeps its voice.
+- While Live is on, the speaker offers no language menu. To change the
+  language, end Live, choose on the speaker, and start Live again.
 - The microphone has its own language menu; see
   [Languages and models](./languages.md). The two languages
   are independent.

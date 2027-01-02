@@ -188,8 +188,10 @@ When Live stops:
   saved and stays after Live.
 - The dictation button is enabled again.
 
-While Live is on, the dictation button is disabled and the prompt suggestions are
-hidden.
+While Live is on, the dictation button is disabled, neither the microphone nor the
+speaker offers its language menu, and the prompt suggestions are hidden. To change
+the language, end Live, choose on the microphone or the speaker, and start Live
+again.
 
 ## Labels
 

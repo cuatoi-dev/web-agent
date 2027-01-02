@@ -33,6 +33,8 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   let activeSpeaker: ActiveSpeaker | null = null;
   // A load asked for by the user (or Live) before models.json was read. Opening a chat never sets this.
   let loadPending = false;
+  // True while Live runs for this voice. Separate from state's hold, which a speaker press clears.
+  let live = false;
 
   function notify(): void {
     for (const listener of [...listeners]) listener();
@@ -173,6 +175,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   /** Live turns the voice on for its own time. The stored choice does not change. */
   function hold(sessionId: string): void {
     const was = isOn(sessionId);
+    live = true;
     state.hold(sessionId);
     // The voice can be on with nothing loaded yet, because opening a chat loads nothing.
     const rec = chosenRecord();
@@ -181,6 +184,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   }
 
   function release(sessionId: string): void {
+    live = false;
     state.release(sessionId);
     stopIfOff(sessionId);
     notify();
@@ -266,6 +270,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
       return hiddenLanguagePrompt(text, parts);
     },
     contextChoices() {
+      if (live) return [];
       const langs = selector.languages();
       const current = selector.current();
       const checked = current === undefined ? undefined : findLanguage(langs, current);
@@ -274,6 +279,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
       }));
     },
     pickContext(id) {
+      if (live) return;
       chooseLanguage(id);
     },
     subscribe(listener) {

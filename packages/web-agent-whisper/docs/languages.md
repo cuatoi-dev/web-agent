@@ -261,7 +261,8 @@ language.
 
 A new choice loads its model at the next recording or the next Live start. The old
 model is freed when the new one has loaded. While the microphone records or
-transcribes, and while Live is on, the microphone offers no menu.
+transcribes, it offers no menu. While Live is on, neither the microphone nor the
+speaker offers its language menu.
 
 The speaker has its own language menu. The agent writes and speaks in the
 language the user chose there. The microphone and the speaker can have different

@@ -512,17 +512,35 @@ describe("voice languages: preferences, hidden text and Live", () => {
     expect(off.voice.toggle.onUserPrompt({ parts: [] })).toBeUndefined();
   });
 
-  it("the speaker's menu stays usable during Live, and a new choice counts from the next sentence", async () => {
+  it("the speaker's menu is locked during Live, also after toggling off and on, and opens again after release", async () => {
     const s = setup({}, { tts: [EN, VI] });
+    await flush();
+    expect(s.voice.toggle.contextChoices?.()).toHaveLength(2);
     const link = voiceLinks.get(s.voice)!;
     link.hold("A");
     expect(s.prefs.get("agent-voice.on")).toBeUndefined(); // a hold saves nothing
+    expect(s.voice.toggle.contextChoices?.()).toEqual([]);
+
+    // Turning the speaker off and on clears state's hold, not the Live lock.
+    void s.voice.toggle.pick();
+    expect(s.voice.isOn("A")).toBe(false);
+    expect(s.voice.toggle.contextChoices?.()).toEqual([]);
+    void s.voice.toggle.pick();
+    expect(s.voice.isOn("A")).toBe(true);
+    expect(s.voice.toggle.contextChoices?.()).toEqual([]);
+
+    // A late pickContext from a menu opened before Live does nothing.
+    s.voice.toggle.pickContext?.("vi");
+    expect(s.prefs.get(VOICE_LANGUAGE_KEY)).toBeUndefined();
+    expect(s.voice.toggle.contextChoices?.()).toEqual([]);
+    await expect(s.say("Hello.")).resolves.toEqual(OK);
+    expect(s.engineOf("kitten-nano-en")!.made).toEqual(["Hello."]);
+    expect(s.engineOf("pocket-vi")).toBeUndefined();
+
+    link.release("A");
     expect(s.voice.toggle.contextChoices?.()).toHaveLength(2);
     s.voice.toggle.pickContext?.("vi");
     expect(s.prefs.get(VOICE_LANGUAGE_KEY)).toBe("vi");
-    expect(s.voice.isOn("A")).toBe(true);
-    await expect(s.say("Xin chào.")).resolves.toEqual(OK);
-    expect(s.engineOf("pocket-vi")!.made).toEqual(["Xin chào."]);
   });
 });
 
