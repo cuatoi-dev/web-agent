@@ -51,6 +51,7 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
   let blocked = false; // Live is on: the dictation button is disabled
   let retryOverride: (() => void) | null = null; // Live's load error: Retry starts Live again
   let startPromise: Promise<void> | null = null; // the last start(), for finishRecording()
+  let activeSession: string | null = null; // null until the first session id arrives
   let chat = 0; // counts chat changes: a recording belongs to the chat in which it was spoken
   let turn = 0; // counts cancels: a transcription belongs to the recording it was started for
 
@@ -250,10 +251,24 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     },
     attachComposer(composer) {
       api = composer;
-      void speech.read().then(() => notify()); // models.json once, before the menu exists
+      void speech.read().then(() => notify(), () => notify()); // models.json once, before the menu exists
     },
     attachPreferences(prefs) { speech.attach(prefs); },
-    onSessionChange() {
+    onSessionChange(sessionId) {
+      if (activeSession === sessionId) return; // same id again: nothing changes
+      const first = activeSession === null;
+      activeSession = sessionId;
+      if (first) {
+        // What started before the first chat belongs to this chat.
+        if (phase === "listening") {
+          getEngine().reselect();
+          getEngine().ensureLoaded().catch(() => undefined);
+        } else if (phase === "idle" && !starting) {
+          getEngine().reselect();
+        }
+        notify();
+        return;
+      }
       chat += 1;
       if (phase === "listening") { // a recording in progress belongs to the old chat
         stopTimer();

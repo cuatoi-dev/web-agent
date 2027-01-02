@@ -19,6 +19,7 @@ export function createSpeechEngines(
   const engines = new Map<string, WhisperEngine>();
   const listeners = new Set<(pct: number) => void>();
   let selected: WhisperEngine | null = null;
+  let selecting = 0;
   const running = new Map<WhisperEngine, number>(); // transcriptions in work, per engine
 
   /** Ends one engine: its worker and every call in it. The next call makes a new engine (the cache makes it fast). */
@@ -72,7 +73,18 @@ export function createSpeechEngines(
   function select(): WhisperEngine | Promise<WhisperEngine> {
     if (selected) return selected;
     const c = choose();
-    return c instanceof Promise ? c.then(take) : take(c);
+    if (!(c instanceof Promise)) return take(c);
+    selecting += 1;
+    return c.then(
+      (choice) => {
+        selecting -= 1;
+        return take(choice);
+      },
+      (e: unknown) => {
+        selecting -= 1;
+        throw e;
+      },
+    );
   }
 
   async function load(engine: WhisperEngine): Promise<void> {
@@ -93,7 +105,7 @@ export function createSpeechEngines(
       const e = select();
       return e instanceof Promise ? e.then(load) : load(e);
     },
-    isLoading: () => selected?.isLoading() ?? false,
+    isLoading: () => (selected?.isLoading() ?? false) || selecting > 0,
     isStarting: () => selected?.isStarting() ?? false,
     percent: () => selected?.percent() ?? 0,
     onProgress(listener) {

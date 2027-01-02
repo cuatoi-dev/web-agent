@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseModelsManifest, parsePageManifest, readPageManifest, whisperSpecOf } from "./models-manifest.js";
+import { LOAD_STALL_MS } from "./load-watchdog.js";
+import type { LoadClock } from "./load-watchdog.types.js";
+import { parseModelsManifest, parsePageManifest, readManifestJson, readPageManifest, whisperSpecOf } from "./models-manifest.js";
 
 const SHA = "a".repeat(64);
 const VAD = { file: "silero-vad/silero_vad_v5.onnx" };
@@ -78,6 +80,61 @@ describe("readPageManifest", () => {
     expect(await readPageManifest(url, fetchFn)).toBeNull();
     expect(await readPageManifest(url, fetchFn)).toBeNull();
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    expect(fetchFn).toHaveBeenCalledWith(`${url}models.json`, { cache: "no-store" });
+    expect(fetchFn).toHaveBeenCalledWith(`${url}models.json`, expect.objectContaining({ cache: "no-store" }));
+  });
+
+  it("no answer twice rejects, and the next call fetches again", async () => {
+    const timers: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+    const clock: LoadClock = {
+      setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; },
+      clearTimeout: (id) => { (id as { live: boolean }).live = false; },
+      visible: () => true,
+      onVisibility: () => () => undefined,
+    };
+    let calls = 0;
+    const fetchFn = vi.fn((_url: string, init?: RequestInit) => {
+      calls += 1;
+      if (calls <= 2) {
+        return new Promise<Response>((_res, rej) => {
+          init?.signal?.addEventListener("abort", () => rej(new Error("aborted")));
+        });
+      }
+      return Promise.resolve(new Response(JSON.stringify({ version: 1, vad: VAD }), { status: 200 }));
+    });
+    const url = "https://s.test/twice-hang/models/";
+    const first = readManifestJson(url, fetchFn, clock);
+    expect(timers.find((t) => t.live)?.ms).toBe(LOAD_STALL_MS);
+    timers.find((t) => t.live)?.fn();
+    await Promise.resolve();
+    timers.find((t) => t.live)?.fn();
+    await expect(first).rejects.toThrow();
+    expect(calls).toBe(2);
+    expect(await readManifestJson(url, fetchFn, clock)).toEqual({ version: 1, vad: VAD });
+    expect(calls).toBe(3);
+  });
+
+  it("no answer once returns the value of the second try", async () => {
+    const timers: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+    const clock: LoadClock = {
+      setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; },
+      clearTimeout: (id) => { (id as { live: boolean }).live = false; },
+      visible: () => true,
+      onVisibility: () => () => undefined,
+    };
+    let calls = 0;
+    const fetchFn = vi.fn((_url: string, init?: RequestInit) => {
+      calls += 1;
+      if (calls === 1) {
+        return new Promise<Response>((_res, rej) => {
+          init?.signal?.addEventListener("abort", () => rej(new Error("aborted")));
+        });
+      }
+      return Promise.resolve(new Response(JSON.stringify({ version: 1, vad: VAD }), { status: 200 }));
+    });
+    const url = "https://s.test/once-hang/models/";
+    const p = readManifestJson(url, fetchFn, clock);
+    timers.find((t) => t.live)?.fn();
+    expect(await p).toEqual({ version: 1, vad: VAD });
+    expect(calls).toBe(2);
   });
 });

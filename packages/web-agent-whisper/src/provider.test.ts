@@ -553,4 +553,44 @@ describe("dictation link", () => {
     expect(link.engine()).toBe(shared);
     expect(s.createEngine).toHaveBeenCalledTimes(1);
   });
+
+  it("a rejected manifest gives the load error with Retry; Retry with a working manifest writes the kept recording", async () => {
+    let fail = true;
+    const readManifest = vi.fn(() => fail ? Promise.reject(new Error("stalled")) : Promise.resolve(null));
+    const onError = vi.fn();
+    const s = setup({ onError }, { readManifest });
+    s.transcribe.mockResolvedValue("after retry");
+    await s.provider.pick();
+    await s.provider.pick();
+    await flush();
+    expect(s.slot.getAttribute("data-state")).toBe("error");
+    expect(s.text()).toContain("Speech model failed to load.");
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "model-load" }));
+    fail = false;
+    const retry = s.slot.querySelector(".wa-dictation-retry");
+    expect(retry).not.toBeNull();
+    retry!.dispatchEvent(new CustomEvent("press"));
+    await flush();
+    expect(s.insertText).toHaveBeenCalledWith("after retry");
+  });
+
+  it("a recording started before the first onSessionChange goes on; a real change drops it; same id twice changes nothing", async () => {
+    const s = setup();
+    s.transcribe.mockResolvedValue("kept across first session");
+    await s.provider.pick(); // recording starts before any session id
+    s.provider.onSessionChange?.("s1"); // first session id: not a chat change
+    expect(s.discard).not.toHaveBeenCalled();
+    expect(s.provider.view().icon).toBe("stop");
+    s.provider.onSessionChange?.("s1"); // same id again: nothing changes
+    expect(s.discard).not.toHaveBeenCalled();
+    await s.provider.pick(); // stop and transcribe
+    await flush();
+    expect(s.insertText).toHaveBeenCalledWith("kept across first session");
+
+    // A real change to a different session id still drops the recording
+    await s.provider.pick();
+    s.provider.onSessionChange?.("s2");
+    expect(s.discard).toHaveBeenCalledTimes(1);
+    expect(s.provider.view().icon).toBe("mic");
+  });
 });

@@ -55,7 +55,11 @@ export function createVoiceSelector(o: VoiceSelectorOptions): VoiceSelector {
       r = null;
     }
     if (r instanceof Promise) {
-      reading = r.then(apply, () => apply(null));
+      const p = r.then(apply, (e: unknown) => {
+        if (reading === p) reading = null;
+        throw e;
+      });
+      reading = p;
     } else {
       apply(r);
       reading = Promise.resolve();

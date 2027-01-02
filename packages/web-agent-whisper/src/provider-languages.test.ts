@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionPreferences } from "@cuatoi/web-agent-core";
+import { LANGUAGE_KEY } from "./speech-choice.js";
 import { createDictationProvider } from "./provider.js";
 import type { PageManifest, SpeechChoice } from "./speech.types.js";
 import type { SttModel, SttRuntime } from "./runtime.types.js";
@@ -207,5 +208,45 @@ describe("a recording belongs to the chat in which it was spoken", () => {
     expect(s.insertText).not.toHaveBeenCalled();
     expect(s.provider.view?.()).toMatchObject({ badge: "EN" });
     expect(s.provider.view?.().disabled).toBeFalsy(); // the button is free again in the new chat
+  });
+  it("a recording started before the first session id switches to the chat's saved language", async () => {
+    const c = chats();
+    c.store.set("s-vi", { [LANGUAGE_KEY]: "vi" });
+    const choices: SpeechChoice[] = [];
+    const transcribe = vi.fn(() => Promise.resolve("xin chào"));
+    const createEngine = vi.fn((ch: SpeechChoice): WhisperEngine => {
+      choices.push(ch);
+      return {
+        ensureLoaded: () => Promise.resolve(), isLoading: () => false, isStarting: () => false,
+        percent: () => 100, onProgress: () => () => undefined, transcribe, dispose: vi.fn(),
+      };
+    });
+    const discard = vi.fn();
+    const recording: Recording = { stop: () => Promise.resolve(new Float32Array(16000).fill(0.2)), discard };
+    const provider = createDictationProvider({ runtimes: [TINYASR], words: ["pounds"] }, {
+      isSecureContext: () => true, hasGetUserMedia: () => true, hasWasm: () => true,
+      getUserMedia: () => Promise.resolve({} as MediaStream),
+      startRecording: () => recording,
+      createEngine,
+      readManifest: vi.fn(() => Promise.resolve(MANIFEST)),
+      documentLang: () => "en-US",
+      now: () => Date.now(),
+      document,
+    });
+    const insertText = vi.fn();
+    provider.attachComposer?.({ insertText, getText: () => "", appendText: vi.fn(), replaceEnd: vi.fn(() => true), submit: vi.fn() });
+    await flush();
+    await provider.pick(); // starts recording with default language ("en") before first session id
+    expect(choices.at(-1)).toMatchObject({ language: "en" });
+    // Now the first session arrives with saved language "vi"
+    c.open("s-vi");
+    provider.attachPreferences?.(c.prefs);
+    provider.onSessionChange?.("s-vi");
+    await flush();
+    expect(discard).not.toHaveBeenCalled();
+    expect(choices.at(-1)).toMatchObject({ language: "vi" });
+    await provider.pick(); // stop and transcribe in "vi"
+    await flush();
+    expect(insertText).toHaveBeenCalledWith("xin chào");
   });
 });

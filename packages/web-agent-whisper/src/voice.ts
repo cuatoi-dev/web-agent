@@ -245,13 +245,16 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   });
 
   // The one read of models.json: it brings the voice languages, the menu and the runtime hints.
-  void selector.read().then(() => {
-    if (loadPending) {
-      loadPending = false;
-      if (isOn(state.active())) startChosenLoad(true);
-    }
-    notify();
-  });
+  void selector.read().then(
+    () => {
+      if (loadPending) {
+        loadPending = false;
+        if (isOn(state.active())) startChosenLoad(true);
+      }
+      notify();
+    },
+    () => undefined, // no unhandled rejection; the next say reads again
+  );
 
   const toggle: AgentVoice["toggle"] = {
     id: "agent-voice",

@@ -1,3 +1,5 @@
+import { pageClock, watchLoad } from "./load-watchdog.js";
+import type { LoadClock, LoadTry } from "./load-watchdog.types.js";
 import type {
   ModelFileRef, ModelListEntry, ModelRuntime, ModelsManifest, RuntimeEngineEntry, WhisperDtype, WhisperModelSpec,
 } from "./models-manifest.types.js";
@@ -134,20 +136,60 @@ export function whisperSpecOf(model: ModelListEntry | null): WhisperModelSpec | 
 
 const manifestReads = new Map<string, Promise<unknown>>();
 
-/** The JSON of `<modelUrl>models.json`, fetched once per page and folder; null when it is missing or not JSON. */
-export function readManifestJson(modelUrl: string, fetchFn: FetchFn = (input, init) => fetch(input, init)): Promise<unknown> {
-  let read = manifestReads.get(modelUrl);
-  if (!read) {
-    read = Promise.resolve()
-      .then(() => fetchFn(`${modelUrl}models.json`, { cache: "no-store" }))
-      .then((res) => (res.ok ? (res.json() as Promise<unknown>) : null))
-      .catch(() => null);
-    manifestReads.set(modelUrl, read);
-  }
+/**
+ * The JSON of `<modelUrl>models.json`, fetched once per page and folder.
+ * A missing or non-JSON file resolves to `null` and is kept. A stalled fetch is retried once after 20 s;
+ * a rejected read (stall or network error) is not kept, so the next call fetches again.
+ */
+export function readManifestJson(
+  modelUrl: string,
+  fetchFn: FetchFn = (input, init) => fetch(input, init),
+  clock: LoadClock = pageClock,
+): Promise<unknown> {
+  const existing = manifestReads.get(modelUrl);
+  if (existing) return existing;
+  let value: unknown = null;
+  const watched = watchLoad((): LoadTry => {
+    const ctrl = new AbortController();
+    let ended = false;
+    const done = Promise.resolve()
+      .then(() => fetchFn(`${modelUrl}models.json`, { cache: "no-store", signal: ctrl.signal }))
+      .then(async (res) => {
+        if (ended) return;
+        if (!res.ok) {
+          value = null;
+          return;
+        }
+        try {
+          const json: unknown = await res.json();
+          if (!ended) value = json;
+        } catch {
+          if (!ended) value = null;
+        }
+      });
+    return {
+      done,
+      end() {
+        ended = true;
+        ctrl.abort();
+      },
+      visibility() {
+        // page-side watchLoad already pauses and restarts the timer on visibility changes
+      },
+    };
+  }, clock);
+  const read = watched.promise.then(
+    () => value,
+    (e: unknown) => {
+      if (manifestReads.get(modelUrl) === read) manifestReads.delete(modelUrl);
+      throw e;
+    },
+  );
+  manifestReads.set(modelUrl, read);
   return read;
 }
 
 /** What the page reads from `<modelUrl>models.json`; null when it is missing or not valid. No message. */
-export function readPageManifest(modelUrl: string, fetchFn?: FetchFn): Promise<PageManifest | null> {
-  return readManifestJson(modelUrl, fetchFn).then(parsePageManifest);
+export function readPageManifest(modelUrl: string, fetchFn?: FetchFn, clock?: LoadClock): Promise<PageManifest | null> {
+  return readManifestJson(modelUrl, fetchFn, clock).then(parsePageManifest);
 }

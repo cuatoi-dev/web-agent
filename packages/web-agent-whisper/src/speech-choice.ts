@@ -56,12 +56,21 @@ export function createSpeechSelector(o: SpeechSelectorOptions): SpeechSelector {
   }
 
   function read(): Promise<void> {
-    reading ??= o.readManifest(o.modelUrl).then((m) => {
-      manifest = m;
-      usable = m ? m.stt.filter((x) => ids.has(x.runtime)) : [];
-      langs = hostLanguages(availableLanguages(usable), o.languages, m ? availableLanguages(m.stt) : [], "speech");
-      if (m) for (const line of runtimeHints(m.stt, ids)) console.warn(line);
-    });
+    if (!reading) {
+      const p = o.readManifest(o.modelUrl).then(
+        (m) => {
+          manifest = m;
+          usable = m ? m.stt.filter((x) => ids.has(x.runtime)) : [];
+          langs = hostLanguages(availableLanguages(usable), o.languages, m ? availableLanguages(m.stt) : [], "speech");
+          if (m) for (const line of runtimeHints(m.stt, ids)) console.warn(line);
+        },
+        (e: unknown) => {
+          if (reading === p) reading = null;
+          throw e;
+        },
+      );
+      reading = p;
+    }
     return reading;
   }
 

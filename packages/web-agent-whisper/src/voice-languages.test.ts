@@ -97,6 +97,7 @@ function setup(
   over: {
     tts?: VoiceModel[];
     manifest?: PageManifest | null | Promise<PageManifest | null>;
+    readManifest?: () => PageManifest | null | Promise<PageManifest | null>;
     voices?: SpeechVoiceLike[];
     documentLang?: string;
     manual?: boolean;
@@ -143,7 +144,7 @@ function setup(
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "https://shop.test/app/",
-    readManifest: () => (over.manifest === undefined ? manifest(over.tts ?? [EN, VI]) : over.manifest),
+    readManifest: () => (over.readManifest ? over.readManifest() : over.manifest === undefined ? manifest(over.tts ?? [EN, VI]) : over.manifest),
     player: () => ({ play: (samples, sampleRate) => { played.push({ samples, sampleRate }); return Promise.resolve({ kind: "end" }); }, setVolume: () => undefined }),
   });
   voice.toggle.attachPreferences?.(prefs);
@@ -730,5 +731,21 @@ describe("voice languages: chat change and the system voice", () => {
     s.voice.setOn("A", true);
     await s.say("Hello default.");
     expect(s.engineOf("kitten-nano-en")?.made).toEqual(["Hello default."]);
+  });
+
+  it("after a rejected manifest read the next say reads again", async () => {
+    let calls = 0;
+    const readManifest = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) return Promise.reject(new Error("stalled"));
+      return Promise.resolve(manifest([EN]));
+    });
+    const s = setup({}, { readManifest });
+    await flush();
+    expect(readManifest).toHaveBeenCalledTimes(1);
+    s.voice.setOn("A", true);
+    await s.say("Second try.");
+    expect(readManifest).toHaveBeenCalledTimes(2);
+    expect(s.engineOf("kitten-nano-en")?.made).toEqual(["Second try."]);
   });
 });
