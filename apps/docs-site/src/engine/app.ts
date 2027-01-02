@@ -101,6 +101,7 @@ export class DocsApp extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener('hashchange', this._boundOnRoute);
+    this._drawerTrigger()?.addEventListener('click', this._boundOpenDrawer);
     if (this._index.length === 0) {
       void this._fetchIndex();
     } else {
@@ -111,6 +112,7 @@ export class DocsApp extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener('hashchange', this._boundOnRoute);
+    this._drawerTrigger()?.removeEventListener('click', this._boundOpenDrawer);
   }
 
   private async _fetchIndex() {
@@ -193,28 +195,65 @@ export class DocsApp extends LitElement {
     void this._loadContent(cat, slug, section, seq);
   }
 
-  // Beer CSS only closes #sidebar via a click on a [data-ui="#sidebar"]
-  // element (see vendored beer.js onClickDataUi/updateAllDataUis — there is
-  // no hashchange/popstate listener anywhere in it). Any route change that
-  // doesn't go through that click path (e.g. the always-visible header's
-  // Overview/Showcase links, which carry no data-ui) leaves the drawer stuck
-  // open. Force-close it here on every route change, via Beer's own public
-  // toggle API, so the fix covers every navigation path, not just
-  // drawer-internal links.
-  private _closeDrawerIfOpen() {
-    const dialog = this.querySelector<HTMLDialogElement>('#sidebar');
-    if (!dialog) return;
-    const isOpen = dialog.classList.contains('active') || dialog.open;
-    if (!isOpen) return;
-    (globalThis as { ui?: (selector: string) => unknown }).ui?.('#sidebar');
+  private _drawerTrigger(): HTMLButtonElement | null {
+    return document.querySelector<HTMLButtonElement>('header button.responsive-nav-trigger');
   }
 
-  // Beer CSS's data-ui="#sidebar" intercepts the click to close the drawer and
-  // preventDefaults the anchor, so the #/... href never navigates. Force the
-  // hash route ourselves; the drawer still closes via data-ui.
+  private _drawerCloseButton(): HTMLButtonElement | null {
+    return this.querySelector<HTMLButtonElement>('#sidebar .drawer-head button');
+  }
+
+  private _boundOpenDrawer = () => {
+    this._openDrawer();
+  };
+
+  // The drawer is a native modal dialog: showModal() puts it in the top layer,
+  // makes the page behind inert and closes it on Escape.
+  private _openDrawer() {
+    const dialog = this.querySelector<HTMLDialogElement>('#sidebar');
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    this._drawerTrigger()?.setAttribute('aria-expanded', 'true');
+    const active = dialog.querySelector<HTMLElement>('.nav-link.active');
+    if (active) {
+      active.scrollIntoView({ block: 'center' });
+      active.focus({ preventScroll: true });
+    } else {
+      this._drawerCloseButton()?.focus();
+    }
+  }
+
+  private _closeDrawer = () => {
+    const dialog = this.querySelector<HTMLDialogElement>('#sidebar');
+    if (dialog?.open) dialog.close();
+  };
+
+  private _closeDrawerIfOpen() {
+    this._closeDrawer();
+  }
+
+  private _onDrawerClose = () => {
+    const trigger = this._drawerTrigger();
+    trigger?.setAttribute('aria-expanded', 'false');
+    // A route change to a section moves focus to the heading in _scrollToSection.
+    // Keep it there instead of pulling it back to the menu button.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.matches('main.page-content article h1, main.page-content article h2, main.page-content article h3, main.page-content article h4, main.page-content article h5, main.page-content article h6')) {
+      return;
+    }
+    trigger?.focus();
+  };
+
+  // A press on the dimmed page lands on the dialog element itself.
+  private _onDrawerBackdropClick = (ev: MouseEvent) => {
+    const dialog = ev.currentTarget as HTMLDialogElement;
+    if (ev.target === dialog) dialog.close();
+  };
+
   private _onDrawerNav = (ev: Event) => {
     const href = (ev.currentTarget as HTMLElement)?.getAttribute('href');
     if (href) location.hash = href;
+    this._closeDrawer();
   };
 
   private _onContentClick = (ev: Event) => {
@@ -320,63 +359,56 @@ export class DocsApp extends LitElement {
     window.scrollTo(0, Math.max(0, top));
   }
 
-  render() {
-    const sections = this._sections();
+  // One list for both menus: the same groups, order, icons and current-page
+  // mark. In the drawer every group starts open so all entries can be scrolled.
+  private _renderNav(openAll: boolean, drawer: boolean) {
+    return this._sections().map(s => s.folder === 'guides'
+      ? html`
+        <div class="nav-section-label">${s.category}</div>
+        ${s.entries.map(e => this._renderNavLink(s.folder, e, drawer))}`
+      : html`
+        <details class="nav-details" ?open=${openAll || this._activeCategory === s.folder}>
+          <summary class="nav-section-label nav-summary">${s.category}</summary>
+          ${s.entries.map(e => this._renderNavLink(s.folder, e, drawer))}
+        </details>`);
+  }
 
+  private _renderNavLink(folder: string, entry: IndexEntry, drawer: boolean) {
     return html`
-      <!-- Sidebar Drawer for responsive mobile navigation -->
-      <dialog id="sidebar" class="left drawer">
-        <nav class="drawer">
-          <header>
-            <h5 class="max">Navigation</h5>
-            <button class="circle flat" data-ui="#sidebar">
-              <i>close</i>
-            </button>
-          </header>
-          ${sections.map(s => html`
-            <div class="nav-section-label">${s.category}</div>
-            ${s.entries.map(e => html`
-              <a
-                href="#/${s.folder}/${e.slug}"
-                class="row nav-link${this._activeCategory === s.folder && this._activeSlug === e.slug ? ' active' : ''}"
-                data-ui="#sidebar"
-                @click=${this._onDrawerNav}
-              >
-                <i>${s.folder === 'beercss' ? 'palette' : getIconForSlug(e.slug)}</i>
-                <span>${e.title}</span>
-              </a>
-            `)}
-          `)}
+      <a
+        href="#/${folder}/${entry.slug}"
+        class="nav-link${this._activeCategory === folder && this._activeSlug === entry.slug ? ' active' : ''}"
+        @click=${drawer ? this._onDrawerNav : undefined}
+      >
+        <i>${folder === 'beercss' ? 'palette' : getIconForSlug(entry.slug)}</i>
+        <span>${entry.title}</span>
+      </a>`;
+  }
+
+  render() {
+    return html`
+      <!-- Side drawer: the same list as the side menu. -->
+      <dialog
+        id="sidebar"
+        class="left drawer"
+        aria-labelledby="drawer-title"
+        @click=${this._onDrawerBackdropClick}
+        @close=${this._onDrawerClose}
+      >
+        <header class="drawer-head">
+          <h5 id="drawer-title" class="max">Navigation</h5>
+          <button class="circle flat" type="button" aria-label="Close navigation" @click=${this._closeDrawer}>
+            <i>close</i>
+          </button>
+        </header>
+        <nav class="drawer-nav" aria-label="Documentation navigation">
+          ${this._renderNav(true, true)}
         </nav>
       </dialog>
 
       <div class="content-wrapper">
         <nav class="side-nav" aria-label="Documentation navigation">
-          ${sections.map(s => s.folder === 'guides'
-            ? html`
-              <div class="nav-section-label">${s.category}</div>
-              ${s.entries.map(e => html`
-                <a
-                  href="#/guides/${e.slug}"
-                  class="nav-link${this._activeCategory === 'guides' && this._activeSlug === e.slug ? ' active' : ''}"
-                >
-                  <i>${getIconForSlug(e.slug)}</i>
-                  <span>${e.title}</span>
-                </a>
-              `)}`
-            : html`
-              <details class="nav-details" ?open=${this._activeCategory === s.folder}>
-                <summary class="nav-section-label nav-summary">${s.category}</summary>
-                ${s.entries.map(e => html`
-                  <a
-                    href="#/${s.folder}/${e.slug}"
-                    class="nav-link${this._activeCategory === s.folder && this._activeSlug === e.slug ? ' active' : ''}"
-                  >
-                    <i>${s.folder === 'beercss' ? 'palette' : getIconForSlug(e.slug)}</i>
-                    <span>${e.title}</span>
-                  </a>
-                `)}
-              </details>`)}
+          ${this._renderNav(false, false)}
         </nav>
         <main class="page-content">
           ${this._loading

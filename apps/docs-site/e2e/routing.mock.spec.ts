@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { clickAt } from './helpers';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -85,8 +86,7 @@ test('click link navigates via hash routing with no page reload', async ({ page 
   await expect(targetLink).toHaveClass(/active/);
 });
 
-test('mobile drawer link navigates and closes the drawer', async ({ page }) => {
-  // Narrow viewport so the side-nav is hidden and the drawer is the nav path.
+test('drawer link navigates and closes the drawer', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('', { waitUntil: 'networkidle' });
 
@@ -94,18 +94,18 @@ test('mobile drawer link navigates and closes the drawer', async ({ page }) => {
     window.__noReloadMarker = 'persisted';
   });
 
-  // Open the drawer via the hamburger, then tap a drawer link. Beer CSS's
-  // data-ui closes the drawer; the @click handler forces the hash route
-  // (regression: data-ui used to preventDefault the anchor → no navigation).
-  await page.locator('header button.responsive-nav-trigger').click();
+  // Open the drawer via the hamburger, then click a drawer link. The @click
+  // handler sets the hash route and closes the dialog.
+  await clickAt(page, page.locator('header button.responsive-nav-trigger'));
   const drawer = page.locator('#sidebar');
-  await expect(drawer).toHaveClass(/active/);
-  await page.locator('#sidebar a[href="#/guides/theming"]').click();
+  await expect(drawer).toBeVisible();
+  await expect.poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1000)).toBe(0);
+  await clickAt(page, page.locator('#sidebar a[href="#/guides/theming"]'));
 
   await expect(page).toHaveURL(/#\/guides\/theming$/);
   const article = page.locator('docs-app article');
   await expect(article).toHaveAttribute('data-slug', 'theming');
-  await expect(drawer).not.toHaveClass(/active/);
+  await expect(drawer).toBeHidden();
   const marker = await page.evaluate(() => window.__noReloadMarker);
   expect(marker).toBe('persisted');
 });
@@ -119,19 +119,18 @@ test('header link navigates and closes the drawer (regression: stuck drawer afte
   });
 
   // Open the drawer via the hamburger
-  await page.locator('header button.responsive-nav-trigger').click();
+  await clickAt(page, page.locator('header button.responsive-nav-trigger'));
   const drawer = page.locator('#sidebar');
-  await expect(drawer).toHaveClass(/active/);
+  await expect(drawer).toBeVisible();
+  await expect.poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1000)).toBe(0);
 
-  // Click a HEADER link (Overview) — this is the link that has no data-ui
-  // and was previously leaving the drawer stuck open.
-  // Model the agent's programmatic click (synthetic event) — a hit-tested click
-  // can't reach the header link because Beer's .overlay (same z-index, later in DOM)
-  // covers it while the drawer is open.
+  // Click a HEADER link (Overview) — the modal dialog makes the header inert,
+  // so a hit-tested click cannot reach it; dispatch the click directly to model
+  // a route change while the drawer is open (regression: it stayed open).
   await page.locator('header a[href="#/"]').dispatchEvent('click');
 
   // Drawer must be closed after the header-link nav
-  await expect(drawer).not.toHaveClass(/active/);
+  await expect(drawer).toBeHidden();
 
   // Content must have routed (Overview → guides/index)
   const article = page.locator('docs-app article');

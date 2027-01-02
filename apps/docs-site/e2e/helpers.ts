@@ -1,13 +1,20 @@
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { type Page, type Route } from '@playwright/test';
+import { type Locator, type Page, type Route } from '@playwright/test';
 import type { MockResponse, ProviderCallOptions } from '@cuatoi/web-agent-core';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export const ARTIFACTS_DIR = path.resolve(__dirname, 'artifacts');
+
+/** Click the centre of an element with the mouse at its position on screen. */
+export async function clickAt(page: Page, locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Element has no box to click');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
 
 export async function openBubble(page: Page) {
   await page.goto('', { timeout: 30_000 });

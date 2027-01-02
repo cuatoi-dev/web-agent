@@ -64,12 +64,74 @@ main.page-content {
   padding: 2rem;
 }
 
-.drawer {
-  height: 100%;
+/* Drawer: a 320 px side panel, full height, with a list that scrolls on its
+   own. The panel is a native modal dialog, opened with showModal(). */
+dialog#sidebar {
+  inline-size: 320px;
+  max-inline-size: 320px;
+  block-size: 100%;
+  max-block-size: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0 var(--wa-border-radius-xl) var(--wa-border-radius-xl) 0;
+  /* Beer CSS transitions every property, which keeps visibility hidden for
+     the whole slide and blocks focus until it ends. Slide on transform only. */
+  transition: transform var(--speed2) ease;
+}
+
+dialog#sidebar[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog#sidebar::backdrop {
+  background-color: var(--wa-dialog-overlay-background-color, var(--overlay));
+}
+
+dialog#sidebar[open]::backdrop {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* The page behind the open drawer does not scroll. */
+body:has(dialog#sidebar[open]) {
+  overflow: hidden;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-padding-m);
+  padding: var(--wa-padding-xl) var(--wa-padding-xl) var(--wa-padding-m);
+  flex: 0 0 auto;
+}
+
+.drawer-head .max {
+  flex: 1 1 auto;
+}
+
+.drawer-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-bottom: var(--wa-padding-xl);
+}
+
+.drawer-nav .nav-section-label {
+  padding: var(--wa-padding-m) calc(var(--wa-padding-l) + var(--wa-padding-xl));
+}
+
+.drawer-nav .nav-link {
+  justify-content: flex-start;
 }
 
 /* Glassmorphism sticky header */
-header {
+body > header {
   position: sticky;
   top: 0;
   z-index: 100;
