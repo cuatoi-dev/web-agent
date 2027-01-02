@@ -194,9 +194,15 @@ importers:
       '@cuatoi/web-agent-lit':
         specifier: workspace:*
         version: link:../../packages/web-agent-lit
+      '@cuatoi/web-agent-whisper':
+        specifier: workspace:*
+        version: link:../../packages/web-agent-whisper
       dompurify:
         specifier: ^3.2.3
         version: 3.4.10
+      kokoro-js:
+        specifier: 1.2.1
+        version: 1.2.1
       lit:
         specifier: 3.3.2
         version: 3.3.2

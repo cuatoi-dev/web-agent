@@ -116,7 +116,7 @@ The page must use HTTPS or `localhost`. If it sends a Content Security Policy,
   problems.
 - [Dictation options and API](docs/dictation-options.md) — options, labels, error
   codes and exported names.
-- [Dictation and Live in several languages](docs/languages.md) — the TinyASR
+- [Languages and models](docs/languages.md) — the TinyASR
   runtime, the language menu, `words`, and your own speech engine.
 - [Agent voice](docs/agent-voice.md) — the Kitten and Kokoro voices, the voice
   languages, the preferred-language text, the system voice, the `say` tool, the

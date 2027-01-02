@@ -16,9 +16,9 @@ options are optional.
 | `wasmUrl` | `baseUrl + "ort/"` | Overrides only the ONNX Runtime folder. |
 | `maxSeconds` | `120` | Recording stops and transcribes by itself at this length. |
 | `language` | the document language, then the first language | The language of a new chat, for example `"vi"` or `"zh-Hant"`. With a language menu, the user's choice wins. Without one, it is the source language of a multilingual Whisper model (default `"en"`), and an English-only model ignores it and logs one warning. |
-| `languages` | all | The languages of the microphone menu, in this order, for example `["en", "zh", "vi"]`. See [Dictation and Live in several languages](languages.md). |
+| `languages` | all | The languages of the microphone menu, in this order, for example `["en", "zh", "vi"]`. See [Languages and models](languages.md). |
 | `words` | none | Words the speech engine should prefer, for example product names or currencies. TinyASR uses the first 20; Whisper ignores them. |
-| `runtimes` | none | Speech engines for more models of `models.json`, for example `[tinyasrRuntime()]`. Whisper is always there. See [Dictation and Live in several languages](./languages.md). |
+| `runtimes` | none | Speech engines for more models of `models.json`, for example `[tinyasrRuntime()]`. Whisper is always there. See [Languages and models](./languages.md). |
 | `labels` | English strings | Replaces any of the strings below. Missing keys keep the default. |
 | `onError` | none | Called with `{ code, message }` for every error shown. |
 
@@ -85,5 +85,5 @@ options are optional.
 - `WhisperDictationErrorInfo` is the object that `onError` receives.
 - `WhisperDictationErrorCode` is the union of the four error codes.
 - `WhisperDictationProvider` is the type of the returned provider.
-- `SttRuntime`, `SttEngine`, `SttModel` and `RuntimeContext` describe a speech engine. See [Dictation and Live in several languages](./languages.md).
+- `SttRuntime`, `SttEngine`, `SttModel` and `RuntimeContext` describe a speech engine. See [Languages and models](./languages.md).
 - `VoiceRuntime` is the type that `kokoroRuntime()` returns. See [Agent voice](./agent-voice.md).

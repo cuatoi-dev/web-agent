@@ -1,4 +1,4 @@
-import "@cuatoi/web-agent-lit";
+import { setMockScript } from "@cuatoi/web-agent-lit";
 import { agentVoice, liveMode, whisperDictation } from "../dist/index.js";
 import { tinyasrRuntime } from "../dist/tinyasr/index.js";
 import { kittenRuntime } from "../dist/kitten/index.js";
@@ -90,6 +90,12 @@ const panel = document.createElement("agent-chat-panel");
 panel.type = "mock";
 panel.model = "mock";
 panel.imageInput = false;
+// The browser-tier seam (kokoro-harness.mock.spec.ts): a scripted model, and ?agent-name=Whiskers.
+if (window.__WA_MOCK_SCRIPT__) setMockScript(window.__WA_MOCK_SCRIPT__);
+if (q.get("agent-name")) {
+  panel.agentName = q.get("agent-name");
+  panel.agentShortName = q.get("agent-name"); // the say line uses the short name
+}
 // ?persist=1 keeps the chats in the browser, for the reload check.
 if (q.get("persist") === "1") panel.config = { persist: true, sessionNamespace: "whisper-harness" };
 const dictation = whisperDictation({

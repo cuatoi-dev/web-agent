@@ -9,18 +9,28 @@ fixtures, and config live in this folder (`helpers.ts`, `fixtures/`, `../playwri
   query_data/state, UI blocks + chart, add-to-cart + cart badge, mobile viewport.
 - `image-ui.mock.spec.ts` and `image-interaction.mock.spec.ts` — attach/paste/drag,
   downscale-hint toast, transcript thumbnail, panel image overlay, and image turns.
-- `voice-dictation.mock.spec.ts` — offline Whisper dictation using Chrome's fake
-  microphone and `fixtures/voice-jfk.wav`. The model files come from
-  `copy-whisper-assets`, which downloads `whisper-base.en` and Silero VAD, or
-  reads them from `WEB_AGENT_MODELS_DIR`. Copy them with
+- `voice-dictation.mock.spec.ts` — offline dictation using Chrome's fake
+  microphone and `fixtures/voice-jfk.wav`: test 1 with Whisper (`models-json-route.ts`
+  puts `whisper-base.en` first), tests 2 and 3 with TinyASR. The model files come from
+  `copy-whisper-assets`, which downloads the TinyASR models, `whisper-base.en`, the
+  voices and Silero VAD, or reads them from `WEB_AGENT_MODELS_DIR`. Copy them with
   `pnpm --filter @web-agent/cat-store copy-whisper-assets` (or `build`).
+- `speech-below-path.mock.spec.ts` — serves the app below `/sub/cat-store/` through a
+  small proxy and proves that TinyASR dictation and the Kitten voice ask only for
+  addresses below that path.
+- `kokoro-harness.mock.spec.ts` — the Kokoro voice on the web-agent-whisper harness
+  page (port 10046), because cat-store no longer copies Kokoro. It skips with the
+  `copy-assets` command when the harness folder lacks the Kokoro files.
+- `voice-loading.mock.spec.ts` — with the voice off the page loads no eSpeak code, and
+  a `models.json` that never answers does not block the chat.
 - `agent-voice.mock.spec.ts` — agent voice wiring, speaker toggle states, and the
   six `say` scenarios using a fake `speechSynthesis` installed before page scripts run.
 - `live-mode.mock.spec.ts` — the seven Live mode tests: idle speech to one message,
   two spoken messages queued behind a hand-typed one, hidden instructions in the
   request only, the stop paths with the speaker restored, a slow model load,
-  microphone and model failures with Retry, and an offline check. It uses the
-  same `copy-whisper-assets` model files as `voice-dictation.mock.spec.ts` and
+  microphone and model failures with Retry, and an offline check. It uses
+  Whisper (`models-json-route.ts` puts `whisper-base.en` first) and the
+  same `copy-whisper-assets` model files as `voice-dictation.mock.spec.ts`, and
   skips with a message that names `copy-assets` when they are missing.
 - Additional `*.mock.spec.ts` files cover sessions, themes, charts, MCP/OpenAPI tools, and layout.
 

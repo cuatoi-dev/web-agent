@@ -50,7 +50,7 @@ describe("docs-embed hooks wiring", () => {
 
     const onUserPrompt = hooks.onUserPrompt as HookHandler<UserPromptPayload, UserPromptResult>;
     const original: MessagePart[] = [{ type: "text", text: "How do I add a tool?" }];
-    const withHash = onUserPrompt({ parts: original }) as UserPromptResult;
+    const withHash = onUserPrompt({ parts: original, displayText: "How do I add a tool?" }) as UserPromptResult;
     expect(withHash.parts![0]).toEqual({ type: "text", text: "[Current Page Context: #/guides/tools]\n\n" });
     expect(withHash.parts![1]).toBe(original[0]);
     // B-8: the injected context header must not reach the visible transcript —
@@ -58,7 +58,7 @@ describe("docs-embed hooks wiring", () => {
     expect(withHash.userDisplayText).toBe("How do I add a tool?");
 
     window.location.hash = "";
-    const withoutHash = onUserPrompt({ parts: [] }) as UserPromptResult;
+    const withoutHash = onUserPrompt({ parts: [], displayText: "" }) as UserPromptResult;
     const withoutHashPart0 = withoutHash.parts![0] as Extract<MessagePart, { type: "text" }>;
     expect(withoutHashPart0.text).toContain("#/guides/index");
     expect(withoutHash.userDisplayText).toBeUndefined();

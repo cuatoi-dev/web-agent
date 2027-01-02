@@ -3,7 +3,7 @@ import path from 'node:path';
 import { test, expect } from './fixtures';
 import { openPanel, submitComposer } from './helpers';
 import { installFakeSpeech } from './fake-speech';
-import { withoutKokoro } from './without-kokoro';
+import { routeModelsJson } from './models-json-route';
 import {
   activeSessionId, installMicRecorder, installMockAgent, installMockHold, isRunning, makeClipDir,
   missingModelFiles, modelRequests, readComposerValue, releaseHold, setMicDenied, trackStates, writeClip,
@@ -34,8 +34,10 @@ const skipReason = process.env.E2E_ENV !== 'mock'
     : '';
 test.skip(skipReason !== '', skipReason);
 
+// These tests prove the Whisper path: the route puts whisper-base.en first, so English uses Whisper.
+// cat-store itself listens in English with TinyASR (speech-below-path.mock.spec.ts).
 test.beforeEach(async ({ page }) => {
-  await withoutKokoro(page);
+  await routeModelsJson(page, { brokenVoices: true, whisperFirst: true });
 });
 
 // The Whisper worker logs this one error on purpose when models.json is missing (test 6, phase 2).

@@ -23,9 +23,10 @@ test('composer has no attach button', async ({ page }) => {
   // provider is never added. It still has the element picker, which
   // `domTools()` registers unconditionally (web-agent-dom
   // tool-provider.ts:209-211) — the product is correct, the old
-  // "zero attachment providers" expectation was stale.
+  // "zero attachment providers" expectation was stale. The microphone, the
+  // speaker and Live are the other three.
   expect(await imageAttachButtonCount(page)).toBe(0);
-  expect(await attachButtonCount(page)).toBe(1);
+  expect(await attachButtonCount(page)).toBe(4);
   await shot(page, 'docs-nonvision-01-no-attach.png');
 });
 

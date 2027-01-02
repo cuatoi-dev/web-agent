@@ -227,6 +227,11 @@ loaded tool providers, then your handlers.
 | `userDisplayText` | Shown in the transcript in place of the model text. The last handler that sets it wins (`src/hooks/run-hooks.ts`). It also replaces the `userDisplayText` you passed to `send()`. If no handler sets it, your value stays (`src/controller-turn.ts`). |
 | `meta` | Core saves this object as `promptMeta`. Later keys win, except attachment chip arrays and `hiddenPromptText` values, which concatenate in handler order. |
 
+Core also removes the `hiddenPromptText` values from the display text, including
+a display text that your handler returns. A handler that builds the display text
+from `parts` therefore never shows text that an attachment provider added for
+the model only. Still, use `displayText` for the typed text when you can.
+
 If a turn is already running, core queues the final text, images, display text,
 and metadata. When queued messages combine, their attachment chips and
 `hiddenPromptText` values concatenate in queue order. Hidden prompt text is
@@ -242,16 +247,10 @@ typed. The docs-site sample app does the same ([docs-embed.ts](https://github.co
 
 ```ts
 hooks: {
-  onUserPrompt: ({ parts }) => {
-    const typed = parts
-      .filter((p) => p.type === "text")
-      .map((p) => p.text)
-      .join("\n");
-    return {
-      parts: [{ type: "text", text: `[Page: ${location.pathname}]\n\n` }, ...parts],
-      userDisplayText: typed,
-    };
-  },
+  onUserPrompt: ({ parts, displayText }) => ({
+    parts: [{ type: "text", text: `[Page: ${location.pathname}]\n\n` }, ...parts],
+    userDisplayText: displayText, // the typed text, without the page header
+  }),
 }
 ```
 

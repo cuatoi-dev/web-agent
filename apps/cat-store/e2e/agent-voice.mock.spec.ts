@@ -3,7 +3,7 @@ import path from 'path';
 import { test, expect } from './fixtures';
 import { ARTIFACTS_DIR, chooseTheme, gotoAgentPage, openPanel, sendChat, waitForTurnComplete } from './helpers';
 import { installFakeSpeech } from './fake-speech';
-import { withoutKokoro } from './without-kokoro';
+import { routeModelsJson } from './models-json-route';
 import type { Page } from '@playwright/test';
 import type { ProviderCallOptions } from '@cuatoi/web-agent-core';
 import type { ChatPanelProbe } from './dom-types';
@@ -15,7 +15,7 @@ test.describe.configure({ mode: 'serial' });
 test.skip(process.env.E2E_ENV !== 'mock', 'mock tier is mock-only');
 
 test.beforeEach(async ({ page }) => {
-  await withoutKokoro(page);
+  await routeModelsJson(page, { brokenVoices: true });
 });
 
 async function installSayMockScript(page: Page, spokenText: string, finalReply: string) {
@@ -236,23 +236,23 @@ test('the speaker stays on after a reload, and nothing loads before the first sa
 
   await sendChat(page, 'Speak now.');
   await expect.poll(() => page.evaluate(() => window.__WA_FAKE_SPEECH__?.hasCurrent() ?? false)).toBe(true);
-  // Positive control: the Kokoro load starts with the first say. Its worker reads models.json again (the
-  // test's route leaves Kokoro out of it, so no Kokoro file follows).
-  await expect.poll(() => whisperFiles.slice(beforeSay).some((u) => /models\.json|kokoro/i.test(u))).toBe(true);
+  // Positive control: the voice load starts with the first say. It asks for the voice files in the
+  // folder that the test's route names, which does not exist.
+  await expect.poll(() => whisperFiles.slice(beforeSay).some((u) => /missing-voice-model/.test(u))).toBe(true);
   await page.evaluate(() => window.__WA_FAKE_SPEECH__?.endCurrent());
   await waitForTurnComplete(page);
 });
 
-test('scenario 6: no local voice keeps the speaker enabled for Kokoro; say falls back and reports unavailable', async ({ page }) => {
+test('scenario 6: no local voice keeps the speaker enabled for a voice model; say falls back and reports unavailable', async ({ page }) => {
   await installFakeSpeech(page, []);
   await installSayMockScript(page, 'No voice available.', 'Could not speak.');
 
   await openPanel(page);
-  // Kokoro is configured, so the button is never disabled, also with no system voice.
+  // A voice model is configured, so the button is never disabled, also with no system voice.
   await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn on agent voice');
   await expect(page.locator(SPEAKER_BTN)).not.toHaveAttribute('disabled', '');
   await page.locator(SPEAKER).click();
-  // The Kokoro load fails at once (withoutKokoro), then the voice is on and failed.
+  // The voice load fails at once (brokenVoices), then the voice is on and failed.
   await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn off agent voice');
   await page.locator(SPEAKER).hover();
   await shotPanel(page, 'agent-voice-nosysvoice-dark.png', 'wa2-dark');

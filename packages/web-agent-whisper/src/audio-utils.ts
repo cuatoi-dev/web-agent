@@ -1,4 +1,4 @@
-/** RMS below this (-60 dBFS) counts as silence (refine finding 6). */
+/** RMS below this (-60 dBFS) counts as silence. */
 export const SILENCE_RMS = 0.001;
 
 /** Peak ceiling shared by the voice engines: a louder sample than this would clip a 16-bit output. */

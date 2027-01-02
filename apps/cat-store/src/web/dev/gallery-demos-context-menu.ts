@@ -4,7 +4,7 @@
 
 import type { AttachmentProvider, SessionPreferences } from "@cuatoi/web-agent-lit";
 import { agentVoice, liveMode, whisperDictation } from "@cuatoi/web-agent-whisper";
-import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
+import { kittenRuntime } from "@cuatoi/web-agent-whisper/kitten";
 
 const LANGUAGES = [
   { id: "en", label: "English", badge: "EN" },
@@ -43,7 +43,8 @@ function withLanguages(base: AttachmentProvider, key: string): AttachmentProvide
 export function mountContextMenuDemo(host: HTMLElement): void {
   const baseUrl = "web-agent-whisper/";
   const dictation = whisperDictation({ baseUrl });
-  const voice = agentVoice({ baseUrl, kokoro: { baseUrl }, runtimes: [kokoroRuntime()] });
+  // cat-store copies no Kokoro files any more, so the demo speaks with Kitten.
+  const voice = agentVoice({ baseUrl, runtimes: [kittenRuntime()] });
   const plain: AttachmentProvider = {
     id: "demo-language",
     label: "Language test",

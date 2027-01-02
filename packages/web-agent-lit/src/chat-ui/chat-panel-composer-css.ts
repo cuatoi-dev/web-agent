@@ -121,7 +121,9 @@ export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
         }
         /* The progress ring of a provider button (AttachmentProviderView.progress). It is drawn on
            the button's own host, so the button keeps its size, its place in the row and its focus
-           ring. The bar is the info colour, the track the border colour, 2px wide. */
+           ring. The bar is the info colour, the track the border colour, 2px wide. The bar is never
+           shorter than 8 %: the track has less than 3:1 against the composer in every theme, so a
+           ring at 0 % showed nothing after the press. The info colour has 4.18:1 or more. */
         agent-chat-panel .composer-controls [data-attachment-provider][data-progress] {
           position: relative;
         }
@@ -132,7 +134,7 @@ export const PANEL_COMPOSER_CSS = `        agent-chat-panel .input-area {
           border-radius: 50%;
           pointer-events: none;
           background: conic-gradient(
-            var(--wa-action-color-info, #1976d2) 0 var(--web-agent-progress, 0%),
+            var(--wa-action-color-info, #1976d2) 0 max(8%, var(--web-agent-progress, 0%)),
             var(--wa-border-color, #c9d0d6) 0
           );
           -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), var(--wa-black-color, #000000) calc(100% - 2px));

@@ -29,7 +29,8 @@ export default defineConfig({
         command: 'pnpm dev',
         url: 'http://localhost:10031/public/web-agent-docs/',
         reuseExistingServer: true,
-        timeout: 30_000,
+        // predev copies about 175 MB of speech files; the first run downloads them.
+        timeout: 300_000,
         ignoreHTTPSErrors: true,
       }
     : undefined,

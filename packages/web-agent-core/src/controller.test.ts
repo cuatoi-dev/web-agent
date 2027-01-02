@@ -380,6 +380,42 @@ describe("hidden prompt text", () => {
     session.dispose();
   });
 
+  it("a host hook that builds its display text from all text parts does not show the hidden text", async () => {
+    const fetchFn = mkAnthropicFetch([mkTextResp("Bonjour")]);
+    const hostHook = ({ parts }: UserPromptPayload) => ({
+      parts,
+      userDisplayText: parts.filter((p) => p.type === "text").map((p) => (p as { text: string }).text).join("\n"),
+    });
+    const session = createAgentSession({
+      ...config(), fetch: fetchFn, hooks: { onUserPrompt: [hiddenHook(), hostHook] },
+    });
+    await session.initPromise;
+    await session.send([{ type: "text", text: "hello" }]);
+    const body = JSON.parse(fetchFn.mock.calls[0][1]!.body as string) as MessageCreateParams;
+    expect(JSON.stringify(body.messages[0].content)).toContain(HIDDEN);
+    expect(session.getState().messages[0].text).toBe("hello");
+    session.dispose();
+  });
+
+  it("a queued message with such a host hook does not show the hidden text either", async () => {
+    const { fetchFn, startPromise, finish } = pendingFetch();
+    const hostHook = ({ parts }: UserPromptPayload) => ({
+      parts,
+      userDisplayText: parts.filter((p) => p.type === "text").map((p) => (p as { text: string }).text).join("\n"),
+    });
+    const session = createAgentSession({
+      ...config(), fetch: fetchFn, hooks: { onUserPrompt: [hiddenHook(), hostHook] },
+    });
+    await session.initPromise;
+    const first = session.send([{ type: "text", text: "first" }]);
+    await startPromise;
+    await session.send([{ type: "text", text: "hello" }]);
+    expect(session.getState().queuedMessages[0].userDisplayText).toBe("hello");
+    finish(okResponse());
+    await first;
+    session.dispose();
+  });
+
   it("busy send derives userDisplayText and popLastQueued strips the hidden text", async () => {
     const { fetchFn, startPromise, finish } = pendingFetch();
     const session = createAgentSession({

@@ -3,19 +3,23 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect } from './fixtures';
-import { ARTIFACTS_DIR, chooseTheme, openPanel, sendChat, waitForAgentPageSettled, waitForTurnComplete } from './helpers';
+import { ARTIFACTS_DIR } from './helpers';
 import { installFakeSpeech } from './fake-speech';
-import { readComposerValue } from './live-mode-helpers';
 import type { Page } from '@playwright/test';
 import type { ProviderCallOptions } from '@cuatoi/web-agent-core';
 
-const SPEAKER = 'agent-chat-panel .composer-controls wa-icon-button[data-attachment-provider="agent-voice"]';
-const AGENT_SPEAKER = 'agent-page agent-chat-panel .composer-controls wa-icon-button[data-attachment-provider="agent-voice"]';
-const MIC = 'agent-chat-panel .composer-controls [data-attachment-provider="whisper-dictation"]';
-const SLOT = 'agent-chat-panel .wa-dictation-slot[data-attachment-slot="whisper-dictation"]';
+// cat-store no longer uses Kokoro, so the Kokoro voice is tested on the web-agent-whisper harness page
+// (packages/web-agent-whisper/harness, port 10046, started by playwright.config.ts). The page runs Kokoro
+// alone (kitten=0, pocket=0) and Whisper for the read-back (tinyasr=0).
+const HARNESS = 'http://localhost:10046/';
+const QUERY = '?tinyasr=0&kitten=0&pocket=0&kokoro=1&agent-name=Whiskers';
+const FIRST = 'agent-chat-panel:not(#panel-2)';
+const SPEAKER = `${FIRST} .composer-controls wa-icon-button[data-attachment-provider="agent-voice"]`;
+const SECOND_SPEAKER = '#panel-2 .composer-controls wa-icon-button[data-attachment-provider="agent-voice"]';
+const MIC = `${FIRST} .composer-controls [data-attachment-provider="whisper-dictation"]`;
+const SLOT = `${FIRST} .wa-dictation-slot[data-attachment-slot="whisper-dictation"]`;
 
-const WHISPER_DIR = path.resolve(__dirname, '../dist/web/web-agent-whisper');
-const DIST_WEB = path.resolve(__dirname, '../dist/web');
+const WHISPER_DIR = path.resolve(__dirname, '../../../packages/web-agent-whisper/harness/www/web-agent-whisper');
 const MODELS_JSON = path.join(WHISPER_DIR, 'models/models.json');
 const CLIP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-kokoro-'));
 const CLIP_FILE = path.join(CLIP_DIR, 'clip.wav');
@@ -45,6 +49,10 @@ interface KokoroEntry {
   voices: string[];
 }
 
+interface WhisperEntry {
+  dir: string;
+}
+
 interface PlayedBuffer {
   sampleRate: number;
   samples: number[];
@@ -53,51 +61,55 @@ interface PlayedBuffer {
   stoppedAt: number | null;
 }
 
-/** The `kokoro` entry of the copied models.json, or null when it is missing or not valid. */
-function kokoroEntry(): KokoroEntry | null {
+function readModels(): { version?: number; kokoro?: Partial<KokoroEntry>; whisper?: Partial<WhisperEntry> } | null {
   try {
-    const raw = JSON.parse(fs.readFileSync(MODELS_JSON, 'utf8')) as {
-      version?: number;
-      kokoro?: Partial<KokoroEntry>;
-    };
-    const k = raw.kokoro;
-    if (
-      raw.version !== 1 ||
-      !k ||
-      typeof k.dir !== 'string' ||
-      typeof k.file !== 'string' ||
-      typeof k.sha256 !== 'string' ||
-      !Array.isArray(k.voices) ||
-      k.voices.length === 0 ||
-      k.voices.some((v) => typeof v !== 'string')
-    ) {
-      return null;
-    }
-    return { dir: k.dir, file: k.file, sha256: k.sha256, voices: k.voices };
+    return JSON.parse(fs.readFileSync(MODELS_JSON, 'utf8')) as { version?: number; kokoro?: Partial<KokoroEntry>; whisper?: Partial<WhisperEntry> };
   } catch {
     return null;
   }
 }
 
-/** Relative paths of the Kokoro model files the cat-store build folder lacks. */
-function missingKokoroFiles(): string[] {
+/** The `kokoro` entry of the harness models.json, or null when it is missing or not valid. */
+function kokoroEntry(): KokoroEntry | null {
+  const raw = readModels();
+  const k = raw?.kokoro;
+  if (
+    raw?.version !== 1 ||
+    !k ||
+    typeof k.dir !== 'string' ||
+    typeof k.file !== 'string' ||
+    typeof k.sha256 !== 'string' ||
+    !Array.isArray(k.voices) ||
+    k.voices.length === 0 ||
+    k.voices.some((v) => typeof v !== 'string')
+  ) {
+    return null;
+  }
+  return { dir: k.dir, file: k.file, sha256: k.sha256, voices: k.voices };
+}
+
+/** Relative paths of the Kokoro and Whisper files the harness folder lacks. */
+function missingFiles(): string[] {
   const entry = kokoroEntry();
   if (!entry) return ['models/models.json (no valid kokoro entry)'];
+  const whisperDir = readModels()?.whisper?.dir;
+  if (typeof whisperDir !== 'string') return ['models/models.json (no whisper entry)'];
   const base = `models/${entry.dir}`;
   const wanted = [
     `${base}/${entry.file}`,
     `${base}/tokenizer.json`,
     `${base}/tokenizer_config.json`,
     ...entry.voices.map((v) => `${base}/voices/${v}.bin`),
+    `models/${whisperDir}/config.json`,
     'ort/ort-wasm-simd-threaded.wasm',
     'ort/ort-wasm-simd-threaded.mjs',
   ];
   return wanted.filter((rel) => !fs.existsSync(path.join(WHISPER_DIR, rel)));
 }
 
-const missing = missingKokoroFiles();
+const missing = missingFiles();
 const skipReason = missing.length > 0
-  ? `Kokoro model files are missing under apps/cat-store/dist/web/web-agent-whisper: ${missing.join(', ')}. Run pnpm --filter @web-agent/cat-store copy-whisper-assets (web-agent-whisper copy-assets) to copy them. These tests never download model files.`
+  ? `Kokoro or Whisper files are missing under packages/web-agent-whisper/harness/www/web-agent-whisper: ${missing.join(', ')}. Run node packages/web-agent-whisper/bin/copy-assets.mjs copy-assets packages/web-agent-whisper/harness/www/web-agent-whisper --stt tinyasr-en,tinyasr-vi,tinyasr-zh,whisper-base.en --tts kitten-nano-en,pocket-vi,pocket-zh,kokoro-v1.0 from projects/web-agent. These tests never download model files.`
   : '';
 
 /** Writes a 16-bit mono 16 kHz PCM WAV file. */
@@ -242,14 +254,42 @@ function loudest(buffers: PlayedBuffer[]): number {
   return peak;
 }
 
-async function shotPanel(page: Page, name: string, theme: 'wa2-dark' | 'wa2-light') {
-  fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
-  await chooseTheme(page, theme);
-  await page.waitForTimeout(150);
-  await page.locator('agent-chat-panel').screenshot({ path: path.join(ARTIFACTS_DIR, name) });
+/** Opens the harness page and waits for the first panel. `extra` adds query parameters, for example "&panels=2". */
+async function openHarness(page: Page, extra = ''): Promise<void> {
+  await page.goto(`${HARNESS}${QUERY}${extra}`, { timeout: 30_000 });
+  await page.locator(FIRST).waitFor({ state: 'visible', timeout: 15_000 });
 }
 
-test.describe('Kokoro voice', () => {
+async function sendChat(page: Page, text: string): Promise<void> {
+  await page.locator(`${FIRST} #input`).click();
+  await page.keyboard.type(text, { delay: 10 });
+  await page.keyboard.press('Enter');
+}
+
+/** Waits for the turn of the first panel to start (if it has not yet) and to end. */
+async function waitForTurnComplete(page: Page, timeout = 150_000): Promise<void> {
+  const running = (v: boolean) => page.waitForFunction(
+    ([sel, want]) => (document.querySelector(sel) as unknown as { running?: boolean } | null)?.running === want,
+    [FIRST, v] as const,
+    { polling: 200, timeout: v ? 8_000 : timeout },
+  );
+  await running(true).catch(() => {});
+  await running(false);
+  await page.waitForTimeout(300);
+}
+
+async function readComposerValue(page: Page): Promise<string> {
+  return page.evaluate((sel) => (document.querySelector(`${sel} #input`) as unknown as { value?: string } | null)?.value ?? '', FIRST);
+}
+
+async function shotPanel(page: Page, name: string, theme: 'wa2-dark' | 'wa2-light') {
+  fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
+  await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+  await page.waitForTimeout(150);
+  await page.locator(FIRST).screenshot({ path: path.join(ARTIFACTS_DIR, name) });
+}
+
+test.describe('Kokoro voice on the harness page', () => {
   test.skip(skipReason !== '', skipReason);
 
   test('1. voice on shows ring and percent, becomes ready, and the sound is Kokoro; Whisper reads the words back', async ({ page }) => {
@@ -275,19 +315,19 @@ test.describe('Kokoro voice', () => {
       await route.continue();
     });
 
-    await openPanel(page);
+    await openHarness(page);
     const speaker = page.locator(SPEAKER);
     await speaker.click();
     await expect(speaker).toHaveAttribute('title', /^Turn off agent voice\. Loading natural voice: \d+%$/);
     await expect(speaker).toHaveAttribute('data-progress', /^\d+$/);
-    await shotPanel(page, 'kokoro-bubble-loading-wa2-dark.png', 'wa2-dark');
-    await shotPanel(page, 'kokoro-bubble-loading-wa2-light.png', 'wa2-light');
+    await shotPanel(page, 'kokoro-harness-loading-wa2-dark.png', 'wa2-dark');
+    await shotPanel(page, 'kokoro-harness-loading-wa2-light.png', 'wa2-light');
 
     releaseModels();
     await expect(speaker).toHaveAttribute('title', 'Turn off agent voice', { timeout: 180_000 });
     expect(await speaker.getAttribute('data-progress')).toBeNull();
-    await shotPanel(page, 'kokoro-bubble-ready-wa2-dark.png', 'wa2-dark');
-    await shotPanel(page, 'kokoro-bubble-ready-wa2-light.png', 'wa2-light');
+    await shotPanel(page, 'kokoro-harness-ready-wa2-dark.png', 'wa2-dark');
+    await shotPanel(page, 'kokoro-harness-ready-wa2-light.png', 'wa2-light');
 
     await sendChat(page, 'Give me a spoken update.');
     await waitForTurnComplete(page, 240_000);
@@ -296,7 +336,7 @@ test.describe('Kokoro voice', () => {
     expect(buffers.length).toBeGreaterThanOrEqual(1);
     expect(buffers.every((b) => b.sampleRate === 24000)).toBe(true);
     expect(loudest(buffers)).toBeGreaterThan(327);
-    await expect(page.locator('agent-message-view .tool-step[data-tool-status="done"]').last())
+    await expect(page.locator(`${FIRST} agent-message-view .tool-step[data-tool-status="done"]`).last())
       .toContainText('Whiskers said: "Looking up your orders now."');
     expect(await page.evaluate(() => window.__WA_FAKE_SPEECH__?.spoken ?? [])).toEqual([]);
 
@@ -315,12 +355,12 @@ test.describe('Kokoro voice', () => {
     expect(heard).toContain('orders');
   });
 
-  test('2. every request stays on the page origin', async ({ page }, testInfo) => {
+  test('2. every request stays on the page origin', async ({ page }) => {
     test.setTimeout(360_000);
     await installFakeSpeech(page);
     await installAudioTap(page);
     await installSayMockScript(page, 'Looking up your orders now.', 'Here are your orders.');
-    const allowedOrigin = new URL(testInfo.project.use.baseURL ?? 'http://localhost:10030/').origin;
+    const allowedOrigin = new URL(HARNESS).origin;
     const externalRequests: string[] = [];
     const requestedPaths: string[] = [];
     await page.route('**/*', async (route) => {
@@ -339,7 +379,7 @@ test.describe('Kokoro voice', () => {
       await route.continue();
     });
 
-    await openPanel(page);
+    await openHarness(page);
     await page.locator(SPEAKER).click();
     await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn off agent voice', { timeout: 180_000 });
     await sendChat(page, 'Give me a spoken update.');
@@ -371,7 +411,7 @@ test.describe('Kokoro voice', () => {
       else await route.continue();
     });
 
-    await openPanel(page);
+    await openHarness(page);
     const speaker = page.locator(SPEAKER);
     await speaker.click();
     await expect(speaker).toHaveAttribute('title', 'Turn off agent voice');
@@ -408,7 +448,7 @@ test.describe('Kokoro voice', () => {
       'Stopped in text.',
     );
 
-    await openPanel(page);
+    await openHarness(page);
     const speaker = page.locator(SPEAKER);
     await speaker.click();
     await expect(speaker).toHaveAttribute('title', 'Turn off agent voice', { timeout: 180_000 });
@@ -432,80 +472,32 @@ test.describe('Kokoro voice', () => {
     expect(first.stoppedAt !== null && first.stoppedAt - first.at).toBeLessThan(duration);
     expect(all.some((b) => first.stoppedAt !== null && b.at > first.stoppedAt)).toBe(false);
     expect(all.length).toBeLessThanOrEqual(before + 1);
-    await expect(page.locator('agent-message-view .tool-step[data-tool-status="done"]').last())
+    await expect(page.locator(`${FIRST} agent-message-view .tool-step[data-tool-status="done"]`).last())
       .toContainText('Whiskers could not speak: the agent voice is off.');
-    await expect(page.locator('agent-message-view .assistant .content').last())
+    await expect(page.locator(`${FIRST} agent-message-view .assistant .content`).last())
       .toContainText('Stopped in text.');
     expect(await page.evaluate(() => window.__WA_FAKE_SPEECH__?.spoken ?? [])).toEqual([]);
   });
 
-  test('5. both panels request the model file once', async ({ page }) => {
+  test('5. two panels request the model file once', async ({ page }) => {
     test.setTimeout(360_000);
     await installFakeSpeech(page);
     const modelRequests: string[] = [];
-    page.on('request', (req) => {
+    page.context().on('request', (req) => { // the context also sees the workers
       if (req.url().includes('/models/kokoro-v1.0/kokoro-v1.0.onnx')) modelRequests.push(req.url());
     });
 
-    await openPanel(page);
-    const bubbleSpeaker = page.locator(SPEAKER);
-    await bubbleSpeaker.click();
-    await expect(bubbleSpeaker).toHaveAttribute('title', 'Turn off agent voice', { timeout: 180_000 });
+    await openHarness(page, '&panels=2');
+    const firstSpeaker = page.locator(SPEAKER);
+    await firstSpeaker.click();
+    await expect(firstSpeaker).toHaveAttribute('title', 'Turn off agent voice', { timeout: 180_000 });
 
-    // The Agent page is its own panel, in the same page (SPA navigation, no reload).
-    await page.locator('app-root .nav a[href="#/agent"]').click();
-    await waitForAgentPageSettled(page);
-    const agentSpeaker = page.locator(AGENT_SPEAKER);
-    // The choice is saved with the chat, so the Agent page opens with the speaker already on.
-    await expect(agentSpeaker).toHaveAttribute('title', 'Turn off agent voice');
-    await agentSpeaker.click();
-    await expect(agentSpeaker).toHaveAttribute('title', 'Turn on agent voice');
-    await agentSpeaker.click();
-    await expect(agentSpeaker).toHaveAttribute('title', 'Turn off agent voice', { timeout: 60_000 });
+    // The second panel has its own providers and its own chat, in the same page.
+    const secondSpeaker = page.locator(SECOND_SPEAKER);
+    await expect(secondSpeaker).toHaveAttribute('title', 'Turn on agent voice');
+    await secondSpeaker.click();
+    await expect(secondSpeaker).toHaveAttribute('title', 'Turn off agent voice', { timeout: 60_000 });
 
     expect(modelRequests).toHaveLength(1);
   });
-});
-
-test('6. voice off: the page loads no file with eSpeak code; the Kokoro chunk has it', async ({ page }) => {
-  const espeak = /\bespeak\b|espeak-ng/i;
-  const jsFiles = fs.readdirSync(DIST_WEB).filter((f) => f.endsWith('.js'));
-  const contents = new Map(jsFiles.map((f) => [f, fs.readFileSync(path.join(DIST_WEB, f), 'utf8')]));
-  const withEspeak = jsFiles.filter((f) => espeak.test(contents.get(f) ?? ''));
-  // Counter check: the eSpeak code is in the built Kokoro chunk.
-  expect(withEspeak).toContain('kokoro-lib.js');
-
-  const requested = new Set<string>();
-  page.on('request', (req) => {
-    const url = req.url();
-    if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('about:')) return;
-    requested.add(path.basename(new URL(url).pathname));
-  });
-  await openPanel(page);
-  await expect(page.locator(SPEAKER)).toHaveAttribute('title', 'Turn on agent voice');
-  await page.waitForTimeout(1000);
-
-  const loaded = jsFiles.filter((f) => requested.has(f));
-  expect(loaded).toContain('vendors.js');
-  for (const f of loaded) expect(espeak.test(contents.get(f) ?? ''), `${f} has eSpeak code`).toBe(false);
-  for (const f of ['kokoro-lib.js', 'transformers-lib.js', 'onnxruntime-lib.js', 'kokoro.js']) {
-    expect(loaded, `${f} must not load while the voice is off`).not.toContain(f);
-  }
-});
-
-test('7. a hanging models.json does not block the chat', async ({ page }) => {
-  await installFakeSpeech(page);
-  await page.addInitScript(() => {
-    (window as unknown as { __WA_MOCK_SCRIPT__?: unknown }).__WA_MOCK_SCRIPT__ = () => ({
-      text: 'Answer arrived.',
-      finishReason: 'stop',
-    });
-  });
-  await page.route('**/web-agent-whisper/models/models.json', async () => {
-    // Deliberately never fulfill or abort.
-  });
-  await openPanel(page);
-  await sendChat(page, 'Hello while models.json hangs');
-  await waitForTurnComplete(page, 20_000);
-  await expect(page.locator('agent-message-view .assistant .content').last()).toContainText('Answer arrived.');
 });

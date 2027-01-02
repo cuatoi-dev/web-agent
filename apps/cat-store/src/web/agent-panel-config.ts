@@ -20,7 +20,18 @@ import { openApiToolProviders } from "@cuatoi/web-agent-openapi";
 import { memorySkills, vfsTools, type VfsBackend, type VfsEntry, type VfsFile } from "@cuatoi/web-agent-vfs";
 import { filesScreen } from "@cuatoi/web-agent-vfs/lit";
 import { agentVoice, liveMode, whisperDictation } from "@cuatoi/web-agent-whisper";
-import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro";
+import { tinyasrRuntime } from "@cuatoi/web-agent-whisper/tinyasr";
+import { kittenRuntime } from "@cuatoi/web-agent-whisper/kitten";
+import { pocketRuntime } from "@cuatoi/web-agent-whisper/pocket";
+
+/** The languages of the microphone and speaker menus, in this order. */
+const SPEECH_LANGUAGES = ["en", "zh", "vi"];
+/**
+ * The product names that TinyASR heard wrong without this list, in a test with 10 spoken sentences
+ * ("cabinet mouse", "Iglucave bed", "salmon patee"). Currency words are not in it: "dollars" and
+ * "cents" in the list broke the written amounts ("$4.49" became "$4 dollars nine").
+ */
+const CAT_STORE_WORDS = ["Catnip Mouse", "Igloo Cave Bed", "Salmon Pâté"];
 
 const PROMO_CONTENT =
   "# Special Store Promotion\n\n" +
@@ -211,10 +222,20 @@ function buildPanelProps(
   // Relative path so assets resolve both at the site root (:10030, :20030,
   // :11030) and behind Caddy's /cat-store/ subpath (:28780/cat-store/).
   // One voice instance per panel so the bubble and Agent page keep separate state.
-  // Leave `lang` unset so the document language decides. Kokoro is the default
-  // voice and uses the same relative base as dictation.
-  const voice = agentVoice({ defaultOn: false, baseUrl: "web-agent-whisper/", kokoro: { baseUrl: "web-agent-whisper/" }, runtimes: [kokoroRuntime()] });
-  const dictation = whisperDictation({ baseUrl: "web-agent-whisper/" });
+  // TinyASR listens in English, Chinese and Vietnamese. Kitten speaks English, Pocket Voices
+  // speak Chinese and Vietnamese. The document language is the default of a new chat.
+  const voice = agentVoice({
+    defaultOn: false,
+    baseUrl: "web-agent-whisper/",
+    runtimes: [kittenRuntime(), pocketRuntime()],
+    languages: SPEECH_LANGUAGES,
+  });
+  const dictation = whisperDictation({
+    baseUrl: "web-agent-whisper/",
+    runtimes: [tinyasrRuntime()],
+    languages: SPEECH_LANGUAGES,
+    words: CAT_STORE_WORDS,
+  });
   // The Live button: one press starts a spoken conversation (microphone, agent voice, instructions).
   panel.attachmentProviders = [dictation, voice.toggle, liveMode({ dictation, voice })];
   panel.renderers = [...genuiRenderers, ...chartingRenderers];

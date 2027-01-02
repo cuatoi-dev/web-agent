@@ -80,7 +80,7 @@ code in capital letters), and a check mark on the current one.
 - While Live is on, the speaker's menu stays usable. A new choice counts from
   the next sentence; the sentence that is speaking keeps its voice.
 - The microphone has its own language menu; see
-  [Dictation and Live in several languages](./languages.md). The two languages
+  [Languages and models](./languages.md). The two languages
   are independent.
 
 Pass `languages`, for example `agentVoice({ languages: ["en", "vi"] })`, to
@@ -179,7 +179,10 @@ const voice = agentVoice({
   `pocket-zh` has `female-2` (default) and `male-1`.
 - **Integrity.** The worker checks the sha256 of each text-rule file against
   `models.json` before it loads the file with `import()` from the same address.
-  A changed file is refused and the system voice speaks instead.
+  A changed file is refused and the system voice speaks instead. The browser offers
+  `crypto.subtle` only in a secure context (HTTPS or `localhost`). On a page served
+  over plain HTTP from another address, the workers skip the sha256 check and load the
+  files without it.
 - **Browser cache.** Files are cached in `web-agent-whisper-pocket`, one copy of
   each file. A new sha256 in `models.json` loads the new file.
 - **Security policy and threads.** Works with

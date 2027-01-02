@@ -5,8 +5,11 @@ import { openBubble } from './helpers';
 // the text "[object Object]". This spec opens the bubble and reads every
 // attribute and every visible text of the panel, in every shadow root.
 test.describe('the panel on lit-html 1 shows no leaked values', () => {
-  test('no attribute or text has "[object Object]", and the composer buttons have no badge', async ({ page }) => {
+  test('no attribute or text has "[object Object]", and only the microphone and the speaker have a badge', async ({ page }) => {
     await openBubble(page);
+    // The badges come after the one read of models.json.
+    await expect(page.locator('agent-chat-panel .composer-controls [data-attachment-provider="whisper-dictation"]')).toHaveAttribute('data-badge', 'EN');
+    await expect(page.locator('agent-chat-panel .composer-controls [data-attachment-provider="agent-voice"]')).toHaveAttribute('data-badge', 'EN');
     const result = await page.evaluate(() => {
       const bad = /\[object Object\]|undefined/;
       const leaks: string[] = [];
@@ -43,6 +46,6 @@ test.describe('the panel on lit-html 1 shows no leaked values', () => {
     expect(result.found).toBe(true);
     expect(result.leaks).toEqual([]);
     expect(result.visibleLeak).toBe(false);
-    expect(result.badges).toEqual([]);
+    expect(result.badges.sort()).toEqual(['agent-voice', 'whisper-dictation']);
   });
 });

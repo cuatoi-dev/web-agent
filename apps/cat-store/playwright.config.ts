@@ -54,6 +54,17 @@ export default defineConfig({
           timeout: 120_000,
           ignoreHTTPSErrors: true,
         },
+        {
+          // The page of kokoro-harness.mock.spec.ts: cat-store no longer uses Kokoro, so its
+          // browser spec runs on the web-agent-whisper harness page (port 10046).
+          name: 'whisper-harness',
+          command: 'pnpm --filter @cuatoi/web-agent-whisper harness:build && pnpm --filter @cuatoi/web-agent-whisper harness:serve',
+          url: 'http://localhost:10046/',
+          reuseExistingServer: true,
+          timeout: 300_000,
+          stdout: 'pipe',
+          stderr: 'pipe',
+        },
       ]
     : undefined,
   reporter: [['list']],

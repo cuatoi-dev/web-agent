@@ -21,8 +21,13 @@ The Webpack dev server proxies `/api/orders` and `/mcp` to `http://localhost:200
 
 ## Voice dictation
 
-The chat input has a microphone button from `@cuatoi/web-agent-whisper`. `build`
-copies the model and runtime files to `dist/web/web-agent-whisper/`. The dev server
+The chat input has a microphone button from `@cuatoi/web-agent-whisper`. It listens
+in English, Chinese and Vietnamese with TinyASR (`tinyasrRuntime()`), with the product
+names "Catnip Mouse", "Igloo Cave Bed" and "Salmon Pâté" in `words`. `build`
+copies the model and runtime files to `dist/web/web-agent-whisper/`: the three TinyASR
+models, then `whisper-base.en`. The page uses the first model that has a language, so
+English uses TinyASR. To use Whisper for English, put `whisper-base.en` first in the
+`--stt` list of `copy-whisper-assets` in `package.json`. The dev server
 serves them from that folder, so run this once before you use dictation with `dev`:
 
 ```bash
@@ -34,10 +39,12 @@ See the [dictation guide](../../packages/web-agent-whisper/docs/dictation-setup.
 ## Agent voice
 
 Both the chat bubble and the Agent page also add
-`agentVoice({ defaultOn: false, kokoro: { baseUrl: "web-agent-whisper/" }, runtimes: [kokoroRuntime()] })`
-from `@cuatoi/web-agent-whisper`, with `kokoroRuntime()` from `@cuatoi/web-agent-whisper/kokoro`. The speaker button starts off in each chat and turns
-the `say` tool on or off for that chat. The voice is Kokoro, loaded from the same
-relative `web-agent-whisper/` folder as dictation. See the
+`agentVoice({ defaultOn: false, baseUrl: "web-agent-whisper/", runtimes: [kittenRuntime(), pocketRuntime()], languages: ["en", "zh", "vi"] })`
+from `@cuatoi/web-agent-whisper`, with `kittenRuntime()` from `@cuatoi/web-agent-whisper/kitten`
+and `pocketRuntime()` from `@cuatoi/web-agent-whisper/pocket`. The speaker button starts
+off in each chat and turns the `say` tool on or off for that chat. Kitten speaks English,
+Pocket Voices speak Chinese and Vietnamese. The files load from the same relative
+`web-agent-whisper/` folder as dictation. See the
 [agent voice guide](../../packages/web-agent-whisper/docs/agent-voice.md).
 
 ## Live mode

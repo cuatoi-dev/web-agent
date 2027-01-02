@@ -328,10 +328,12 @@ export async function send(
 
   const { text, images } = partsToInput(effectiveParts);
   const finalText = text;
-  if (userDisplayText === undefined && meta) {
+  if (meta) {
     const hidden = readHiddenPromptText(meta);
     if (hidden.length > 0) {
-      userDisplayText = stripHiddenPromptText(finalText, hidden);
+      // A host hook can build its display text from every text part, and the hidden
+      // text is one of them; strip it from that text too, so it never shows.
+      userDisplayText = stripHiddenPromptText(userDisplayText ?? finalText, hidden);
     }
   }
   if (st.running) {

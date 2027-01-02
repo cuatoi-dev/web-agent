@@ -3,9 +3,13 @@
   "version": "0.0.1",
   "private": true,
   "license": "Apache-2.0",
+  "//": [
+    "copy-whisper-assets: the page uses the first model of --stt that has a language. The TinyASR models come",
+    "first, so English uses TinyASR. To use Whisper for English, put whisper-base.en first in the --stt list."
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
-    "copy-whisper-assets": "web-agent-whisper copy-assets dist/web/web-agent-whisper --tts kokoro-v1.0",
+    "copy-whisper-assets": "web-agent-whisper copy-assets dist/web/web-agent-whisper --stt tinyasr-en,tinyasr-zh,tinyasr-vi,whisper-base.en --tts kitten-nano-en,pocket-zh,pocket-vi",
     "build": "pnpm typecheck && webpack --mode production && webpack --config webpack.genui.config.js --mode production && pnpm build:server && pnpm copy-whisper-assets",
     "build:server": "node scripts/emit-cjs-marker.mjs && tsc -p tsconfig.server.json",
     "start:server": "node dist/node/server/index.js",

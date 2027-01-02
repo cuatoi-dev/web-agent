@@ -57,7 +57,7 @@ declare global {
     __WA_LIVE_RELEASED__?: boolean;
     /** live-mode.mock.spec.ts: messages of every model call the mock LLM received. */
     __WA_LIVE_REQS__?: Array<Array<{ role: string; text: string }>>;
-    /** kokoro-voice.mock.spec.ts: the Web Audio buffers the page played, in order. */
+    /** kokoro-harness.mock.spec.ts: the Web Audio buffers the page played, in order. */
     __WA_KOKORO_PLAYED__?: Array<{
       sampleRate: number;
       samples: number[];

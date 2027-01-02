@@ -1,6 +1,7 @@
 import path from 'path';
 import { test, expect } from './fixtures';
 import { openPanel, attachmentIcon, shot } from './helpers';
+import { routeModelsJson } from './models-json-route';
 import type { ComposerInputProbe } from './dom-types';
 
 // Public-domain speech clip: John F. Kennedy inaugural address (1961-01-20),
@@ -41,11 +42,14 @@ async function readMicButtonColor(page: import('@playwright/test').Page): Promis
   });
 }
 
+// Test 1 proves the Whisper path: the route puts whisper-base.en first, so English uses Whisper.
+// Tests 2 and 3 run the site as it ships: English with TinyASR.
 test('dictate inserts transcript, sends nothing', async ({ page }, testInfo) => {
   const allowedOrigin = new URL(testInfo.project.use.baseURL ?? 'http://localhost:10030/').origin;
   const externalRequests: string[] = [];
   const requestedPaths: string[] = [];
 
+  await routeModelsJson(page, { whisperFirst: true });
   await page.route('**/*', async (route) => {
     const url = route.request().url();
     if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('about:')) {
@@ -59,7 +63,7 @@ test('dictate inserts transcript, sends nothing', async ({ page }, testInfo) => 
       return;
     }
     requestedPaths.push(parsed.pathname);
-    await route.continue();
+    await route.fallback(); // on to routeModelsJson for models.json
   });
 
   await openPanel(page);

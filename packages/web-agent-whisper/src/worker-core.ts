@@ -62,12 +62,12 @@ export function createWorkerHandler(
     }
     const { pipeline, env } = await loadLib();
     env.allowRemoteModels = false; // never the Hugging Face Hub
-    env.allowLocalModels = true; // refine finding 1
+    env.allowLocalModels = true; // the models come from our own server
     env.localModelPath = modelUrl;
-    (env as { useWasmCache?: boolean }).useWasmCache = false; // idea req 2; no-op on 3.8.1 (finding 2)
+    (env as { useWasmCache?: boolean }).useWasmCache = false; // keep the wasm out of the browser cache; no-op on 3.8.1
     const wasm = env.backends.onnx.wasm;
     if (wasm) {
-      // the plain ort-wasm-simd-threaded build, never jsep/asyncify (idea req 2)
+      // the plain ort-wasm-simd-threaded build, never jsep/asyncify
       wasm.wasmPaths = {
         mjs: wasmUrl + "ort-wasm-simd-threaded.mjs",
         wasm: wasmUrl + "ort-wasm-simd-threaded.wasm",

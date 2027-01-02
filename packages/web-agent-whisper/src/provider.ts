@@ -101,7 +101,7 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
 
   function stopTimer(): void { if (timer) clearInterval(timer); timer = null; }
 
-  function onKeyDown(e: KeyboardEvent): void { // finding 9: capture phase on document
+  function onKeyDown(e: KeyboardEvent): void { // registered in the capture phase on document
     if (e.key !== "Escape" || phase !== "listening") return;
     e.preventDefault();
     rec?.discard();
@@ -159,7 +159,7 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
     notify();
     const audio = await r.stop();
     if (chat !== mine) { phase = "idle"; notify(); return; } // the chat changed: drop the recording
-    if (isSilent(audio)) { showError("no-speech"); return; } // finding 6
+    if (isSilent(audio)) { showError("no-speech"); return; } // silent recording: nothing to transcribe
     kept = audio;
     await transcribe(audio);
   }

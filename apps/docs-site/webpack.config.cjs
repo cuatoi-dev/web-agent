@@ -36,6 +36,8 @@ module.exports = {
   },
   resolve: {
     extensions: [".ts", ".js", ".json"],
+    // onnxruntime-web loads its .wasm from the copied ort/ folder, so webpack adds no unused 20 MB file.
+    conditionNames: ["onnxruntime-web-use-extern-wasm", "import", "module", "browser", "default"],
     // lit/core src use TS NodeNext-style relative imports ("./foo.js" resolving
     // to "./foo.ts"); esbuild did this rewrite natively, webpack needs it explicit.
     extensionAlias: { ".js": [".ts", ".js"] },
@@ -50,7 +52,9 @@ module.exports = {
     // Webpack's default 'lazy' mode splits each dynamic import() into its own
     // async chunk. 'eager' inlines it into the referencing bundle — no extra
     // numbered chunk files. Added for @anthropic-ai/sdk's guarded import('fs'),
-    // a dependency no package here has any more.
+    // a dependency no package here has any more. The speech workers stay their
+    // own files: `new Worker(new URL(...))` is not an import(), and their own
+    // import() calls are inlined into each worker file, not into app.js.
     parser: { javascript: { dynamicImportMode: "eager" } },
     rules: [
       // Pin `lit-html` to v1 ONLY for web-agent-lit's own templates. The rule is
