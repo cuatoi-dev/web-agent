@@ -92,6 +92,31 @@ test('opened on a far-down page, its entry is in view and marked, and the drawer
   expect(rect.y + rect.height).toBeLessThanOrEqual(1024);
   expect(await dialog.locator('.drawer-nav').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
 
+  const current = await page.evaluate(() => {
+    const menuInfo = (root: ParentNode) => {
+      const links = [...root.querySelectorAll('a.nav-link')];
+      const marked = links.filter(a => a.getAttribute('aria-current') === 'page');
+      const active = marked[0] as HTMLElement;
+      // Typography is the last entry, so use the previous entry as its neighbour.
+      const neighbour = (active.nextElementSibling?.matches('a.nav-link')
+        ? active.nextElementSibling
+        : active.previousElementSibling) as HTMLElement;
+      return {
+        count: marked.length,
+        activeBg: getComputedStyle(active).backgroundColor,
+        neighbourBg: getComputedStyle(neighbour).backgroundColor,
+      };
+    };
+    return {
+      side: menuInfo(document.querySelector('docs-app .side-nav')!),
+      drawer: menuInfo(document.querySelector('#sidebar .drawer-nav')!),
+    };
+  });
+  expect(current.side.count).toBe(1);
+  expect(current.drawer.count).toBe(1);
+  expect(current.side.activeBg).not.toBe(current.side.neighbourBg);
+  expect(current.drawer.activeBg).not.toBe(current.drawer.neighbourBg);
+
   const list = await page.evaluate(() => {
     const read = (root: ParentNode) => [...root.querySelectorAll('a.nav-link')].map(a => ({
       href: a.getAttribute('href'),

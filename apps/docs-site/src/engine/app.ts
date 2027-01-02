@@ -1,6 +1,7 @@
 import { LitElement, customElement, property } from 'lit-element';
 import { html } from 'lit-html';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html';
+import { ifDefined } from 'lit-html/directives/if-defined';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { IndexEntry } from './types';
@@ -111,6 +112,7 @@ export class DocsApp extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    document.documentElement.style.scrollbarGutter = '';
     window.removeEventListener('hashchange', this._boundOnRoute);
     this._drawerTrigger()?.removeEventListener('click', this._boundOpenDrawer);
   }
@@ -212,6 +214,9 @@ export class DocsApp extends LitElement {
   private _openDrawer() {
     const dialog = this.querySelector<HTMLDialogElement>('#sidebar');
     if (!dialog || dialog.open) return;
+    // The open drawer hides the page's scroll bar. Keep its space, so the page does not move.
+    const root = document.documentElement;
+    if (root.scrollHeight > root.clientHeight) root.style.scrollbarGutter = 'stable';
     dialog.showModal();
     this._drawerTrigger()?.setAttribute('aria-expanded', 'true');
     const active = dialog.querySelector<HTMLElement>('.nav-link.active');
@@ -233,6 +238,7 @@ export class DocsApp extends LitElement {
   }
 
   private _onDrawerClose = () => {
+    document.documentElement.style.scrollbarGutter = '';
     const trigger = this._drawerTrigger();
     trigger?.setAttribute('aria-expanded', 'false');
     // A route change to a section moves focus to the heading in _scrollToSection.
@@ -374,10 +380,12 @@ export class DocsApp extends LitElement {
   }
 
   private _renderNavLink(folder: string, entry: IndexEntry, drawer: boolean) {
+    const current = this._activeCategory === folder && this._activeSlug === entry.slug;
     return html`
       <a
         href="#/${folder}/${entry.slug}"
-        class="nav-link${this._activeCategory === folder && this._activeSlug === entry.slug ? ' active' : ''}"
+        class="nav-link${current ? ' active' : ''}"
+        aria-current=${ifDefined(current ? 'page' : undefined)}
         @click=${drawer ? this._onDrawerNav : undefined}
       >
         <i>${folder === 'beercss' ? 'palette' : getIconForSlug(entry.slug)}</i>

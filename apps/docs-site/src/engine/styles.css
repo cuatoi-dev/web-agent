@@ -52,8 +52,11 @@ body {
   padding: 8px 28px;
 }
 
+/* Beer CSS clears the margin of a nav's direct child, so restate the inset
+   here to keep the pills off the menu edge. */
 .side-nav .nav-link {
   justify-content: flex-start;
+  margin: 4px 12px;
 }
 
 main.page-content {
@@ -128,6 +131,7 @@ body:has(dialog#sidebar[open]) {
 
 .drawer-nav .nav-link {
   justify-content: flex-start;
+  margin: 4px 12px;
 }
 
 /* Glassmorphism sticky header */
@@ -154,6 +158,18 @@ body > header {
 
 .nav-link:hover {
   background-color: rgba(103, 80, 164, 0.08);
+}
+
+/* The current page, in the side menu and in the drawer. */
+.nav-link.active {
+  background-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-weight: 600;
+}
+
+.nav-link.active:hover {
+  background-color: var(--secondary);
+  color: var(--on-secondary);
 }
 
 /* Code block theming */
