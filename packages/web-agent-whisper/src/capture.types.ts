@@ -44,13 +44,16 @@ export interface MicrophoneError extends Error {
 /** Page -> speech detection worker. */
 export type VadWorkerRequest =
   | { type: "load"; modelUrl: string; wasmUrl: string }
-  | { type: "audio"; samples: Float32Array; sampleRate: number };
+  | { type: "audio"; samples: Float32Array; sampleRate: number }
+  | { type: "visible"; visible: boolean };
 
 /** Speech detection worker -> page. */
 export type VadWorkerResponse =
+  | { type: "alive" }
+  | { type: "step"; step: "start" }
   | { type: "ready" }
   | { type: "frame"; samples: Float32Array; score: number }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; stall?: boolean };
 
 /** The part of a `Worker` the speech detector uses — a fake in unit tests. */
 export interface VadWorkerLike {

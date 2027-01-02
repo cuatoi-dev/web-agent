@@ -19,6 +19,8 @@ export interface WhisperDictationLabels {
   stop: string;
   listening: string;
   loadingModel: string;
+  /** After the download, while the model starts. */
+  startingModel: string;
   transcribing: string;
   micBlocked: string;
   micBlockedHelp: string;
@@ -221,14 +223,17 @@ export interface AgentVoice {
 /** Worker → page messages. */
 export type WorkerResponse =
   | { type: "progress"; pct: number }
+  | { type: "alive" }
+  | { type: "step"; step: "start" }
   | { type: "ready" }
   | { type: "result"; id: number; text: string }
-  | { type: "error"; kind: "load" | "infer"; id?: number; message: string };
+  | { type: "error"; kind: "load" | "infer"; id?: number; message: string; stall?: boolean };
 
 /** Page → worker messages. */
 export type WorkerRequest =
   | { type: "load"; modelUrl: string; wasmUrl: string; language?: string; model?: WhisperModelSpec }
-  | { type: "transcribe"; id: number; audio: Float32Array };
+  | { type: "transcribe"; id: number; audio: Float32Array }
+  | { type: "visible"; visible: boolean };
 
 /** The part of a `Worker` the engine uses — a fake in unit tests. */
 export interface WorkerLike {
@@ -277,6 +282,8 @@ export interface TransformersLib {
     allowRemoteModels: boolean;
     allowLocalModels: boolean;
     localModelPath: string;
+    useCustomCache?: boolean;
+    customCache?: { match(key: string): Promise<Response | undefined>; put(key: string, res: Response): Promise<void> };
     backends: { onnx: { wasm?: { wasmPaths?: string | { mjs?: string; wasm?: string } } } };
   };
   pipeline: (

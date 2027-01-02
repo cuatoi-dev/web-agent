@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cachedFetch as cachedFetchInto, sha256Hex } from "./cached-fetch.js";
+import { cachedFetch as cachedFetchInto, CACHE_LIMIT_MS, sha256Hex } from "./cached-fetch.js";
 import { KOKORO_CACHE } from "./kokoro-model.js";
 import type { CacheSlot } from "./kokoro.types.js";
 import { FakeCacheStorage, streamResponse } from "./kokoro-fakes.test-helpers.js";
@@ -20,16 +20,20 @@ function deps(over: Partial<Parameters<typeof cachedFetch>[2]> = {}) {
   const caches = new FakeCacheStorage();
   let t = 0;
   const fetch = vi.fn(() => Promise.resolve(streamResponse(bytes, 4)));
-  return { caches, fetch, d: { fetch, caches, digest: sha256Hex, now: () => (t += 300), ...over } };
+  const writes: Promise<void>[] = [];
+  const later = (job: () => Promise<void>): void => { writes.push(job()); };
+  const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+  return { caches, fetch, written: () => Promise.all(writes), d: { fetch, caches, digest: sha256Hex, now: () => (t += 300), sleep, later, ...over } };
 }
 
 describe("cachedFetch", () => {
   it("C1 downloads with no-store, checks the hash and stores under url?v=sha", async () => {
     const sha = await sha256Hex(bytes);
-    const { caches, fetch, d } = deps();
+    const { caches, fetch, written, d } = deps();
     const onBytes = vi.fn();
     expect(await cachedFetch(URL_A, sha, d, onBytes)).toEqual(bytes);
     expect(fetch).toHaveBeenCalledWith(URL_A, { cache: "no-store" });
+    await written(); // the write runs after "ready"
     expect([...(await caches.open(MODEL_CACHE)).entries.keys()]).toEqual([`${URL_A}?v=${sha}`]);
     expect(onBytes).toHaveBeenLastCalledWith(1000, 1000);
     expect(onBytes.mock.calls.length).toBeGreaterThan(2); // progress while bytes arrive
@@ -44,12 +48,14 @@ describe("cachedFetch", () => {
   });
   it("C3 a new sha256 downloads again and deletes the old entry", async () => {
     const sha = await sha256Hex(bytes);
-    const { caches, fetch, d } = deps();
+    const { caches, fetch, written, d } = deps();
     await cachedFetch(URL_A, sha, d, () => undefined);
+    await written(); // the write runs after "ready"
     const other = new Uint8Array(500).fill(7);
     fetch.mockImplementation(() => Promise.resolve(streamResponse(other)));
     const sha2 = await sha256Hex(other);
     await cachedFetch(URL_A, sha2, d, () => undefined);
+    await written(); // the write runs after "ready"
     expect([...(await caches.open(MODEL_CACHE)).entries.keys()]).toEqual([`${URL_A}?v=${sha2}`]);
   });
   it("C4 a full storage is ignored: the bytes are returned, no error", async () => {
@@ -81,14 +87,62 @@ describe("cachedFetch", () => {
   it("C9 a per-file slot keeps the other files and replaces only an older copy of the same address", async () => {
     const slot: CacheSlot = { name: "per-file", perFile: true };
     const sha = await sha256Hex(bytes);
-    const { caches, fetch, d } = deps();
+    const { caches, fetch, written, d } = deps();
     await cachedFetchInto(URL_A, sha, d, () => undefined, slot);
+    await written(); // the write runs after "ready"
     await cachedFetchInto(URL_B, sha, d, () => undefined, slot);
+    await written(); // the write runs after "ready"
     const other = new Uint8Array(500).fill(7);
     fetch.mockImplementation(() => Promise.resolve(streamResponse(other)));
     const sha2 = await sha256Hex(other);
     await cachedFetchInto(URL_A, sha2, d, () => undefined, slot);
+    await written(); // the write runs after "ready"
     expect([...(await caches.open("per-file")).entries.keys()].sort()).toEqual([`${URL_A}?v=${sha2}`, `${URL_B}?v=${sha}`]);
     expect((await caches.open(MODEL_CACHE)).entries.size).toBe(0); // another slot is another cache
+  });
+
+  describe("a cache that never answers", () => {
+    const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
+    it("an open or a match that never settles goes to the network after 3 s", async () => {
+      vi.useFakeTimers();
+      try {
+        const sha = await sha256Hex(bytes);
+        for (const broken of ["open", "match"] as const) {
+          const { caches, fetch, d } = deps();
+          if (broken === "open") caches.open = never;
+          else (await caches.open(MODEL_CACHE)).match = never;
+          const got = cachedFetch(URL_A, sha, d, () => undefined);
+          await vi.advanceTimersByTimeAsync(CACHE_LIMIT_MS);
+          expect(await got).toEqual(bytes);
+          expect(fetch).toHaveBeenCalledTimes(1);
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("a cached body with no new part for 3 s counts as no cache: the network gives the file", async () => {
+      vi.useFakeTimers();
+      try {
+        const sha = await sha256Hex(bytes);
+        const { caches, fetch, d } = deps();
+        (await caches.open(MODEL_CACHE)).match = () => Promise.resolve(new Response(new ReadableStream({ start: (c) => { c.enqueue(bytes.slice(0, 10)); } })));
+        const got = cachedFetch(URL_A, sha, d, () => undefined);
+        await vi.advanceTimersByTimeAsync(CACHE_LIMIT_MS);
+        expect(await got).toEqual(bytes);
+        expect(fetch).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("the write waits for the later queue, and a write that never settles holds up nothing", async () => {
+      const sha = await sha256Hex(bytes);
+      const held: Array<() => Promise<void>> = [];
+      const { caches, d } = deps({ later: (job) => { held.push(job); } });
+      (await caches.open(MODEL_CACHE)).put = never;
+      expect(await cachedFetch(URL_A, sha, d, () => undefined)).toEqual(bytes); // resolved before any write
+      expect(held).toHaveLength(1);
+    });
   });
 });

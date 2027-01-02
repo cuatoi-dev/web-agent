@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { VoiceContext, VoiceModel } from "../runtime.types.js";
+import { LOAD_STALL_MS } from "../load-watchdog.js";
+import type { LoadClock } from "../load-watchdog.js";
 import { createKittenEngine, DEFAULT_SPEAKER } from "./engine.js";
 import { kittenWorkerFactory } from "./kitten-fakes.test-helpers.js";
 
@@ -98,5 +100,26 @@ describe("createKittenEngine", () => {
     const e = createKittenEngine({ ...MODEL, files: {} }, CTX, f.createWorker);
     await expect(e.load(() => undefined)).rejects.toThrow('the voice model "kitten-nano-en" has no file "model"');
     expect(f.workers).toHaveLength(0);
+  });
+
+  it("no answer for 20 s starts a second worker; a second 20 s rejects", async () => {
+    const timers: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+    const clock: LoadClock = {
+      setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; },
+      clearTimeout: (id) => { (id as { live: boolean }).live = false; },
+      visible: () => true,
+      onVisibility: () => () => undefined,
+    };
+    const f = kittenWorkerFactory();
+    const e = createKittenEngine(MODEL, CTX, f.createWorker, clock);
+    const p = e.load(() => undefined);
+    expect(f.workers).toHaveLength(1);
+    const t1 = timers.find((t) => t.live);
+    expect(t1?.ms).toBe(LOAD_STALL_MS);
+    t1?.fn();
+    expect(f.workers[0].terminated).toBe(true);
+    expect(f.workers).toHaveLength(2);
+    timers.find((t) => t.live)?.fn();
+    await expect(p).rejects.toThrow();
   });
 });

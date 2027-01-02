@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAgentVoice } from "./voice.js";
 import { voiceLinks } from "./links.js";
 import { resetSpeechQueue } from "./voice-queue.js";
-import { createPageKokoro, PIECE_LIMIT_MS, STALL_MS } from "./kokoro-engine.js";
+import { createPageKokoro, PIECE_LIMIT_MS } from "./kokoro-engine.js";
+import { LOAD_STALL_MS } from "./load-watchdog.js";
 import { createKokoroRuntime } from "./kokoro-voice.js";
 import { createAudioPlayer, RESUME_LIMIT_MS } from "./audio-player.js";
 import { FakeAudioContext, flush, workerFactory } from "./kokoro-fakes.test-helpers.js";
@@ -286,6 +287,7 @@ describe("agentVoice with kokoro", () => {
     const t = setup();
     t.turnOn();
     t.p.worker().emit({ type: "error", kind: "load", message: "x" });
+    await flush();
     void t.voice.toggle.pick(); // off
     void t.voice.toggle.pick(); // on
     expect(t.p.f.workers).toHaveLength(2);
@@ -296,11 +298,11 @@ describe("agentVoice with kokoro", () => {
     expect(t.speak).not.toHaveBeenCalled();
   });
 
-  it("K17 no progress for 60 s: the system voice speaks; speechSynthesis is not called before", async () => {
+  it("K17 no progress for 2 * 20 s: the system voice speaks; speechSynthesis is not called before", async () => {
     const t = setup();
     t.turnOn();
     const r = track(t.say("Hello."));
-    await vi.advanceTimersByTimeAsync(STALL_MS - 1);
+    await vi.advanceTimersByTimeAsync(2 * LOAD_STALL_MS - 1);
     expect(t.speak).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     await flush();
@@ -367,7 +369,7 @@ describe("agentVoice with kokoro", () => {
     t.turnOn();
     const r = track(t.say("Hello."));
     for (let i = 1; i <= 5; i++) {
-      await vi.advanceTimersByTimeAsync(50_000);
+      await vi.advanceTimersByTimeAsync(LOAD_STALL_MS - 1000);
       t.p.worker().emit({ type: "progress", loaded: i * 10, total: 100 });
     }
     t.p.worker().ready();

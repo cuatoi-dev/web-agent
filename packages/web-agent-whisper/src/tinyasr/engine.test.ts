@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RuntimeContext, SttModel } from "../runtime.types.js";
+import { LOAD_STALL_MS } from "../load-watchdog.js";
+import type { LoadClock } from "../load-watchdog.js";
 import { createTinyasrEngine } from "./engine.js";
 import type { TinyasrRequest, TinyasrResponse, TinyasrWorkerLike } from "./tinyasr.types.js";
 
@@ -34,7 +36,7 @@ describe("TinyASR engine (page)", () => {
     w.made[0].send({ type: "progress", pct: 50 });
     w.made[0].send({ type: "ready" });
     await loaded;
-    expect(pct).toEqual([50, 100]);
+    expect(pct).toEqual([50]);
     const text = e.transcribe(new Float32Array(3));
     await Promise.resolve();
     w.made[0].send({ type: "result", id: 1, text: "Người bệnh cũng đã từng tới..." });
@@ -58,5 +60,46 @@ describe("TinyASR engine (page)", () => {
   it("a models.json without runtimes.tinyasr is a load error that names the fix", async () => {
     const e = createTinyasrEngine(MODEL, { ...CTX, runtimeSha256: null }, workers().create);
     await expect(e.load(() => undefined)).rejects.toThrow("run web-agent-whisper copy-assets");
+  });
+  it("E1 a worker that never answers is replaced after 20 s; the second worker's ready resolves the load", async () => {
+    const timers: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+    const clock: LoadClock = {
+      setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; },
+      clearTimeout: (id) => { (id as { live: boolean }).live = false; },
+      visible: () => true,
+      onVisibility: () => () => undefined,
+    };
+    const w = workers();
+    const e = createTinyasrEngine(MODEL, CTX, w.create, clock);
+    const loaded = e.load(() => undefined);
+    expect(w.made).toHaveLength(1);
+    const first = timers.find((t) => t.live);
+    expect(first?.ms).toBe(LOAD_STALL_MS);
+    first?.fn();
+    expect(w.made[0].terminate).toHaveBeenCalled();
+    expect(w.made).toHaveLength(2);
+    w.made[1].send({ type: "ready" });
+    await expect(loaded).resolves.toBeUndefined();
+  });
+  it("E2 a message of the first worker after the limit changes nothing", async () => {
+    const timers: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+    const clock: LoadClock = {
+      setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; },
+      clearTimeout: (id) => { (id as { live: boolean }).live = false; },
+      visible: () => true,
+      onVisibility: () => () => undefined,
+    };
+    const w = workers();
+    const e = createTinyasrEngine(MODEL, CTX, w.create, clock);
+    let done = false;
+    const loaded = e.load(() => undefined).then(() => { done = true; });
+    timers.find((t) => t.live)?.fn();
+    w.made[0].send({ type: "ready" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(done).toBe(false);
+    w.made[1].send({ type: "ready" });
+    await loaded;
+    expect(done).toBe(true);
   });
 });

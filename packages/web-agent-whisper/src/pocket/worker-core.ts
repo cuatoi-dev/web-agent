@@ -1,5 +1,5 @@
 import { applyGain, overallPercent } from "../audio-utils.js";
-import { cachedFetch } from "../cached-fetch.js";
+import { cachedFetch, createLaterQueue } from "../cached-fetch.js";
 import { wasmPaths } from "../kokoro-model.js";
 import type { CacheSlot, KokoroOrtLib, KokoroOrtSession } from "../kokoro.types.js";
 import type { LoadedPocket, PocketLanguage, PocketRequest, PocketWorkerDeps } from "./pocket.types.js";
@@ -116,7 +116,10 @@ export function createPocketHandler(deps: PocketWorkerDeps): (msg: PocketRequest
     return applyGain(speech, speakerGain(state.language, state.speaker));
   }
 
-  async function load(msg: Extract<PocketRequest, { type: "load" }>): Promise<LoadedPocket> {
+  async function load(
+    msg: Extract<PocketRequest, { type: "load" }>,
+    later: (job: () => Promise<void>) => void,
+  ): Promise<LoadedPocket> {
     deps.allow(msg.modelUrl);
     deps.allow(msg.wasmUrl);
     const base = `${msg.modelUrl}${msg.dir}/`;
@@ -136,10 +139,8 @@ export function createPocketHandler(deps: PocketWorkerDeps): (msg: PocketRequest
     let lastPct = -1;
     const onBytes = (file: string) => (loadedBytes: number, total: number): void => {
       files.set(file, { loaded: loadedBytes, total });
-      const pct = overallPercent(files);
-      if (pct === lastPct) return;
-      lastPct = pct;
-      deps.post({ type: "progress", loaded: pct, total: 100 });
+      lastPct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files));
+      deps.post({ type: "progress", loaded: lastPct, total: 100 }); // every report is a sign of life
     };
 
     const g2pUrl = `${base}${g2pFile.path}?v=${g2pFile.sha256}`;
@@ -147,17 +148,19 @@ export function createPocketHandler(deps: PocketWorkerDeps): (msg: PocketRequest
     // The model uses Cache Storage; text-rule scripts are fetched and sha256-checked directly at their
     // versioned URLs BEFORE importing them, so the verified bytes are the ones import() runs.
     const checks: Promise<unknown>[] = [
-      cachedFetch(`${base}${modelFile.path}`, modelFile.sha256, deps, onBytes("model"), POCKET_CACHE),
+      cachedFetch(`${base}${modelFile.path}`, modelFile.sha256, { ...deps, later }, onBytes("model"), POCKET_CACHE),
       fetchAndVerifyScript(g2pUrl, g2pFile.sha256, deps),
     ];
     if (extraFile && extraUrl) checks.push(fetchAndVerifyScript(extraUrl, extraFile.sha256, deps));
     const [modelBytes] = (await Promise.all(checks)) as [Uint8Array<ArrayBuffer>];
 
     // Load the checked scripts from the exact same versioned own-server addresses (never eval).
+    deps.post({ type: "step", step: "unpack" });
     if (extraUrl) await deps.importScript(extraUrl);
     await deps.importScript(g2pUrl);
     const globals = deps.getGlobals();
 
+    deps.post({ type: "step", step: "start" });
     const ort = await deps.loadOrt();
     ort.env.wasm.wasmPaths = wasmPaths(msg.wasmUrl);
     const session = await ort.InferenceSession.create(modelBytes, {
@@ -196,14 +199,25 @@ export function createPocketHandler(deps: PocketWorkerDeps): (msg: PocketRequest
   }
 
   return async (msg) => {
+    if (msg.type === "visible") {
+      deps.setVisible(msg.visible);
+      return;
+    }
     if (msg.type === "load") {
       if (loaded) return; // one load per worker; the engine makes a new worker for a new attempt
-      loaded = load(msg);
+      const writes = createLaterQueue();
+      loaded = load(msg, (job) => writes.add(job));
       try {
         const state = await loaded;
         deps.post({ type: "ready", speaker: resolveSpeaker(state.language, msg.speaker).speaker });
+        void writes.run();
       } catch (e) {
-        deps.post({ type: "error", kind: "load", message: errorMessage(e) });
+        deps.post({
+          type: "error",
+          kind: "load",
+          message: errorMessage(e),
+          ...(deps.stalled() ? { stall: true } : {}),
+        });
       }
       return;
     }

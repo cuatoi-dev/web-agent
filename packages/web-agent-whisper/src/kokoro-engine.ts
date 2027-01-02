@@ -1,3 +1,5 @@
+import { pageClock, stallError, watchLoad } from "./load-watchdog.js";
+import type { LoadTry, WatchedLoad } from "./load-watchdog.js";
 import type {
   KokoroEngine,
   KokoroEngineDeps,
@@ -5,15 +7,10 @@ import type {
   KokoroJob,
   KokoroPiece,
   KokoroPieceError,
-  KokoroResponse,
   KokoroWorkerLike,
   PendingPiece,
 } from "./kokoro.types.js";
 
-/** A load fails when no progress arrives for this long. Each progress message starts the wait again. */
-export const STALL_MS = 60_000;
-/** A load fails when it is not ready this long after the last byte of the model file. */
-export const READY_AFTER_LAST_BYTE_MS = 120_000;
 /** One piece may take this long. Past it the worker is ended, and the next say loads again. */
 export const PIECE_LIMIT_MS = 120_000;
 
@@ -32,7 +29,7 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
   let lastError: string | null = null;
   let voices: string[] = [];
   let worker: KokoroWorkerLike | null = null;
-  let loadTimer: ReturnType<typeof setTimeout> | null = null;
+  let watched: WatchedLoad | null = null;
   let settle: ((s: "ready" | "failed") => void) | null = null;
   let settled: Promise<"ready" | "failed"> = Promise.resolve("failed");
   let nextId = 1;
@@ -43,19 +40,8 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
     for (const l of [...listeners]) l();
   }
 
-  function armLoadTimer(ms: number): void {
-    if (loadTimer !== null) deps.clearTimeout(loadTimer);
-    loadTimer = deps.setTimeout(() => fail(`no progress for ${ms / 1000} s`), ms);
-  }
-
-  function clearLoadTimer(): void {
-    if (loadTimer !== null) deps.clearTimeout(loadTimer);
-    loadTimer = null;
-  }
-
   /** Ends the worker and rejects every piece in work. */
   function endWorker(kind: "timeout" | "failed", message: string, except?: number): void {
-    clearLoadTimer();
     worker?.terminate();
     worker = null;
     for (const [id, p] of [...pending]) {
@@ -94,49 +80,76 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
     }, PIECE_LIMIT_MS);
   }
 
-  function onMessage(msg: KokoroResponse): void {
-    if (msg.type === "progress") {
-      if (state !== "loading") return;
-      if (msg.total > 0) percent = Math.max(percent, Math.min(99, Math.floor((msg.loaded / msg.total) * 100)));
-      if (msg.loaded === msg.total) {
-        percent = 99;
-        armLoadTimer(READY_AFTER_LAST_BYTE_MS); // the last byte: from now on only the 120 s wait
-      } else {
-        armLoadTimer(STALL_MS);
+  function tryLoad(alive: () => void): LoadTry {
+    worker?.terminate();
+    worker = null;
+    const w = deps.createWorker();
+    worker = w;
+    let loadSettle!: { resolve: () => void; reject: (e: Error) => void };
+    const done = new Promise<void>((resolve, reject) => {
+      loadSettle = { resolve, reject };
+    });
+    w.onmessage = (ev) => {
+      if (worker !== w) return;
+      const msg = ev.data;
+      if (msg.type === "progress") {
+        if (state !== "loading") return;
+        alive();
+        if (msg.total > 0) percent = Math.max(percent, Math.min(99, Math.floor((msg.loaded / msg.total) * 100)));
+        if (msg.loaded === msg.total) percent = 99;
+        notify();
+        return;
       }
-      notify();
-      return;
-    }
-    if (msg.type === "ready") {
-      if (state !== "loading") return;
-      clearLoadTimer();
-      state = "ready";
-      percent = 100;
-      voices = msg.voices;
-      settle?.("ready");
-      settle = null;
-      notify();
-      return;
-    }
-    if (msg.type === "error" && msg.kind === "load") {
-      fail(msg.message);
-      return;
-    }
-    if (msg.type === "working") {
-      const p = pending.get(msg.id);
+      if (msg.type === "alive" || msg.type === "step") {
+        if (state === "loading") alive();
+        return;
+      }
+      if (msg.type === "ready") {
+        if (state !== "loading") return;
+        voices = msg.voices;
+        loadSettle.resolve();
+        return;
+      }
+      if (msg.type === "error" && msg.kind === "load") {
+        loadSettle.reject(msg.stall ? stallError(msg.message) : new Error(msg.message));
+        return;
+      }
+      if (msg.type === "working") {
+        const p = pending.get(msg.id);
+        if (!p) return;
+        deps.clearTimeout(p.timer);
+        p.timer = armPieceTimer(msg.id);
+        return;
+      }
+      // audio, or a speak error: settle the piece, unless it was cancelled
+      const id = msg.id ?? -1;
+      const p = pending.get(id);
       if (!p) return;
+      pending.delete(id);
       deps.clearTimeout(p.timer);
-      p.timer = armPieceTimer(msg.id);
-      return;
-    }
-    // audio, or a speak error: settle the piece, unless it was cancelled
-    const id = msg.id ?? -1;
-    const p = pending.get(id);
-    if (!p) return;
-    pending.delete(id);
-    deps.clearTimeout(p.timer);
-    if (msg.type === "audio") p.resolve({ samples: msg.samples, sampleRate: msg.sampleRate });
-    else p.reject(pieceError("failed", msg.message));
+      if (msg.type === "audio") p.resolve({ samples: msg.samples, sampleRate: msg.sampleRate });
+      else p.reject(pieceError("failed", msg.message));
+    };
+    w.onerror = (ev) => {
+      ev.preventDefault?.();
+      if (worker !== w) return;
+      const message = ev.message || "the voice worker stopped";
+      if (state === "loading") loadSettle.reject(new Error(message));
+      else toIdle("failed", message);
+    };
+    w.postMessage({ type: "load", modelUrl, wasmUrl });
+    return {
+      done,
+      end() {
+        if (worker === w) {
+          worker.terminate();
+          worker = null;
+        }
+      },
+      visibility(visible) {
+        if (worker === w) w.postMessage({ type: "visible", visible });
+      },
+    };
   }
 
   function ensureLoading(): number {
@@ -148,20 +161,25 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
     settled = new Promise((resolve) => {
       settle = resolve;
     });
-    const w = deps.createWorker();
-    worker = w;
-    w.onmessage = (ev) => {
-      if (worker === w) onMessage(ev.data);
-    };
-    w.onerror = (ev) => {
-      ev.preventDefault?.();
-      if (worker !== w) return;
-      const message = ev.message || "the voice worker stopped";
-      if (state === "loading") fail(message);
-      else toIdle("failed", message);
-    };
-    armLoadTimer(STALL_MS);
-    w.postMessage({ type: "load", modelUrl, wasmUrl });
+    const l = watchLoad((alive) => tryLoad(alive), deps.clock ?? pageClock);
+    watched = l;
+    l.promise.then(
+      () => {
+        if (watched !== l) return;
+        watched = null;
+        if (state !== "loading") return;
+        state = "ready";
+        percent = 100;
+        settle?.("ready");
+        settle = null;
+        notify();
+      },
+      (e: unknown) => {
+        if (watched !== l) return;
+        watched = null;
+        fail(e instanceof Error ? e.message : String(e));
+      },
+    );
     notify();
     return attempt;
   }
@@ -198,7 +216,9 @@ export function createKokoroEngine(modelUrl: string, wasmUrl: string, deps: Koko
     whenSettled: () => (state === "ready" ? Promise.resolve("ready") : state === "loading" ? settled : Promise.resolve("failed")),
     make,
     dispose() {
-      clearLoadTimer();
+      const l = watched;
+      watched = null;
+      l?.cancel("disposed");
       endWorker("failed", "disposed");
       state = "idle";
       voices = [];

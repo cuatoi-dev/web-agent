@@ -1,4 +1,4 @@
-import { guard } from "../worker-guard.js"; // FIRST import: the fetch guard
+import { guard, stall } from "../worker-guard.js"; // FIRST import: the fetch guard and limit
 import { sha256Hex } from "../cached-fetch.js";
 import { createKittenHandler } from "./worker-core.js";
 import type { KittenLibs, KittenRequest, KittenResponse } from "./kitten.types.js";
@@ -10,12 +10,17 @@ const scope = self as unknown as {
   isSecureContext: boolean;
 };
 
+stall.onBytes = () => scope.postMessage({ type: "alive" });
+
 const handle = createKittenHandler({
   // Read `fetch` at call time: it is the guarded one.
   fetch: (input, init) => fetch(input, init),
   caches: typeof caches === "undefined" ? null : caches,
   digest: scope.isSecureContext && typeof crypto !== "undefined" && crypto.subtle ? sha256Hex : null,
   now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  stalled: () => stall.tripped(),
+  setVisible: (v) => stall.setVisible(v),
   post: (msg, transfer) => scope.postMessage(msg, transfer ?? []),
   allow: (address) => guard.allow(address),
   // Literal specifiers, one chunk name: the libraries load only after "load" has set the guard.

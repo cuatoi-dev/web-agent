@@ -1,16 +1,30 @@
 import { overallPercent } from "./audio-utils.js";
+import { createLaterQueue, deferredCache } from "./cached-fetch.js";
 import { buildCurrencyBadWords } from "./currency.js";
+import type { WorkerHandlerHooks } from "./load-watchdog.types.js";
+export type { WorkerHandlerHooks };
 import { parseModelsManifest } from "./models-manifest.js";
 import type { WhisperModelSpec } from "./models-manifest.types.js";
 import type { AsrCallOptions, AsrPipeline, TransformersLib, WorkerRequest, WorkerResponse } from "./types.js";
+
+const DEFAULT_HOOKS: WorkerHandlerHooks = {
+  stalled: () => false,
+  setVisible: () => undefined,
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+};
+
+function globalCaches(): CacheStorage | null {
+  return typeof caches === "undefined" ? null : caches;
+}
 
 /** Builds the worker's message handler. `loadLib` is the only seam to Transformers.js. */
 export function createWorkerHandler(
   loadLib: () => Promise<TransformersLib>,
   post: (msg: WorkerResponse) => void,
   fetchFn: typeof fetch = globalThis.fetch,
+  hooks: WorkerHandlerHooks = DEFAULT_HOOKS,
 ): (msg: WorkerRequest) => Promise<void> {
-  let asrPromise: Promise<AsrPipeline> | null = null;
+  let asrPromise: Promise<{ asr: AsrPipeline; writes: ReturnType<typeof createLaterQueue> }> | null = null;
   let badWords: number[][] = [];
   let meta: WhisperModelSpec | null = null;
   let requestedLanguage: string | undefined;
@@ -48,7 +62,7 @@ export function createWorkerHandler(
 
   async function load(
     modelUrl: string, wasmUrl: string, language?: string, model?: WhisperModelSpec,
-  ): Promise<AsrPipeline> {
+  ): Promise<{ asr: AsrPipeline; writes: ReturnType<typeof createLaterQueue> }> {
     const whisper = model ?? await readManifest(modelUrl); // the page has read models.json already when it names the model
     meta = whisper;
     requestedLanguage = language;
@@ -61,9 +75,12 @@ export function createWorkerHandler(
       }
     }
     const { pipeline, env } = await loadLib();
+    const writes = createLaterQueue();
     env.allowRemoteModels = false; // never the Hugging Face Hub
     env.allowLocalModels = true; // the models come from our own server
     env.localModelPath = modelUrl;
+    env.useCustomCache = true; // the browser cache, with the 3 s limit, and writes after "ready"
+    env.customCache = deferredCache(globalCaches(), "transformers-cache", hooks, (job) => writes.add(job));
     (env as { useWasmCache?: boolean }).useWasmCache = false; // keep the wasm out of the browser cache; no-op on 3.8.1
     const wasm = env.backends.onnx.wasm;
     if (wasm) {
@@ -79,29 +96,47 @@ export function createWorkerHandler(
       device: "wasm",
       dtype: { encoder_model: whisper.dtype, decoder_model_merged: whisper.dtype },
       progress_callback: (p) => {
-        if (p.status !== "progress" || !p.file) return;
-        files.set(p.file, { loaded: p.loaded ?? 0, total: p.total ?? 0 });
-        const pct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files));
-        if (pct !== lastPct) {
-          lastPct = pct;
-          post({ type: "progress", pct });
+        if (p.status === "progress" && p.file) {
+          files.set(p.file, { loaded: p.loaded ?? 0, total: p.total ?? 0 });
+          lastPct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files));
+          post({ type: "progress", pct: lastPct }); // every report is a sign of life
+        } else if (
+          p.status === "done"
+          && files.size > 0
+          && [...files.values()].every((f) => f.total > 0 && f.loaded >= f.total)
+        ) {
+          post({ type: "step", step: "start" }); // every file is here: the sessions start
+        } else {
+          post({ type: "alive" }); // initiate, download, done of one file
         }
       },
     });
     badWords = buildCurrencyBadWords(asr.tokenizer);
-    return asr;
+    return { asr, writes };
   }
 
   return async (msg) => {
+    if (msg.type === "visible") {
+      hooks.setVisible(msg.visible);
+      return;
+    }
     if (msg.type === "load") {
       if (!asrPromise) {
         meta = null;
         asrPromise = load(msg.modelUrl, msg.wasmUrl, msg.language, msg.model);
         asrPromise.then(
-          () => post({ type: "ready" }),
+          ({ writes }) => {
+            post({ type: "ready" });
+            void writes.run();
+          },
           (e: unknown) => {
             asrPromise = null; // a later "load" retries (Retry, criterion 8)
-            post({ type: "error", kind: "load", message: String(e instanceof Error ? e.message : e) });
+            post({
+              type: "error",
+              kind: "load",
+              message: String(e instanceof Error ? e.message : e),
+              ...(hooks.stalled() ? { stall: true } : {}),
+            });
           },
         );
       } else {
@@ -116,9 +151,15 @@ export function createWorkerHandler(
     }
     let asr: AsrPipeline;
     try {
-      asr = await asrPromise;
+      asr = (await asrPromise).asr;
     } catch (e) {
-      post({ type: "error", kind: "load", id: msg.id, message: String(e instanceof Error ? e.message : e) });
+      post({
+        type: "error",
+        kind: "load",
+        id: msg.id,
+        message: String(e instanceof Error ? e.message : e),
+        ...(hooks.stalled() ? { stall: true } : {}),
+      });
       return;
     }
     try {

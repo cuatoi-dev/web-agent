@@ -15,14 +15,17 @@ export type KittenRequest =
       /** A voice of `voices_en.npz`, for example "serena". */
       speaker: string;
     }
-  | { type: "speak"; id: number; text: string; speed: number };
+  | { type: "speak"; id: number; text: string; speed: number }
+  | { type: "visible"; visible: boolean };
 
 /** Kitten worker to page. */
 export type KittenResponse =
   | { type: "progress"; loaded: number; total: number }
+  | { type: "alive" }
+  | { type: "step"; step: "unpack" | "start" }
   | { type: "ready"; speaker: string }
   | { type: "audio"; id: number; samples: Float32Array; sampleRate: number }
-  | { type: "error"; kind: "load" | "speak"; id?: number; message: string };
+  | { type: "error"; kind: "load" | "speak"; id?: number; message: string; stall?: boolean };
 
 /** The part of a Worker the page uses — a fake in unit tests. */
 export interface KittenWorkerLike {
@@ -63,6 +66,8 @@ export interface KittenTransformersLib {
     allowRemoteModels: boolean;
     allowLocalModels: boolean;
     localModelPath: string;
+    useCustomCache?: boolean;
+    customCache?: { match(key: string): Promise<Response | undefined>; put(key: string, res: Response): Promise<void> };
     backends: { onnx: { wasm?: { wasmPaths?: unknown } } };
   };
   AutoTokenizer: { from_pretrained(modelId: string): Promise<KittenTokenizerFn> };
@@ -78,11 +83,13 @@ export interface KittenLibs {
 }
 
 /** What the Kitten worker's handler needs — fakes in unit tests. */
-export interface KittenWorkerDeps extends CachedFetchDeps {
+export interface KittenWorkerDeps extends Omit<CachedFetchDeps, "later"> {
   loadLibs(): Promise<KittenLibs>;
   post(message: KittenResponse, transfer?: Transferable[]): void;
   /** The fetch guard: allow the origin of this address. */
   allow(address: string): void;
+  stalled(): boolean;
+  setVisible(visible: boolean): void;
 }
 
 /** The voices of `voices_en.npz`: name -> 510 rows of 256 float32. */

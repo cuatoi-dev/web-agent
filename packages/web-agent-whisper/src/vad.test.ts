@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { LOAD_STALL_MS } from "./load-watchdog.js";
+import type { LoadClock } from "./load-watchdog.js";
 import { createSpeechDetector } from "./vad.js";
 import type { VadWorkerLike, VadWorkerRequest, VadWorkerResponse } from "./types.js";
 
@@ -80,5 +82,34 @@ describe("createSpeechDetector", () => {
     expect(s.terminate).toHaveBeenCalled();
     s.send({ type: "frame", samples: new Float32Array(512), score: 0.5 });
     expect(got).toEqual([]);
+  });
+
+  it("no answer for 20 s starts a second worker and replays early samples; a second 20 s rejects", async () => {
+    const timers: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+    const clock: LoadClock = {
+      setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; },
+      clearTimeout: (id) => { (id as { live: boolean }).live = false; },
+      visible: () => true,
+      onVisibility: () => () => undefined,
+    };
+    const made: Array<{ posts: VadWorkerRequest[]; terminate: ReturnType<typeof vi.fn> }> = [];
+    const create = (): VadWorkerLike => {
+      const posts: VadWorkerRequest[] = [];
+      const terminate = vi.fn();
+      made.push({ posts, terminate });
+      return { postMessage: (m) => { posts.push(m); }, onmessage: null, onerror: null, terminate };
+    };
+    const det = createSpeechDetector("m/", "o/", create, clock);
+    const p = det.ensureLoaded();
+    det.post(new Float32Array([4, 5]), 16000);
+    expect(made).toHaveLength(1);
+    const t1 = timers.find((t) => t.live);
+    expect(t1?.ms).toBe(LOAD_STALL_MS);
+    t1?.fn();
+    expect(made[0].terminate).toHaveBeenCalled();
+    expect(made).toHaveLength(2);
+    expect(made[1].posts.map((m) => m.type)).toEqual(["load", "audio"]);
+    timers.find((t) => t.live)?.fn();
+    await expect(p).rejects.toThrow();
   });
 });

@@ -38,7 +38,7 @@ function setup(o: { manifest?: PageManifest | null; runtimes?: SttRuntime[]; tex
   const transcribe = vi.fn(() => o.slowText ? new Promise<string>((r) => { finish = r; }) : Promise.resolve(o.text ?? "xin chào"));
   const createEngine = vi.fn((c: SpeechChoice): WhisperEngine => {
     choices.push(c);
-    return { ensureLoaded: () => Promise.resolve(), isLoading: () => false, percent: () => 100, onProgress: () => () => undefined, transcribe, dispose: vi.fn() };
+    return { ensureLoaded: () => Promise.resolve(), isLoading: () => false, isStarting: () => false, percent: () => 100, onProgress: () => () => undefined, transcribe, dispose: vi.fn() };
   });
   const discard = vi.fn();
   const recording: Recording = { stop: () => Promise.resolve(new Float32Array(16000).fill(0.2)), discard };

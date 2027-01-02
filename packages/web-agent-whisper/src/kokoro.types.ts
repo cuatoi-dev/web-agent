@@ -1,6 +1,8 @@
 // Internal types of the Kokoro voice: worker messages, the engine, the player and the seams that the
 // unit tests replace. None of them is exported from index.ts.
 
+import type { LoadClock } from "./load-watchdog.js";
+
 /** Why a say call stops: the voice went off, the turn was stopped, or the provider was disposed. */
 export type StopReason = "off" | "abort" | "dispose";
 
@@ -26,15 +28,18 @@ export interface KokoroEntry {
 /** Page -> Kokoro worker. */
 export type KokoroRequest =
   | { type: "load"; modelUrl: string; wasmUrl: string }
-  | { type: "speak"; id: number; text: string; voice: string; speed: number };
+  | { type: "speak"; id: number; text: string; voice: string; speed: number }
+  | { type: "visible"; visible: boolean };
 
 /** Kokoro worker -> page. `total` is 0 when the server sent no Content-Length. */
 export type KokoroResponse =
   | { type: "progress"; loaded: number; total: number }
+  | { type: "alive" }
+  | { type: "step"; step: "start" }
   | { type: "ready"; voices: string[] }
   | { type: "working"; id: number }
   | { type: "audio"; id: number; samples: Float32Array; sampleRate: number }
-  | { type: "error"; kind: "load" | "speak"; id?: number; message: string };
+  | { type: "error"; kind: "load" | "speak"; id?: number; message: string; stall?: boolean };
 
 /** The part of a `Worker` the engine uses — a fake in unit tests. */
 export interface KokoroWorkerLike {
@@ -101,6 +106,7 @@ export interface KokoroEngineDeps {
   createWorker(): KokoroWorkerLike;
   setTimeout(fn: () => void, ms: number): ReturnType<typeof setTimeout>;
   clearTimeout(id: ReturnType<typeof setTimeout>): void;
+  clock?: LoadClock;
 }
 
 /** What a say call waited for (internal to voice.ts). */
@@ -199,6 +205,10 @@ export interface CachedFetchDeps {
   caches: CacheStorageLike | null;
   digest: ((bytes: Uint8Array<ArrayBuffer>) => Promise<string>) | null;
   now(): number;
+  /** Resolves after `ms` milliseconds: the limit of a cache open or match. */
+  sleep(ms: number): Promise<void>;
+  /** Keeps a cache write until the worker has posted "ready". */
+  later(job: () => Promise<void>): void;
 }
 
 /** A tensor as Transformers.js and kokoro-js hand it over. */
@@ -232,6 +242,8 @@ export interface KokoroTransformersLib {
     allowRemoteModels: boolean;
     allowLocalModels: boolean;
     localModelPath: string;
+    useCustomCache?: boolean;
+    customCache?: { match(key: string): Promise<Response | undefined>; put(key: string, res: Response): Promise<void> };
     backends: { onnx: { wasm?: { wasmPaths?: unknown } } };
   };
   AutoTokenizer: { from_pretrained(modelId: string): Promise<unknown> };
@@ -271,13 +283,15 @@ export interface KokoroLoaded {
 }
 
 /** What the Kokoro worker's handler needs — fakes in unit tests. */
-export interface KokoroWorkerDeps extends CachedFetchDeps {
+export interface KokoroWorkerDeps extends Omit<CachedFetchDeps, "later"> {
   loadLibs(): Promise<KokoroLibs>;
   post(message: KokoroResponse, transfer?: Transferable[]): void;
   /** The fetch guard: allow the origin of this address. */
   allow(address: string): void;
   /** The fetch guard: send addresses that start with `from` to `to` instead. */
   rewrite(from: string, to: string): void;
+  stalled(): boolean;
+  setVisible(visible: boolean): void;
 }
 
 /** The `kokoro` object of `agentVoice()`. Every field optional. */

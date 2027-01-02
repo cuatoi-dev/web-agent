@@ -1,4 +1,5 @@
 import type { KokoroLoaded, KokoroRequest, KokoroTtsLike, KokoroWorkerDeps } from "./kokoro.types.js";
+import { createLaterQueue } from "./cached-fetch.js";
 import { readKokoroEntry } from "./kokoro-manifest.js";
 import { loadKokoroModel, TooLongError } from "./kokoro-model.js";
 
@@ -85,7 +86,7 @@ export function createKokoroHandler(deps: KokoroWorkerDeps): (msg: KokoroRequest
   let loaded: Promise<KokoroLoaded> | null = null;
   let chain: Promise<void> = Promise.resolve();
 
-  async function load(modelUrl: string, wasmUrl: string): Promise<KokoroLoaded> {
+  async function load(modelUrl: string, wasmUrl: string, later: (job: () => Promise<void>) => void): Promise<KokoroLoaded> {
     deps.allow(modelUrl);
     deps.allow(wasmUrl);
     const entry = await readKokoroEntry(modelUrl, (input, init) => deps.fetch(input, init));
@@ -102,8 +103,14 @@ export function createKokoroHandler(deps: KokoroWorkerDeps): (msg: KokoroRequest
     }
     if (deps.caches) await deps.caches.delete(KOKORO_VOICE_CACHE).catch(() => false);
     const libs = await deps.loadLibs();
-    const tts = await loadKokoroModel(libs, entry, modelUrl, wasmUrl, deps, (l, t) =>
-      deps.post({ type: "progress", loaded: l, total: t }),
+    const tts = await loadKokoroModel(
+      libs,
+      entry,
+      modelUrl,
+      wasmUrl,
+      { ...deps, later },
+      (l, t) => deps.post({ type: "progress", loaded: l, total: t }),
+      () => deps.post({ type: "step", step: "start" }),
     );
     const known = entry.voices.filter((v) => v in tts.voices);
     if (known.length === 0) throw new Error(`kokoro-js knows none of the voices ${entry.voices.join(", ")}`);
@@ -111,14 +118,25 @@ export function createKokoroHandler(deps: KokoroWorkerDeps): (msg: KokoroRequest
   }
 
   return async (msg) => {
+    if (msg.type === "visible") {
+      deps.setVisible(msg.visible);
+      return;
+    }
     if (msg.type === "load") {
       if (loaded) return; // one load per worker; the engine makes a new worker for a new attempt
-      loaded = load(msg.modelUrl, msg.wasmUrl);
+      const writes = createLaterQueue();
+      loaded = load(msg.modelUrl, msg.wasmUrl, (job) => writes.add(job));
       try {
         const { voices } = await loaded;
         deps.post({ type: "ready", voices });
+        void writes.run();
       } catch (e) {
-        deps.post({ type: "error", kind: "load", message: message(e) });
+        deps.post({
+          type: "error",
+          kind: "load",
+          message: message(e),
+          ...(deps.stalled() ? { stall: true } : {}),
+        });
       }
       return;
     }

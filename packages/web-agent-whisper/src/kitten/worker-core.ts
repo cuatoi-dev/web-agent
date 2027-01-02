@@ -1,5 +1,5 @@
 import { applyGain, overallPercent } from "../audio-utils.js";
-import { cachedFetch } from "../cached-fetch.js";
+import { cachedFetch, createLaterQueue, deferredCache } from "../cached-fetch.js";
 import { wasmPaths } from "../kokoro-model.js";
 import type { CacheSlot, KokoroTensorLike } from "../kokoro.types.js";
 import type {
@@ -36,7 +36,10 @@ export function createKittenHandler(deps: KittenWorkerDeps): (msg: KittenRequest
   let loaded: Promise<{ tts: KittenTtsLike; speaker: string }> | null = null;
   let chain: Promise<void> = Promise.resolve();
 
-  async function load(msg: Extract<KittenRequest, { type: "load" }>): Promise<{ tts: KittenTtsLike; speaker: string }> {
+  async function load(
+    msg: Extract<KittenRequest, { type: "load" }>,
+    later: (job: () => Promise<void>) => void,
+  ): Promise<{ tts: KittenTtsLike; speaker: string }> {
     deps.allow(msg.modelUrl);
     deps.allow(msg.wasmUrl);
     const base = `${msg.modelUrl}${msg.dir}/`;
@@ -49,6 +52,8 @@ export function createKittenHandler(deps: KittenWorkerDeps): (msg: KittenRequest
     transformers.env.allowRemoteModels = false;
     transformers.env.allowLocalModels = true;
     transformers.env.localModelPath = msg.modelUrl;
+    transformers.env.useCustomCache = true;
+    transformers.env.customCache = deferredCache(deps.caches, "transformers-cache", deps, later);
     const wasm = wasmPaths(msg.wasmUrl);
     if (transformers.env.backends.onnx.wasm) transformers.env.backends.onnx.wasm.wasmPaths = wasm;
     ort.env.wasm.wasmPaths = wasm;
@@ -58,20 +63,21 @@ export function createKittenHandler(deps: KittenWorkerDeps): (msg: KittenRequest
     let lastPct = -1;
     const onBytes = (file: string) => (loadedBytes: number, total: number): void => {
       files.set(file, { loaded: loadedBytes, total });
-      const pct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files, expected));
-      if (pct === lastPct) return;
-      lastPct = pct;
-      deps.post({ type: "progress", loaded: pct, total: 100 });
+      lastPct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files, expected));
+      deps.post({ type: "progress", loaded: lastPct, total: 100 }); // every report is a sign of life
     };
+    const fetchDeps = { ...deps, later };
     const [modelBytes, voicesBytes] = await Promise.all([
-      cachedFetch(`${base}${modelFile.path}`, modelFile.sha256, deps, onBytes("model"), KITTEN_CACHE),
-      cachedFetch(`${base}${voicesFile.path}`, voicesFile.sha256, deps, onBytes("voices"), KITTEN_CACHE),
+      cachedFetch(`${base}${modelFile.path}`, modelFile.sha256, fetchDeps, onBytes("model"), KITTEN_CACHE),
+      cachedFetch(`${base}${voicesFile.path}`, voicesFile.sha256, fetchDeps, onBytes("voices"), KITTEN_CACHE),
     ]);
+    deps.post({ type: "step", step: "unpack" });
     const voices = await readVoicesNpz(voicesBytes, libs.inflate);
     const rows = voices[msg.speaker];
     if (!rows) {
       throw new Error(`voices_en.npz has no voice "${msg.speaker}"; use one of: ${Object.keys(voices).join(", ")}`);
     }
+    deps.post({ type: "step", step: "start" });
     const tokenizer = await transformers.AutoTokenizer.from_pretrained(msg.dir);
     const session = await ort.InferenceSession.create(modelBytes, {
       executionProviders: ["wasm"],
@@ -110,14 +116,25 @@ export function createKittenHandler(deps: KittenWorkerDeps): (msg: KittenRequest
   }
 
   return async (msg) => {
+    if (msg.type === "visible") {
+      deps.setVisible(msg.visible);
+      return;
+    }
     if (msg.type === "load") {
       if (loaded) return; // one load per worker; the engine makes a new worker for a new attempt
-      loaded = load(msg);
+      const writes = createLaterQueue();
+      loaded = load(msg, (job) => writes.add(job));
       try {
         await loaded;
         deps.post({ type: "ready", speaker: msg.speaker });
+        void writes.run();
       } catch (e) {
-        deps.post({ type: "error", kind: "load", message: message(e) });
+        deps.post({
+          type: "error",
+          kind: "load",
+          message: message(e),
+          ...(deps.stalled() ? { stall: true } : {}),
+        });
       }
       return;
     }

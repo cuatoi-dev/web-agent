@@ -1,4 +1,4 @@
-import { guard } from "../worker-guard.js"; // FIRST import: the fetch guard
+import { guard, stall } from "../worker-guard.js"; // FIRST import: the fetch guard and the fetch limit
 import { sha256Hex } from "../cached-fetch.js";
 import type { TinyasrRequest, TinyasrResponse } from "./tinyasr.types.js";
 import { instantiateTinyasr } from "./wasm.js";
@@ -18,6 +18,9 @@ const handle = createTinyasrHandler({
   caches: typeof caches === "undefined" ? null : caches,
   digest: scope.isSecureContext && typeof crypto !== "undefined" && crypto.subtle ? sha256Hex : null,
   now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  stalled: () => stall.tripped(),
+  setVisible: (visible) => stall.setVisible(visible),
   post: (msg) => scope.postMessage(msg),
   allow: (address) => guard.allow(address),
   gunzip: async (bytes) => new Uint8Array(
@@ -26,6 +29,8 @@ const handle = createTinyasrHandler({
   instantiate: (bytes) => instantiateTinyasr(bytes, () => performance.now()),
   close: () => scope.close(),
 });
+
+stall.onBytes = () => scope.postMessage({ type: "alive" }); // every fetch, also a file outside the percent
 
 scope.onmessage = (ev) => {
   void handle(ev.data);

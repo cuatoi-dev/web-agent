@@ -2,6 +2,11 @@ import type { SttEngine } from "./runtime.types.js";
 import type { SpeechChoice, SpeechEngines } from "./speech.types.js";
 import type { WhisperEngine } from "./types.js";
 
+/** Live's limit for one transcription of a loaded model: 30 s plus three times the audio (16 kHz samples). */
+export function liveTranscribeLimitMs(audio: Float32Array): number {
+  return 30_000 + Math.ceil((audio.length / 16_000) * 3 * 1000);
+}
+
 /**
  * One engine per model and language. `choose` may answer at once (models.json already read) or later.
  * An engine that is no longer chosen is disposed when the chosen one has loaded, not before: a failed
@@ -14,6 +19,39 @@ export function createSpeechEngines(
   const engines = new Map<string, WhisperEngine>();
   const listeners = new Set<(pct: number) => void>();
   let selected: WhisperEngine | null = null;
+  const running = new Map<WhisperEngine, number>(); // transcriptions in work, per engine
+
+  /** Ends one engine: its worker and every call in it. The next call makes a new engine (the cache makes it fast). */
+  function end(engine: WhisperEngine): void {
+    for (const [key, e] of engines) if (e === engine) engines.delete(key);
+    running.delete(engine);
+    if (selected === engine) selected = null;
+    engine.dispose();
+  }
+
+  async function transcribeIn(engine: WhisperEngine, audio: Float32Array, limitMs?: number): Promise<string> {
+    if (limitMs !== undefined) await engine.ensureLoaded(); // the load has its own limit; this one starts after it
+    running.set(engine, (running.get(engine) ?? 0) + 1);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const job = engine.transcribe(audio);
+      if (limitMs === undefined) return await job;
+      return await Promise.race([
+        job,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            end(engine); // no answer: the worker may be dead without an event
+            reject(new Error(`the transcription took longer than ${Math.round(limitMs / 1000)} s`));
+          }, limitMs);
+        }),
+      ]);
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+      const n = (running.get(engine) ?? 1) - 1;
+      if (n > 0) running.set(engine, n);
+      else running.delete(engine);
+    }
+  }
 
   function take(c: SpeechChoice): WhisperEngine {
     if (selected) return selected; // another call chose while this one waited
@@ -56,18 +94,24 @@ export function createSpeechEngines(
       return e instanceof Promise ? e.then(load) : load(e);
     },
     isLoading: () => selected?.isLoading() ?? false,
+    isStarting: () => selected?.isStarting() ?? false,
     percent: () => selected?.percent() ?? 0,
     onProgress(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    transcribe(audio) {
+    transcribe(audio, limitMs) {
       const e = select();
-      return e instanceof Promise ? e.then((x) => x.transcribe(audio)) : e.transcribe(audio);
+      return e instanceof Promise ? e.then((x) => transcribeIn(x, audio, limitMs)) : transcribeIn(e, audio, limitMs);
+    },
+    cancelTranscription() {
+      const e = selected;
+      if (e && !e.isLoading() && (running.get(e) ?? 0) > 0) end(e);
     },
     dispose() {
       for (const e of engines.values()) e.dispose();
       engines.clear();
+      running.clear();
       selected = null;
       listeners.clear();
     },
@@ -79,6 +123,7 @@ export function engineFromRuntime(engine: SttEngine): WhisperEngine {
   let loading: Promise<void> | null = null;
   let loaded = false;
   let busy = false;
+  let starting = false;
   let pct = 0;
   const listeners = new Set<(pct: number) => void>();
 
@@ -91,16 +136,23 @@ export function engineFromRuntime(engine: SttEngine): WhisperEngine {
     if (loaded) return Promise.resolve();
     if (loading) return loading;
     busy = true;
+    starting = false;
     pct = 0;
-    loading = engine.load(onPercent).then(
+    loading = engine.load(onPercent, () => {
+      if (starting) return;
+      starting = true;
+      for (const l of listeners) l(pct); // the status line says that the model starts
+    }).then(
       () => {
         busy = false;
+        starting = false;
         loaded = true;
         loading = null;
         onPercent(100);
       },
       (e: unknown) => {
         busy = false;
+        starting = false;
         loading = null;
         for (const l of listeners) l(pct); // the status line leaves the load state
         throw e;
@@ -112,6 +164,7 @@ export function engineFromRuntime(engine: SttEngine): WhisperEngine {
   return {
     ensureLoaded,
     isLoading: () => busy,
+    isStarting: () => busy && starting,
     percent: () => pct,
     onProgress(listener) {
       listeners.add(listener);

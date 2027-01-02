@@ -17,6 +17,8 @@ export interface WhisperEngine {
   isLoading(): boolean;
   /** Last overall load percent, 0-100. */
   percent(): number;
+  /** True while loading, after the download: the model is unpacked and started. */
+  isStarting(): boolean;
   /** Called on every progress change. Returns an unsubscribe function. */
   onProgress(listener: (pct: number) => void): () => void;
   /** Transcribes a COPY of `audio` (the caller keeps its array for Retry). */
@@ -56,6 +58,16 @@ export interface SpeechChoice {
 export interface SpeechEngines extends WhisperEngine {
   /** The next `ensureLoaded()` or `transcribe()` picks model and language again. A running load goes on. */
   reselect(): void;
+  /**
+   * Transcribes; with `limitMs`, a transcription of the loaded model that takes longer ends its worker and
+   * rejects (the load before it does not count; it has its own limit).
+   */
+  transcribe(audio: Float32Array, limitMs?: number): Promise<string>;
+  /**
+   * The user dropped the recording. A transcription that runs in a loaded model ends its worker (it may be
+   * dead without an event); the next use loads again. During a load nothing changes: the load goes on.
+   */
+  cancelTranscription(): void;
 }
 
 export interface SpeechSelectorOptions {

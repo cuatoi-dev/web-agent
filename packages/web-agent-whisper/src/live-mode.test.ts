@@ -65,6 +65,7 @@ function setup(
   const engine: WhisperEngine = {
     ensureLoaded: engineLoad,
     isLoading: () => engState.loading,
+    isStarting: () => false,
     percent: () => engState.pct,
     onProgress: (l) => { progressListener = l; return () => { progressListener = null; }; },
     transcribe,

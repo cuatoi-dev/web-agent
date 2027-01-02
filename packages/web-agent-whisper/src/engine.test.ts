@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createWhisperEngine } from "./engine.js";
+import { LOAD_STALL_MS } from "./load-watchdog.js";
+import type { LoadClock } from "./load-watchdog.js";
 import type { WhisperEngineError, WorkerLike, WorkerRequest, WorkerResponse } from "./types.js";
 
 function fakeWorker() {
@@ -125,5 +127,27 @@ describe("createWhisperEngine", () => {
     e.dispose();
     expect(f.terminate).toHaveBeenCalled();
     await expect(t).rejects.toBeTruthy();
+  });
+
+  it("no answer for 20 s starts a second worker; a second 20 s rejects", async () => {
+    const timers: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+    const clock: LoadClock = {
+      setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; },
+      clearTimeout: (id) => { (id as { live: boolean }).live = false; },
+      visible: () => true,
+      onVisibility: () => () => undefined,
+    };
+    const made = [fakeWorker(), fakeWorker()];
+    let i = 0;
+    const e = createWhisperEngine("m/", "w/", () => made[i++].w, undefined, undefined, clock);
+    const p = e.ensureLoaded();
+    expect(i).toBe(1);
+    const t1 = timers.find((t) => t.live);
+    expect(t1?.ms).toBe(LOAD_STALL_MS);
+    t1?.fn();
+    expect(made[0].terminate).toHaveBeenCalled();
+    expect(i).toBe(2);
+    timers.find((t) => t.live)?.fn();
+    await expect(p).rejects.toMatchObject({ kind: "load" });
   });
 });

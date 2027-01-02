@@ -52,13 +52,15 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
   let retryOverride: (() => void) | null = null; // Live's load error: Retry starts Live again
   let startPromise: Promise<void> | null = null; // the last start(), for finishRecording()
   let chat = 0; // counts chat changes: a recording belongs to the chat in which it was spoken
+  let turn = 0; // counts cancels: a transcription belongs to the recording it was started for
 
   const slot = createSlot(deps.document, labels, () => onRetryPressed());
 
   function notify(): void { render(); for (const l of listeners) l(); }
 
   function loadingText(): string | null {
-    return engine && engine.isLoading() ? labels.loadingModel.replace("{pct}", String(engine.percent())) : null;
+    if (!engine || !engine.isLoading()) return null;
+    return engine.isStarting() ? labels.startingModel : labels.loadingModel.replace("{pct}", String(engine.percent()));
   }
 
   function render(): void {
@@ -101,9 +103,23 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
 
   function stopTimer(): void { if (timer) clearInterval(timer); timer = null; }
 
+  /** Stop while transcribing or loading: the recording is dropped, the microphone is ready at once, the load goes on. */
+  function cancelTranscribe(): void {
+    turn += 1;
+    kept = null;
+    engine?.cancelTranscription(); // a running transcription ends its worker; a load goes on
+    deps.document.removeEventListener("keydown", onKeyDown, true);
+    phase = "idle";
+    notify();
+  }
+
   function onKeyDown(e: KeyboardEvent): void { // registered in the capture phase on document
-    if (e.key !== "Escape" || phase !== "listening") return;
+    if (e.key !== "Escape" || (phase !== "listening" && phase !== "transcribing")) return;
     e.preventDefault();
+    if (phase === "transcribing") {
+      cancelTranscribe();
+      return;
+    }
     rec?.discard();
     rec = null;
     stopTimer();
@@ -151,32 +167,45 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
   async function stopAndTranscribe(): Promise<void> {
     if (phase !== "listening" || !rec) return;
     stopTimer();
-    deps.document.removeEventListener("keydown", onKeyDown, true);
     const r = rec;
     const mine = chat;
+    const myTurn = turn;
     rec = null;
-    phase = "transcribing";
+    phase = "transcribing"; // Escape stays registered: it cancels from here on
     notify();
     const audio = await r.stop();
-    if (chat !== mine) { phase = "idle"; notify(); return; } // the chat changed: drop the recording
-    if (isSilent(audio)) { showError("no-speech"); return; } // silent recording: nothing to transcribe
+    if (turn !== myTurn) return; // cancelled while the recording ended
+    if (chat !== mine) { endTranscribing(); return; } // the chat changed: drop the recording
+    if (isSilent(audio)) { deps.document.removeEventListener("keydown", onKeyDown, true); showError("no-speech"); return; } // silent recording: nothing to transcribe
     kept = audio;
     await transcribe(audio);
+  }
+
+  function endTranscribing(): void {
+    deps.document.removeEventListener("keydown", onKeyDown, true);
+    phase = "idle";
+    notify();
   }
 
   async function transcribe(audio: Float32Array): Promise<void> {
     phase = "transcribing";
     error = null;
     const mine = chat;
+    const myTurn = turn;
+    deps.document.addEventListener("keydown", onKeyDown, true); // Escape cancels (the same listener is added once)
     notify();
     let raw: string;
     try {
       raw = await getEngine().transcribe(audio);
     } catch {
+      if (turn !== myTurn) return; // cancelled: no error, the microphone is already ready
+      deps.document.removeEventListener("keydown", onKeyDown, true);
       if (chat !== mine) { phase = "idle"; notify(); return; }
       showError("model-load", true); // load or infer failure; recording kept (state 6)
       return;
     }
+    if (turn !== myTurn) return; // cancelled: the text of the dropped recording is not written
+    deps.document.removeEventListener("keydown", onKeyDown, true);
     if (chat !== mine) { phase = "idle"; notify(); return; } // the text belongs to the old chat: do not write it here
     const text = cleanTranscript(raw);
     if (text === "") { kept = null; showError("no-speech"); return; }
@@ -212,7 +241,8 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
       if (unsupported) return { icon: "mic", label: labels.dictate, disabled: true, tooltip: unsupported };
       const b = badge();
       if (phase === "listening") return { icon: "stop", label: labels.stop, tooltip: labels.stop, active: true, ...b };
-      if (phase === "transcribing" || starting) {
+      if (phase === "transcribing") return { icon: "stop", label: labels.stop, tooltip: labels.stop, active: true, ...b };
+      if (starting) {
         return { icon: "mic", label: labels.transcribing, disabled: true, tooltip: labels.transcribing, active: true, ...b };
       }
       if (blocked) return { icon: "mic", label: labels.dictate, disabled: true, tooltip: labels.dictate, ...b };
@@ -251,7 +281,8 @@ export function createDictationProvider(options: WhisperDictationOptions, deps: 
       notify();
     },
     async pick() {
-      if (unsupported || starting || phase === "transcribing" || blocked) return;
+      if (unsupported || starting || blocked) return;
+      if (phase === "transcribing") { cancelTranscribe(); return; }
       if (phase === "listening") { await stopAndTranscribe(); return; }
       kept = null;
       startPromise = start();

@@ -21,8 +21,11 @@ export interface RuntimeContext {
 
 /** One speech model, ready to load. */
 export interface SttEngine {
-  /** Loads every file. `onPercent` receives 0 to 100. A failed load rejects; a later call tries again. */
-  load(onPercent: (pct: number) => void): Promise<void>;
+  /**
+   * Loads every file. `onPercent` receives 0 to 100 while files arrive; `onStart` is called when the download
+   * is over and the model starts. A failed load rejects; a later call tries again.
+   */
+  load(onPercent: (pct: number) => void, onStart?: () => void): Promise<void>;
   /** Mono 16 kHz samples in, the text out: "" when nothing was said. */
   transcribe(audio: Float32Array): Promise<string>;
   /** Frees the model and its worker. */

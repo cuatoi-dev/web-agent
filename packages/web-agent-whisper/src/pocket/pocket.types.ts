@@ -26,14 +26,17 @@ export type PocketRequest =
       /** Speaker name: "female"/"male" for vi, "female-2"/"male-1" for zh. */
       speaker: string;
     }
-  | { type: "speak"; id: number; text: string; speed: number };
+  | { type: "speak"; id: number; text: string; speed: number }
+  | { type: "visible"; visible: boolean };
 
 /** Pocket worker to page. */
 export type PocketResponse =
   | { type: "progress"; loaded: number; total: number }
+  | { type: "alive" }
+  | { type: "step"; step: "unpack" | "start" }
   | { type: "ready"; speaker: string }
   | { type: "audio"; id: number; samples: Float32Array; sampleRate: number }
-  | { type: "error"; kind: "load" | "speak"; id?: number; message: string };
+  | { type: "error"; kind: "load" | "speak"; id?: number; message: string; stall?: boolean };
 
 /** The part of a Worker the page uses — a fake in unit tests. */
 export interface PocketWorkerLike {
@@ -90,7 +93,7 @@ export interface PocketGlobals {
 }
 
 /** What the Pocket worker's handler needs — fakes in unit tests. */
-export interface PocketWorkerDeps extends CachedFetchDeps {
+export interface PocketWorkerDeps extends Omit<CachedFetchDeps, "later"> {
   /** Loads ONNX Runtime Web by dynamic import after the fetch guard is set. */
   loadOrt(): Promise<KokoroOrtLib>;
   /** Executes a sha256-checked own-server text-rule module via `import()`. */
@@ -100,6 +103,8 @@ export interface PocketWorkerDeps extends CachedFetchDeps {
   post(message: PocketResponse, transfer?: Transferable[]): void;
   /** The fetch guard: allow the origin of this address. */
   allow(address: string): void;
+  stalled(): boolean;
+  setVisible(visible: boolean): void;
 }
 
 /** Loaded ONNX session and text-rule globals inside the Pocket worker. */

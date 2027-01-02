@@ -59,6 +59,9 @@ function harness(over: {
       return Promise.resolve(over.hashes?.[baseUrl] ?? "bad");
     }),
     now: () => 0,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    stalled: () => false,
+    setVisible: () => undefined,
     post: (m) => posted.push(m),
     allow: (a) => allowed.push(a),
     loadOrt: () => Promise.resolve(ortFake.ort),

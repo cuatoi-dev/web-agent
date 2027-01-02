@@ -6,7 +6,7 @@ import { createLiveMode } from "./live-mode.js";
 import { createDictationProvider } from "./provider.js";
 import { startRecording } from "./recorder.js";
 import { readPageManifest, whisperSpecOf } from "./models-manifest.js";
-import { engineFromRuntime } from "./speech-engines.js";
+import { engineFromRuntime, liveTranscribeLimitMs } from "./speech-engines.js";
 import { pagePlayer } from "./audio-player.js";
 import { createSpeechDetector } from "./vad.js";
 import { createAgentVoice } from "./voice.js";
@@ -104,7 +104,7 @@ export function liveMode(options: LiveModeOptions): LiveModeProvider {
     speechPercent: () => dictation.engine().percent(),
     onSpeechProgress: (listener) => dictation.engine().onProgress(listener),
     // The only call into the speech engine. Another engine replaces this line, not live-mode.ts.
-    transcribe: async (audio) => cleanTranscript(await dictation.engine().transcribe(audio)),
+    transcribe: async (audio) => cleanTranscript(await dictation.engine().transcribe(audio, liveTranscribeLimitMs(audio))),
     createResizeObserver: (callback) => new ResizeObserver(() => callback()),
     hasBox: (el) => el.isConnected && el.getClientRects().length > 0,
     document,

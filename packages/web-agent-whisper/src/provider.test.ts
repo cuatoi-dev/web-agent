@@ -25,13 +25,14 @@ async function flush(): Promise<void> {
 
 function setup(options: WhisperDictationOptions = {}, over: Partial<DictationDeps> = {}) {
   let progressListener: ((pct: number) => void) | null = null;
-  const state = { loading: false, pct: 0 };
+  const state = { loading: false, starting: false, pct: 0 };
   const transcribe = vi.fn<[Float32Array], Promise<string>>(() => Promise.resolve("hello"));
   const ensureLoaded = vi.fn(() => new Promise<void>(() => undefined));
   const engineDispose = vi.fn();
   const engine: WhisperEngine = {
     ensureLoaded,
     isLoading: () => state.loading,
+    isStarting: () => state.starting,
     percent: () => state.pct,
     onProgress: (l) => { progressListener = l; return () => { progressListener = null; }; },
     transcribe,
@@ -150,23 +151,60 @@ describe("dictation provider", () => {
     expect(buttonStyle?.textContent).toBe("");
   });
 
-  it("disables the mic while transcribing and ignores more presses", async () => {
+  it("after the download the line says Starting speech model...", async () => {
+    const s = setup();
+    const d = deferred<string>();
+    s.transcribe.mockReturnValue(d.promise);
+    await s.provider.pick();
+    const stopping = s.provider.pick();
+    await flush();
+    s.state.loading = true;
+    s.state.starting = true;
+    s.fireProgress();
+    expect(s.text()).toContain("Starting speech model...");
+    d.resolve("done");
+    await stopping;
+  });
+
+  it("while transcribing the microphone is Stop; a press makes it ready at once and no late text appears", async () => {
     const s = setup();
     const d = deferred<string>();
     s.transcribe.mockReturnValue(d.promise);
     await s.provider.pick();
     const stopping = s.provider.pick(); // resolves only after transcription ends
     await flush();
-    expect(s.provider.view()).toMatchObject({ disabled: true, label: "Transcribing..." });
+    expect(s.provider.view()).toMatchObject({ icon: "stop", active: true });
+    expect(s.provider.view().disabled).toBeUndefined();
     expect(s.text()).toContain("Transcribing...");
-    await s.provider.pick();
-    expect(s.transcribe).toHaveBeenCalledTimes(1);
     s.state.loading = true;
     s.state.pct = 40;
     s.fireProgress();
     expect(s.text()).toContain("Loading speech model 40%");
-    d.resolve("done");
+    s.state.loading = false;
+    await s.provider.pick(); // cancel
+    expect(s.provider.view().icon).toBe("mic");
+    expect(s.provider.view().disabled).toBeUndefined();
+    expect(s.engineDispose).toHaveBeenCalledTimes(1);
+    d.resolve("hello");
     await stopping;
+    expect(s.insertText).not.toHaveBeenCalled();
+  });
+
+  it("Escape while transcribing cancels the same way; a late load error shows no error line", async () => {
+    const onError = vi.fn();
+    const s = setup({ onError });
+    const d = deferred<string>();
+    s.transcribe.mockReturnValue(d.promise);
+    await s.provider.pick();
+    const stopping = s.provider.pick();
+    await flush();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(s.provider.view().icon).toBe("mic");
+    expect(s.provider.view().disabled).toBeUndefined();
+    d.reject(Object.assign(new Error("boom"), { kind: "load" }));
+    await stopping;
+    expect(onError).not.toHaveBeenCalled();
+    expect(s.slot.getAttribute("data-state")).toBe("idle");
   });
 
   it("discards on Escape even when the panel stops keydown bubbling", async () => {
@@ -408,6 +446,8 @@ describe("dictation provider view().active", () => {
     const stopping = s.provider.pick();
     await flush();
     expect(s.provider.view().active).toBe(true);
+    expect(s.provider.view().icon).toBe("stop");
+    expect(s.provider.view().disabled).toBeUndefined();
     s.state.loading = true;
     s.state.pct = 40;
     s.fireProgress();

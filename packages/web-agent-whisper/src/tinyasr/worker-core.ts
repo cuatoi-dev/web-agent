@@ -1,5 +1,5 @@
 import { overallPercent } from "../audio-utils.js";
-import { cachedFetch } from "../cached-fetch.js";
+import { cachedFetch, createLaterQueue, readAll } from "../cached-fetch.js";
 import type { CacheSlot } from "../kokoro.types.js";
 import type { TinyasrExports, TinyasrRequest, TinyasrWorkerDeps } from "./tinyasr.types.js";
 import { loadTinyasr, transcribeTinyasr } from "./wasm.js";
@@ -26,30 +26,32 @@ export function createTinyasrHandler(deps: TinyasrWorkerDeps): (msg: TinyasrRequ
   let loading: Promise<void> | null = null;
   let queue: Promise<void> = Promise.resolve();
 
-  async function readVad(url: string): Promise<Uint8Array<ArrayBuffer>> {
+  async function readVad(url: string, onBytes: (loaded: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>> {
     const res = await deps.fetch(url);
-    if (!res.ok) throw new Error(`${fileName(url)}: HTTP ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
+    if (!res.ok || !res.body) throw new Error(`${fileName(url)}: HTTP ${res.status}`);
+    return readAll(res.body, Number(res.headers.get("content-length") ?? "") || 0, deps, onBytes);
   }
 
-  async function load(msg: Extract<TinyasrRequest, { type: "load" }>): Promise<void> {
+  async function load(msg: Extract<TinyasrRequest, { type: "load" }>, later: (job: () => Promise<void>) => void): Promise<void> {
     for (const url of [msg.engineUrl, msg.modelUrl, msg.vadUrl]) deps.allow(url);
     const files = new Map<string, { loaded: number; total: number }>();
-    const expected = ["engine", "model"] as const;
+    const expected = ["engine", "model", "vad"] as const;
     let lastPct = -1;
+    // every report is a sign of life for the page, also when the percent stays the same
     const onBytes = (file: string) => (loaded: number, total: number): void => {
       files.set(file, { loaded, total });
-      const pct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files, expected));
-      if (pct === lastPct) return;
-      lastPct = pct;
-      deps.post({ type: "progress", pct });
+      lastPct = Math.max(lastPct < 0 ? 0 : lastPct, overallPercent(files, expected));
+      deps.post({ type: "progress", pct: lastPct });
     };
+    const cacheDeps = { ...deps, later };
     const [engine, packed, vad] = await Promise.all([
-      cachedFetch(msg.engineUrl, msg.engineSha256, deps, onBytes("engine"), TINYASR_CACHE),
-      cachedFetch(msg.modelUrl, msg.modelSha256, deps, onBytes("model"), TINYASR_CACHE),
-      readVad(msg.vadUrl),
+      cachedFetch(msg.engineUrl, msg.engineSha256, cacheDeps, onBytes("engine"), TINYASR_CACHE),
+      cachedFetch(msg.modelUrl, msg.modelSha256, cacheDeps, onBytes("model"), TINYASR_CACHE),
+      readVad(msg.vadUrl, onBytes("vad")),
     ]);
+    deps.post({ type: "step", step: "unpack" });
     const asr = msg.modelUrl.endsWith(".gz") ? await deps.gunzip(packed) : packed;
+    deps.post({ type: "step", step: "start" });
     const exports = await deps.instantiate(engine);
     const handle = loadTinyasr(exports, asr, vad);
     try {
@@ -78,26 +80,33 @@ export function createTinyasrHandler(deps: TinyasrWorkerDeps): (msg: TinyasrRequ
     }
   }
 
-  async function handle(msg: TinyasrRequest): Promise<void> {
+  async function handle(msg: Exclude<TinyasrRequest, { type: "visible" }>): Promise<void> {
     if (msg.type === "load") {
+      const writes = createLaterQueue();
       if (!loading) {
-        loading = load(msg).catch((e: unknown) => {
+        loading = load(msg, (job) => writes.add(job)).catch((e: unknown) => {
           loading = null; // a later "load" tries again (Retry)
           throw e;
         });
       }
       try {
         await loading;
-        deps.post({ type: "ready" });
       } catch (e) {
-        deps.post({ type: "error", kind: "load", message: message(e) });
+        deps.post({ type: "error", kind: "load", message: message(e), ...(deps.stalled() ? { stall: true } : {}) });
+        return;
       }
+      deps.post({ type: "ready" });
+      void writes.run(); // the cache writes: after "ready", in the background; a hang or an error changes nothing
       return;
     }
     transcribe(msg);
   }
 
   return (msg) => {
+    if (msg.type === "visible") { // at once, not behind the load in the queue
+      deps.setVisible(msg.visible);
+      return Promise.resolve();
+    }
     queue = queue.then(() => handle(msg));
     return queue;
   };

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createKokoroEngine, createPageKokoro, PIECE_LIMIT_MS, READY_AFTER_LAST_BYTE_MS, STALL_MS } from "./kokoro-engine.js";
+import { createKokoroEngine, createPageKokoro, PIECE_LIMIT_MS } from "./kokoro-engine.js";
+import { LOAD_STALL_MS } from "./load-watchdog.js";
 import { flush, workerFactory } from "./kokoro-fakes.test-helpers.js";
 
 beforeEach(() => vi.useFakeTimers());
@@ -36,10 +37,11 @@ describe("createKokoroEngine", () => {
     await expect(settled).resolves.toBe("ready");
     expect(e.voices()).toEqual(["af_heart"]);
   });
-  it("E3 a load error ends the worker, fails, keeps the reason; ensureLoading starts attempt 2", () => {
+  it("E3 a load error ends the worker, fails, keeps the reason; ensureLoading starts attempt 2", async () => {
     const { e, f } = engine();
     e.ensureLoading();
     f.workers[0].emit({ type: "error", kind: "load", message: "kokoro-v1.0.onnx: HTTP 404" });
+    await flush();
     expect(e.state()).toBe("failed");
     expect(f.workers[0].terminated).toBe(true);
     // The voice layer logs the one console warning and calls onError("voice-load") with this reason.
@@ -48,34 +50,31 @@ describe("createKokoroEngine", () => {
     expect(e.reason()).toBeNull();
     expect(f.workers).toHaveLength(2);
   });
-  it("E4 60 s without progress fails the load", async () => {
-    const { e } = engine();
+  it("E4 20 s without a sign of life starts one new worker, the second 20 s fails", async () => {
+    const { e, f } = engine();
     e.ensureLoading();
-    await vi.advanceTimersByTimeAsync(STALL_MS);
+    await vi.advanceTimersByTimeAsync(LOAD_STALL_MS);
+    expect(f.workers).toHaveLength(2);
+    expect(f.workers[0].terminated).toBe(true);
+    expect(e.state()).toBe("loading");
+    await vi.advanceTimersByTimeAsync(LOAD_STALL_MS);
+    await flush();
     expect(e.state()).toBe("failed");
   });
   it("E5 a slow download that moves never fails", async () => {
     const { e, f } = engine();
     e.ensureLoading();
     for (let i = 1; i < 20; i++) {
-      await vi.advanceTimersByTimeAsync(STALL_MS - 1000);
+      await vi.advanceTimersByTimeAsync(LOAD_STALL_MS - 1000);
       f.workers[0].emit({ type: "progress", loaded: i, total: 100 });
     }
     expect(e.state()).toBe("loading");
-  });
-  it("E6 after the last byte, 120 s without ready fails; a ready before it does not", async () => {
-    const a = engine();
-    a.e.ensureLoading();
-    a.f.workers[0].emit({ type: "progress", loaded: 100, total: 100 });
-    await vi.advanceTimersByTimeAsync(READY_AFTER_LAST_BYTE_MS - 1);
-    expect(a.e.state()).toBe("loading"); // the 60 s stall timer no longer applies
-    await vi.advanceTimersByTimeAsync(1);
-    expect(a.e.state()).toBe("failed");
   });
   it("E7 make posts speak; audio resolves; a cancelled piece's audio is ignored", async () => {
     const { e, f } = engine();
     e.ensureLoading();
     f.workers[0].ready();
+    await flush();
     const a = e.make("One.", "af_heart", 1);
     const b = e.make("Two.", "af_heart", 1);
     b.cancel();
@@ -92,6 +91,7 @@ describe("createKokoroEngine", () => {
     const { e, f } = engine();
     e.ensureLoading();
     f.workers[0].ready();
+    await flush();
     const job = e.make("One.", "af_heart", 1);
     const caught = job.result.catch((err) => err);
     await vi.advanceTimersByTimeAsync(PIECE_LIMIT_MS);
@@ -105,6 +105,7 @@ describe("createKokoroEngine", () => {
     const { e, f } = engine();
     e.ensureLoading();
     f.workers[0].ready();
+    await flush();
     const job = e.make("One.", "af_heart", 1);
     f.workers[0].emit({ type: "error", kind: "speak", id: f.workers[0].speaks()[0].id, message: "bad" });
     await expect(job.result).rejects.toMatchObject({ kind: "failed", message: "bad" });
@@ -118,6 +119,7 @@ describe("createKokoroEngine", () => {
     const { e, f } = engine();
     e.ensureLoading();
     f.workers[0].ready();
+    await flush();
     const job = e.make("One.", "af_heart", 1);
     f.workers[0].crash("out of memory");
     await expect(job.result).rejects.toMatchObject({ kind: "failed" });
@@ -133,6 +135,7 @@ describe("createKokoroEngine", () => {
     const { e, f } = engine();
     e.ensureLoading();
     f.workers[0].ready();
+    await flush();
     const job = e.make("Long digits", "af_heart", 1);
     const id = f.workers[0].speaks()[0].id;
     const caught = job.result.catch((err) => err);
@@ -147,6 +150,7 @@ describe("createKokoroEngine", () => {
     // cancelled piece: working does nothing
     e.ensureLoading();
     f.workers[1].ready();
+    await flush();
     const job2 = e.make("Cancelled", "af_heart", 1);
     const id2 = f.workers[1].speaks()[0].id;
     job2.cancel();
@@ -154,7 +158,7 @@ describe("createKokoroEngine", () => {
     await vi.advanceTimersByTimeAsync(PIECE_LIMIT_MS + 1);
     expect(e.state()).toBe("ready"); // cancelled piece did not arm a new timer
   });
-  it("E14 progress caps at 99 until ready and never goes back", () => {
+  it("E14 progress caps at 99 until ready and never goes back", async () => {
     const { e, f } = engine();
     e.ensureLoading();
     f.workers[0].emit({ type: "progress", loaded: 50, total: 100 });
@@ -165,6 +169,7 @@ describe("createKokoroEngine", () => {
     expect(e.percent()).toBe(99);
     expect(e.state()).toBe("loading");
     f.workers[0].ready();
+    await flush();
     expect(e.percent()).toBe(100);
     expect(e.state()).toBe("ready");
   });

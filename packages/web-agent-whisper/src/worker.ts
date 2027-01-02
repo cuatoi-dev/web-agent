@@ -1,4 +1,4 @@
-import { guard } from "./worker-guard.js"; // FIRST import: the fetch guard
+import { guard, stall } from "./worker-guard.js"; // FIRST import: the fetch guard and limit
 import { createWorkerHandler } from "./worker-core.js";
 import type { TransformersLib, WorkerRequest, WorkerResponse } from "./types.js";
 
@@ -8,10 +8,18 @@ const scope = self as unknown as {
   postMessage(msg: WorkerResponse): void;
 };
 
+stall.onBytes = () => scope.postMessage({ type: "alive" });
+
 const handle = createWorkerHandler(
   async () =>
     (await import(/* webpackChunkName: "transformers" */ "@huggingface/transformers")) as unknown as TransformersLib,
   (msg) => scope.postMessage(msg),
+  globalThis.fetch,
+  {
+    stalled: () => stall.tripped(),
+    setVisible: (v) => stall.setVisible(v),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  },
 );
 
 scope.onmessage = (ev) => {

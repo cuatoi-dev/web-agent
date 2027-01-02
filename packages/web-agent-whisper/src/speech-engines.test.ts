@@ -15,6 +15,7 @@ function fakeEngine(choice: SpeechChoice): Fake {
     ensureLoaded: vi.fn(() => (loaded ??= new Promise<void>((resolve, reject) => { settle = { resolve, reject }; }))),
     isLoading: () => settle !== null,
     percent: () => 0,
+    isStarting: () => false,
     onProgress: () => () => undefined,
     transcribe: vi.fn(() => Promise.resolve(`text in ${choice.language}`)),
     dispose,
@@ -106,5 +107,40 @@ describe("engineFromRuntime", () => {
     expect(calls).toBe(2); // the failed call asked for a load again
     e.dispose();
     expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("a cancel ends a running transcription's engine and the next use makes a new one; during a load it changes nothing", async () => {
+    const s = setup();
+    void s.engines.ensureLoaded(); // makes engine 0
+    (s.made[0].transcribe as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<string>(() => undefined)); // a dead worker
+    void s.engines.transcribe(new Float32Array(16)); // waits for the load
+    s.engines.cancelTranscription(); // still loading: the load goes on
+    expect(s.made[0].disposed).not.toHaveBeenCalled();
+    s.made[0].finish();
+    await new Promise((r) => setTimeout(r, 0)); // the transcription runs in the loaded model and never answers
+    s.engines.cancelTranscription();
+    expect(s.made[0].disposed).toHaveBeenCalledTimes(1);
+    const next = s.engines.transcribe(new Float32Array(16));
+    expect(s.made).toHaveLength(2);
+    s.made[1].finish();
+    await expect(next).resolves.toBe("text in en");
+  });
+
+  it("with a limit, a transcription without an answer ends its engine and rejects; the load time does not count", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup();
+      const got = s.engines.transcribe(new Float32Array(16_000), 33_000).catch((e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(60_000); // a long load: not counted
+      (s.made[0].transcribe as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<string>(() => undefined));
+      s.made[0].finish();
+      await vi.advanceTimersByTimeAsync(32_999);
+      expect(s.made[0].disposed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await got).toBe("the transcription took longer than 33 s");
+      expect(s.made[0].disposed).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

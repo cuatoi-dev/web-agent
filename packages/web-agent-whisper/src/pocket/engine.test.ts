@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { VoiceContext, VoiceModel } from "../runtime.types.js";
+import { LOAD_STALL_MS } from "../load-watchdog.js";
+import type { LoadClock } from "../load-watchdog.js";
 import { createPocketEngine, DEFAULT_SPEAKERS } from "./engine.js";
 import { pocketWorkerFactory } from "./pocket-fakes.test-helpers.js";
 
@@ -140,5 +142,26 @@ describe("createPocketEngine", () => {
     const badLang = createPocketEngine({ ...VI_MODEL, languages: ["fr"] }, CTX, f2.createWorker);
     await expect(badLang.load(() => undefined)).rejects.toThrow('not "fr"');
     expect(f2.workers).toHaveLength(0);
+  });
+
+  it("no answer for 20 s starts a second worker; a second 20 s rejects", async () => {
+    const timers: Array<{ fn: () => void; ms: number; live: boolean }> = [];
+    const clock: LoadClock = {
+      setTimeout: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; },
+      clearTimeout: (id) => { (id as { live: boolean }).live = false; },
+      visible: () => true,
+      onVisibility: () => () => undefined,
+    };
+    const f = pocketWorkerFactory();
+    const e = createPocketEngine(VI_MODEL, CTX, f.createWorker, clock);
+    const p = e.load(() => undefined);
+    expect(f.workers).toHaveLength(1);
+    const t1 = timers.find((t) => t.live);
+    expect(t1?.ms).toBe(LOAD_STALL_MS);
+    t1?.fn();
+    expect(f.workers[0].terminated).toBe(true);
+    expect(f.workers).toHaveLength(2);
+    timers.find((t) => t.live)?.fn();
+    await expect(p).rejects.toThrow();
   });
 });

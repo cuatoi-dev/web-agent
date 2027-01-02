@@ -1,5 +1,7 @@
+import { pageClock, stallError, watchLoad } from "../load-watchdog.js";
+import type { LoadClock, LoadTry, WatchedLoad } from "../load-watchdog.js";
 import type { VoiceContext, VoiceEngine, VoiceModel } from "../runtime.types.js";
-import type { PocketFileRef, PocketRequest, PocketResponse, PocketWorkerLike } from "./pocket.types.js";
+import type { PocketFileRef, PocketRequest, PocketWorkerLike } from "./pocket.types.js";
 import { DEFAULT_SPEAKERS, detectPocketLanguage } from "./text.js";
 
 export { DEFAULT_SPEAKERS };
@@ -35,10 +37,11 @@ export function createPocketEngine(
   model: VoiceModel,
   ctx: VoiceContext,
   createWorker: () => PocketWorkerLike = defaultCreatePocketWorker,
+  clock: LoadClock = pageClock,
 ): VoiceEngine {
   let worker: PocketWorkerLike | null = null;
   let loaded = false;
-  let loading: { promise: Promise<void>; resolve: () => void; reject: (e: Error) => void } | null = null;
+  let loading: WatchedLoad | null = null;
   const percentListeners = new Set<(pct: number) => void>();
   const pending = new Map<
     number,
@@ -54,50 +57,63 @@ export function createPocketEngine(
     pending.clear();
   }
 
-  function fail(reason: string): void {
-    const l = loading;
-    loading = null;
-    stop(reason);
-    l?.reject(new Error(reason));
-  }
-
-  function onMessage(msg: PocketResponse): void {
-    if (msg.type === "progress") {
-      const pct = msg.total > 0 ? Math.min(100, Math.floor((msg.loaded / msg.total) * 100)) : 0;
-      for (const l of percentListeners) l(pct);
-    } else if (msg.type === "ready") {
-      loaded = true;
-      for (const l of percentListeners) l(100);
-      percentListeners.clear();
-      loading?.resolve();
-      loading = null;
-    } else if (msg.type === "audio") {
-      const p = pending.get(msg.id);
-      pending.delete(msg.id);
-      p?.resolve({ samples: msg.samples, sampleRate: msg.sampleRate });
-    } else if (msg.id !== undefined) {
-      const p = pending.get(msg.id);
-      pending.delete(msg.id);
-      p?.reject(new Error(msg.message));
-    } else {
-      fail(msg.message);
-    }
-  }
-
-  function start(): PocketWorkerLike {
+  function tryLoad(msg: Extract<PocketRequest, { type: "load" }>, alive: () => void): LoadTry {
+    stop("the voice model starts again");
     const w = createWorker();
-    w.onmessage = (ev) => onMessage(ev.data);
+    worker = w;
+    let settle!: { resolve: () => void; reject: (e: Error) => void };
+    const done = new Promise<void>((resolve, reject) => {
+      settle = { resolve, reject };
+    });
+    w.onmessage = (ev) => {
+      if (worker !== w) return;
+      const m = ev.data;
+      if (m.type === "progress") {
+        alive();
+        const pct = m.total > 0 ? Math.min(100, Math.floor((m.loaded / m.total) * 100)) : 0;
+        for (const l of percentListeners) l(pct);
+      } else if (m.type === "alive" || m.type === "step") {
+        alive();
+      } else if (m.type === "ready") {
+        loaded = true;
+        for (const l of percentListeners) l(100);
+        settle.resolve();
+      } else if (m.type === "audio") {
+        const p = pending.get(m.id);
+        pending.delete(m.id);
+        p?.resolve({ samples: m.samples, sampleRate: m.sampleRate });
+      } else if (m.id !== undefined) {
+        const p = pending.get(m.id);
+        pending.delete(m.id);
+        p?.reject(new Error(m.message));
+      } else if (loaded) {
+        stop(m.message);
+      } else {
+        settle.reject(m.stall ? stallError(m.message) : new Error(m.message));
+      }
+    };
     w.onerror = (ev) => {
       ev.preventDefault(); // handled here: not an uncaught error as well
-      fail(ev.message || "worker failed");
+      if (worker !== w) return;
+      const reason = ev.message || "worker failed";
+      if (loaded) stop(reason);
+      else settle.reject(new Error(reason));
     };
-    worker = w;
-    return w;
+    w.postMessage(msg);
+    return {
+      done,
+      end() {
+        if (worker === w) stop("the voice model starts again");
+      },
+      visibility(visible) {
+        if (worker === w) w.postMessage({ type: "visible", visible });
+      },
+    };
   }
 
   const engine: VoiceEngine = {
     load(onPercent) {
-      if (loaded) return Promise.resolve();
+      if (loaded && worker) return Promise.resolve();
       percentListeners.add(onPercent);
       if (loading) return loading.promise;
       let msg: ReturnType<typeof loadMessage>;
@@ -107,15 +123,14 @@ export function createPocketEngine(
         percentListeners.clear();
         return Promise.reject(e instanceof Error ? e : new Error(String(e)));
       }
-      let resolve!: () => void;
-      let reject!: (e: Error) => void;
-      const promise = new Promise<void>((res, rej) => {
-        resolve = res;
-        reject = rej;
-      });
-      loading = { promise, resolve, reject };
-      (worker ?? start()).postMessage(msg);
-      return promise;
+      const l = watchLoad((alive) => tryLoad(msg, alive), clock);
+      loading = l;
+      const end = (): void => {
+        if (loading === l) loading = null;
+        percentListeners.clear();
+      };
+      l.promise.then(end, end);
+      return l.promise;
     },
     async make(sentence, { speed, signal }) {
       if (signal.aborted) throw new Error("aborted");
@@ -152,8 +167,8 @@ export function createPocketEngine(
       const l = loading;
       loading = null;
       percentListeners.clear();
+      l?.cancel("disposed");
       stop("disposed");
-      l?.reject(new Error("disposed"));
     },
   };
   return engine;

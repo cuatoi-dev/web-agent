@@ -96,7 +96,11 @@ function harness(over: { voiceStatus?: number; voiceBytes?: number; manifest?: u
     KokoroTTS: vi.fn(function () { return t; }), // a function, not an arrow: it is called with new
   } as unknown as KokoroLibs;
   const handle = createKokoroHandler({
-    fetch, caches, digest: null, now: () => 0, loadLibs: () => Promise.resolve(libs),
+    fetch, caches, digest: null, now: () => 0,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    stalled: () => false,
+    setVisible: () => undefined,
+    loadLibs: () => Promise.resolve(libs),
     post: (m) => posts.push(m), allow: (a) => allowed.push(a), rewrite: (f, to) => rewrites.push([f, to]),
   });
   return { handle, posts, rewrites, allowed, caches, fetch, t };

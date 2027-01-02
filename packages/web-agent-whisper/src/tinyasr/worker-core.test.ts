@@ -21,6 +21,9 @@ async function setup(o: { exports?: TinyasrExports; language?: string } = {}) {
   const caches = new FakeCacheStorage();
   const deps = {
     fetch, caches, digest: sha256Hex, now: () => 0,
+    sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+    stalled: () => false,
+    setVisible: () => undefined,
     post: (m: TinyasrResponse) => posts.push(m),
     allow: vi.fn(),
     gunzip: vi.fn(() => Promise.resolve(MODEL.slice())),
@@ -47,11 +50,13 @@ describe("TinyASR worker", () => {
     await s.handle({ type: "transcribe", id: 1, audio: new Float32Array(16000) });
     expect(s.posts.at(-1)).toEqual({ type: "result", id: 1, text: "Xin chào" });
     expect(s.f.contexts).toEqual(["pounds@3"]);
+    await new Promise((r) => setTimeout(r, 0)); // deferred cache writes run after "ready"
     expect([...(await s.caches.open(TINYASR_CACHE.name)).entries.keys()]).toHaveLength(2); // engine and model, not Silero
   });
   it("a second load with the files cached makes 0 requests for them", async () => {
     const s = await setup();
     await s.handle(s.load);
+    await new Promise((r) => setTimeout(r, 0)); // wait for deferred cache writes after "ready"
     const again = createTinyasrHandler(s.deps);
     s.fetch.mockClear();
     await again(s.load);
@@ -72,5 +77,48 @@ describe("TinyASR worker", () => {
     await s.handle({ type: "transcribe", id: 2, audio: new Float32Array(100) });
     expect(s.posts.at(-1)).toEqual({ type: "error", kind: "infer", id: 2, message: "unreachable", fatal: true });
     expect(s.deps.close).toHaveBeenCalledTimes(1);
+  });
+  it("T1 posts step unpack and step start, in that order, before ready, and the VAD counts in the percent", async () => {
+    const s = await setup();
+    await s.handle(s.load);
+    const steps = s.posts.filter((p) => p.type === "step" || p.type === "ready");
+    expect(steps).toEqual([
+      { type: "step", step: "unpack" },
+      { type: "step", step: "start" },
+      { type: "ready" },
+    ]);
+    // Without the VAD bytes, pct stays 0 (expected = ["engine", "model", "vad"])
+    const vadGate = { release: () => undefined };
+    const s2 = await setup();
+    const origFetch = s2.deps.fetch;
+    s2.deps.fetch = vi.fn((url: string) => {
+      if (url.includes("silero_vad")) return new Promise<Response>((res) => { vadGate.release = () => res(new Response(new Uint8Array([9]))); });
+      return origFetch(url);
+    });
+    const loadP = s2.handle(s2.load);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(s2.posts.filter((p) => p.type === "progress").every((p) => (p as { pct: number }).pct === 0)).toBe(true);
+    vadGate.release();
+    await loadP;
+    expect(s2.posts.some((p) => p.type === "progress" && p.pct > 0)).toBe(true);
+  });
+  it("T2 a load error after a fetch limit carries stall", async () => {
+    const s = await setup();
+    s.deps.stalled = () => true;
+    s.deps.fetch = vi.fn(() => Promise.reject(new Error("aborted")));
+    await s.handle(s.load);
+    expect(s.posts.at(-1)).toMatchObject({ type: "error", kind: "load", stall: true });
+  });
+  it("T3 a visible message is handled while a load is running", async () => {
+    const s = await setup();
+    const seen: boolean[] = [];
+    s.deps.setVisible = (v: boolean) => seen.push(v);
+    let finish!: (r: Response) => void;
+    s.deps.fetch = vi.fn(() => new Promise<Response>((r) => { finish = r; }));
+    const loadP = s.handle(s.load);
+    await s.handle({ type: "visible", visible: false });
+    expect(seen).toEqual([false]);
+    finish(new Response("no", { status: 404 }));
+    await loadP;
   });
 });

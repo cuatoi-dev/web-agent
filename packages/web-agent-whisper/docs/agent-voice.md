@@ -256,7 +256,7 @@ Kitten and Kokoro alike:
 | A model file or a voice file is missing or damaged | One console warning and one `onError("voice-load")`; the button shows the voice on | The system voice in the model's language |
 | `models.json` has no entry for the voice model, or an older Kokoro `models.json` has no `kokoro` field | The same warning and error | The system voice in the model's language |
 | The browser cannot run the model | The same warning and error | The system voice in the model's language |
-| A Kokoro download makes no progress for 60 seconds, or is not ready 120 seconds after the last byte | The same warning and error | The system voice in the model's language |
+| A voice model load shows no progress for 20 seconds, twice | The same warning and error | The system voice in the model's language |
 | The voice failed, and the computer has no system voice for that language | `say` returns `Speech is not available on this computer.` | Nothing |
 
 After a load failure, the voice stays in the failed state, and `say` starts no

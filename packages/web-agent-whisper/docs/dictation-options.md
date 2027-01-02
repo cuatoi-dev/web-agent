@@ -28,7 +28,7 @@ options are optional.
 |---|---|---|
 | Ready | Microphone | None |
 | Listening | Red stop button | Red dot, elapsed time and "Listening...", or the load percent while the model loads |
-| Transcribing | Microphone, disabled | "Transcribing...", or the load percent |
+| Transcribing | Stop button: a press or Escape drops the recording | "Transcribing...", the load percent, or "Starting speech model..." |
 | Error | Microphone | The error text, a "?" with help, and **Retry** if the model failed to load |
 | Not supported | Microphone, disabled | None. The tooltip gives the reason. |
 
@@ -50,6 +50,7 @@ options are optional.
 | `stop` | Stop dictation |
 | `listening` | Listening... |
 | `loadingModel` | Loading speech model {pct}% |
+| `startingModel` | Starting speech model... |
 | `transcribing` | Transcribing... |
 | `micBlocked` | Microphone access is blocked. |
 | `micBlockedHelp` | Allow the microphone for this site in the browser's site settings. Then press the microphone button again. |
@@ -64,6 +65,10 @@ options are optional.
 | `needsHttps` | Dictation needs an HTTPS page |
 | `needsMicApi` | Dictation needs a browser with microphone access |
 | `needsWasm` | Dictation needs a browser with WebAssembly |
+
+## When a model does not load
+
+A load that shows no progress for 20 seconds while the page is visible is started again once, in a new worker. If the second load also stops, the error line with Retry appears and the recording is kept. A slow download that keeps receiving data is never stopped. A hidden page does not count.
 
 ## Error codes
 

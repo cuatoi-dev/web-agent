@@ -1,7 +1,55 @@
-import type { CacheLike, CachedFetchDeps, CacheSlot } from "./kokoro.types.js";
+import type { CacheLike, CachedFetchDeps, CacheSlot, CacheStorageLike } from "./kokoro.types.js";
 
 /** While bytes arrive, at most one progress report per this many milliseconds. */
 export const PROGRESS_EVERY_MS = 250;
+/** A cache open or match that takes longer goes on without the cache. */
+export const CACHE_LIMIT_MS = 3_000;
+
+/** `p`, or `fallback` when `p` takes longer than CACHE_LIMIT_MS or fails. */
+async function limited<T>(p: Promise<T>, fallback: T, deps: Pick<CachedFetchDeps, "sleep">): Promise<T> {
+  return Promise.race([p.catch(() => fallback), deps.sleep(CACHE_LIMIT_MS).then(() => fallback)]);
+}
+
+/** A Cache for transformers' `env.customCache`: match with the 3 s limit, put after "ready". */
+export function deferredCache(
+  storage: CacheStorageLike | null,
+  name: string,
+  deps: Pick<CachedFetchDeps, "sleep">,
+  later: (job: () => Promise<void>) => void,
+): { match(key: string): Promise<Response | undefined>; put(key: string, res: Response): Promise<void> } {
+  let opened: Promise<CacheLike | null> | null = null;
+  const open = (): Promise<CacheLike | null> =>
+    (opened ??= storage ? limited(storage.open(name), null, deps) : Promise.resolve(null));
+  return {
+    async match(key) {
+      const c = await open();
+      return c ? limited(c.match(key), undefined, deps) : undefined;
+    },
+    put(key, res) {
+      later(async () => {
+        const c = await open();
+        if (c) await c.put(key, res);
+      });
+      return Promise.resolve();
+    },
+  };
+}
+
+/** A cached body with no new part for CACHE_LIMIT_MS: the entry counts as missing. */
+class CacheStallError extends Error {}
+
+/** The cache writes of one load. They run after "ready", one at a time; errors are ignored. */
+export function createLaterQueue(): { add(job: () => Promise<void>): void; run(): Promise<void> } {
+  const jobs: Array<() => Promise<void>> = [];
+  return {
+    add: (job) => {
+      jobs.push(job);
+    },
+    async run() {
+      for (const job of jobs.splice(0)) await job().catch(() => undefined);
+    },
+  };
+}
 
 /** Lower-case hex sha256 of `bytes`. */
 export async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -15,27 +63,37 @@ function fileName(url: string): string {
 
 async function openCache(deps: CachedFetchDeps, name: string): Promise<CacheLike | null> {
   if (!deps.caches) return null;
-  try {
-    return await deps.caches.open(name);
-  } catch {
-    return null; // a private window or a blocked storage: go on without the cache
-  }
+  // a private window, a blocked storage, or a storage that never answers: go on without the cache
+  return limited(deps.caches.open(name), null, deps);
 }
 
 /** Reads the whole body. Reports the bytes so far at most every PROGRESS_EVERY_MS, and once at the end. */
-async function readAll(
+export async function readAll(
   body: ReadableStream<Uint8Array>,
   total: number,
-  deps: CachedFetchDeps,
+  deps: Pick<CachedFetchDeps, "now" | "sleep">,
   onBytes: (loaded: number, total: number) => void,
+  partLimitMs?: number,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const reader = body.getReader();
+  // with partLimitMs: a part that does not come in time cancels the body and rejects with CacheStallError
+  const next = (): Promise<ReadableStreamReadResult<Uint8Array>> => partLimitMs === undefined
+    ? reader.read()
+    : Promise.race([
+        reader.read(),
+        deps.sleep(partLimitMs).then((): never => {
+          throw new CacheStallError();
+        }),
+      ]).catch((e: unknown) => {
+        if (e instanceof CacheStallError) void reader.cancel().catch(() => undefined); // after the race is lost
+        throw e;
+      });
   let fixed: Uint8Array<ArrayBuffer> | null = total > 0 ? new Uint8Array(total) : null;
   const parts: Uint8Array[] = [];
   let loaded = 0;
   let reportedAt = -Infinity;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await next();
     if (done) break;
     if (fixed && loaded + value.length <= total) {
       fixed.set(value, loaded);
@@ -96,11 +154,15 @@ export async function cachedFetch(
   const key = `${url}?v=${sha256}`;
   const cache = await openCache(deps, slot.name);
   if (cache) {
-    const hit = await cache.match(key).catch(() => undefined);
-    if (hit) {
-      const bytes = new Uint8Array(await hit.arrayBuffer());
-      onBytes(bytes.length, bytes.length); // 0 bytes from the network
-      return bytes;
+    const hit = await limited(cache.match(key), undefined, deps);
+    if (hit?.body) {
+      const total = Number(hit.headers.get("content-length") ?? "") || 0;
+      try {
+        return await readAll(hit.body, total, deps, onBytes, CACHE_LIMIT_MS); // each part is a sign of life
+      } catch (e) {
+        if (!(e instanceof CacheStallError)) throw e;
+        onBytes(0, 0); // a cached body that stops: the network, as without a cache (the percent starts again)
+      }
     }
   }
   // no-store: a host's long max-age must not hand back an old file for the same address,
@@ -113,6 +175,6 @@ export async function cachedFetch(
     const actual = await deps.digest(bytes);
     if (actual !== sha256) throw new Error(`${fileName(url)} is damaged: its sha256 is ${actual}, not ${sha256}`);
   }
-  if (cache) await store(cache, url, key, bytes, slot.perFile);
+  if (cache) deps.later(() => store(cache, url, key, bytes, slot.perFile)); // after "ready": never holds up the start
   return bytes;
 }

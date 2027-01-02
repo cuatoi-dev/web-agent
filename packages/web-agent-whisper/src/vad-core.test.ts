@@ -70,7 +70,7 @@ describe("createVadHandler", () => {
     expect(w.sr.type).toBe("int64");
     expect(w.sr.dims).toEqual([]);
     expect(Array.from(w.sr.data as BigInt64Array)).toEqual([16000n]);
-    expect(s.posts).toEqual([{ type: "ready" }]);
+    expect(s.posts).toEqual([{ type: "step", step: "start" }, { type: "ready" }]);
   });
 
   it("feeds each frame as the last 64 samples before plus 512 new ones, and carries the state", async () => {
@@ -118,7 +118,8 @@ describe("createVadHandler", () => {
     expect(f).toHaveLength(2);
     expect(Array.from(f[0].samples)).toEqual(Array.from(ramp(1, 512)));
     expect(Array.from(f[1].samples)).toEqual(Array.from(ramp(513, 512)));
-    expect(s.posts[0]).toEqual({ type: "ready" });
+    expect(s.posts[0]).toEqual({ type: "step", step: "start" });
+    expect(s.posts[1]).toEqual({ type: "ready" });
   });
 
   it("resamples 48 kHz input to the average of every 3 samples", async () => {
@@ -172,7 +173,7 @@ describe("createVadHandler", () => {
   it("posts an error and no ready when the session cannot be created", async () => {
     const s = setup({ create: () => Promise.reject(new Error("bad onnx")) });
     await s.handle(load);
-    expect(s.posts).toEqual([{ type: "error", message: "bad onnx" }]);
+    expect(s.posts).toEqual([{ type: "step", step: "start" }, { type: "error", message: "bad onnx" }]);
   });
 
   it("loads only once for repeated load messages", async () => {

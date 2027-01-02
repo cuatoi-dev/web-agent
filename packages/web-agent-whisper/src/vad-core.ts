@@ -1,3 +1,5 @@
+import type { VadHandlerHooks } from "./load-watchdog.types.js";
+export type { VadHandlerHooks };
 import { parseModelsManifest } from "./models-manifest.js";
 import type { VadOrtLib, VadSession, VadWorkerRequest, VadWorkerResponse } from "./types.js";
 
@@ -6,11 +8,17 @@ const CONTEXT = 64;
 const RATE = 16000;
 const MANIFEST_MESSAGE = "models.json is missing or invalid; run web-agent-whisper copy-assets";
 
+const DEFAULT_VAD_HOOKS: VadHandlerHooks = {
+  stalled: () => false,
+  setVisible: () => undefined,
+};
+
 /** Builds the speech detection worker's handler. `loadOrt` and `fetchFn` are the seams. */
 export function createVadHandler(
   loadOrt: () => Promise<VadOrtLib>,
   post: (msg: VadWorkerResponse) => void,
   fetchFn: typeof fetch = globalThis.fetch,
+  hooks: VadHandlerHooks = DEFAULT_VAD_HOOKS,
 ): (msg: VadWorkerRequest) => Promise<void> {
   let ort: VadOrtLib | null = null;
   let session: VadSession | null = null;
@@ -109,6 +117,7 @@ export function createVadHandler(
       mjs: wasmUrl + "ort-wasm-simd-threaded.mjs",
       wasm: wasmUrl + "ort-wasm-simd-threaded.wasm",
     };
+    post({ type: "step", step: "start" });
     const created = await lib.InferenceSession.create(file, {
       executionProviders: ["wasm"],
       graphOptimizationLevel: "all",
@@ -134,6 +143,10 @@ export function createVadHandler(
   }
 
   return async (msg) => {
+    if (msg.type === "visible") {
+      hooks.setVisible(msg.visible);
+      return;
+    }
     if (msg.type === "load") {
       if (ready || loading) return;
       loading = true;
@@ -142,7 +155,11 @@ export function createVadHandler(
       } catch (e) {
         loading = false; // a later "load" retries
         session = null;
-        post({ type: "error", message: String(e instanceof Error ? e.message : e) });
+        post({
+          type: "error",
+          message: String(e instanceof Error ? e.message : e),
+          ...(hooks.stalled() ? { stall: true } : {}),
+        });
       }
       return;
     }

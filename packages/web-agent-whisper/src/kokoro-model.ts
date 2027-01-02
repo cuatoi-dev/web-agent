@@ -1,7 +1,7 @@
 import type {
   CachedFetchDeps, CacheSlot, KokoroEntry, KokoroLibs, KokoroModelFn, KokoroModelInputs, KokoroOrtSession, KokoroTtsLike,
 } from "./kokoro.types.js";
-import { cachedFetch } from "./cached-fetch.js";
+import { cachedFetch, deferredCache } from "./cached-fetch.js";
 
 /** The browser cache of the Kokoro model. It holds at most one model. */
 export const KOKORO_CACHE: CacheSlot = { name: "web-agent-whisper-kokoro", perFile: false };
@@ -60,17 +60,21 @@ export async function loadKokoroModel(
   wasmUrl: string,
   deps: CachedFetchDeps,
   onBytes: (loaded: number, total: number) => void,
+  onStart?: () => void,
 ): Promise<KokoroTtsLike> {
   const { transformers, ort, KokoroTTS } = libs;
   transformers.env.allowRemoteModels = false;
   transformers.env.allowLocalModels = true;
   transformers.env.localModelPath = modelUrl;
+  transformers.env.useCustomCache = true;
+  transformers.env.customCache = deferredCache(deps.caches, "transformers-cache", deps, (job) => deps.later(job));
   const wasm = transformers.env.backends.onnx.wasm;
   if (wasm) wasm.wasmPaths = wasmPaths(wasmUrl);
   ort.env.wasm.wasmPaths = wasmPaths(wasmUrl); // set explicitly on the shared ORT copy as well
   // No numThreads: ORT takes 4 threads with the isolation headers, 1 without.
   const tokenizer = await transformers.AutoTokenizer.from_pretrained(entry.dir);
   const bytes = await cachedFetch(`${modelUrl}${entry.dir}/${entry.file}`, entry.sha256, deps, onBytes, KOKORO_CACHE);
+  onStart?.();
   const session = await ort.InferenceSession.create(bytes, {
     executionProviders: ["wasm"],
     graphOptimizationLevel: "all",

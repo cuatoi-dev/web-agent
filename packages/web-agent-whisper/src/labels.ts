@@ -6,6 +6,7 @@ export const DEFAULT_WHISPER_LABELS: Readonly<WhisperDictationLabels> = Object.f
   stop: "Stop dictation",
   listening: "Listening...",
   loadingModel: "Loading speech model {pct}%",
+  startingModel: "Starting speech model...",
   transcribing: "Transcribing...",
   micBlocked: "Microphone access is blocked.",
   micBlockedHelp: "Allow the microphone for this site in the browser's site settings. Then press the microphone button again.",
