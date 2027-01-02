@@ -149,6 +149,27 @@ export interface AttachmentProviderView {
 }
 
 /**
+ * A range the composer button's menu shows beside its rows, for example a volume
+ * slider. Core never interprets the value.
+ */
+export interface ContextRange {
+  /** Accessible name of the slider, for example "Volume". */
+  label: string;
+  /** Current value, between `min` and `max`. */
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  /** Text shown above the slider. Default: the rounded number. */
+  format?(value: number): string;
+  /** Registry icon name below the slider, for example "volume_up". */
+  icon?: string;
+  /** Applies `value` at once. `done` true means the user ended the interaction,
+   *  so this is the moment to save it. */
+  set(value: number, done: boolean): void;
+}
+
+/**
  * One entry in the composer's attachment icon array. The binding renders
  * `icon`/`label` and calls `pick()`; everything the attachment MEANS stays
  * inside the provider and reaches the model through `onUserPrompt`.
@@ -185,6 +206,11 @@ export interface AttachmentProvider {
   contextChoices?(): { id: string; label: string; badge?: string; checked?: boolean }[];
   /** The user chose an entry of `contextChoices()`. */
   pickContext?(id: string): void;
+  /**
+   * A range shown as a narrow column beside the entries of the context menu,
+   * with or without entries. It makes the button open on hover as well.
+   */
+  contextRange?(): ContextRange;
   /** True while the provider holds data the next Send would contribute. */
   hasPending(): boolean;
   /**

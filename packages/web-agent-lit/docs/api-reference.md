@@ -66,6 +66,15 @@ from more than one entry point.
 | `WaMenuItem` | type |  | One `<wa-menu>` entry. |
 | `WaSelectDetail` | type |  | `detail` of `<wa-menu>`'s `select` event. |
 | `WaValueInputDetail` | type |  | `detail` of `value-input` from `<wa-text-input>` and `<wa-text-area>`. |
+| `WaSlider` | class | class WaSlider | The default `<wa-slider>`: a vertical `<input type="range">` that fires `value-input` and `value-change`. |
+| `WaSliderDetail` | type |  | `detail` of `<wa-slider>`'s `value-input` and `value-change` events. |
+| `WaSliderLike` | type |  | The part of `<wa-slider>` a range column uses. |
+| `WaRangeSpec` | type |  | What a menu's range column shows. |
+| `WaRangeColumn` | type |  | The column element a range menu shows. |
+| `defineSliderElement` | function | defineSliderElement(): void | Defines `<wa-slider>` unless the page defined it first. |
+| `createRangeColumn` | function | createRangeColumn(): WaRangeColumn | Builds the range column once. |
+| `syncRangeColumn` | function | syncRangeColumn(col: WaRangeColumn, spec: WaRangeSpec): void | Writes the spec into the column. |
+| `wireRangeColumn` | function | wireRangeColumn(col: WaRangeColumn, fire: (type: string, detail: { value: number; }) => void): void | Re-fires the slider's events on the menu. |
 | `WebAgentBubble` | class | class WebAgentBubble | The `<web-agent-bubble>` custom element: the floating launcher and its panel container. See [Embedding & integration](./embedding.md). |
 
 ## The package entry (`.`) — re-exports from core
@@ -104,6 +113,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `CompactionRequestOutcome` | type |
 | `CompactionResult` | type |
 | `CompactionRowStatus` | type |
+| `ContextRange` | type |
 | `CompactionStats` | type |
 | `compactionTools` | function |
 | `ComposerApi` | type |
@@ -344,6 +354,15 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `WaMenuItem` | type |  | One `<wa-menu>` entry. |
 | `WaSelectDetail` | type |  | `detail` of `<wa-menu>`'s `select` event. |
 | `WaValueInputDetail` | type |  | `detail` of `value-input` from `<wa-text-input>` and `<wa-text-area>`. |
+| `WaSlider` | class | class WaSlider | The default `<wa-slider>`: a vertical `<input type="range">` that fires `value-input` and `value-change`. |
+| `WaSliderDetail` | type |  | `detail` of `<wa-slider>`'s `value-input` and `value-change` events. |
+| `WaSliderLike` | type |  | The part of `<wa-slider>` a range column uses. |
+| `WaRangeSpec` | type |  | What a menu's range column shows. |
+| `WaRangeColumn` | type |  | The column element a range menu shows. |
+| `defineSliderElement` | function | defineSliderElement(): void | Defines `<wa-slider>` unless the page defined it first. |
+| `createRangeColumn` | function | createRangeColumn(): WaRangeColumn | Builds the range column once. |
+| `syncRangeColumn` | function | syncRangeColumn(col: WaRangeColumn, spec: WaRangeSpec): void | Writes the spec into the column. |
+| `wireRangeColumn` | function | wireRangeColumn(col: WaRangeColumn, fire: (type: string, detail: { value: number; }) => void): void | Re-fires the slider's events on the menu. |
 | `WaElement` | class | class WaElement | Base for default UI elements. |
 | `DEFAULT_ELEMENTS` | constant |  | Every tag of the default registry. |
 | `WaButton` | class | class WaButton | The default `<wa-button>`: a plain `<button>` with Beer CSS classes. |
@@ -382,7 +401,7 @@ Every name below is re-exported from `@cuatoi/web-agent-core`. See the [core API
 | `getAgentCursor` | function | getAgentCursor(): AgentCursor | Returns the cursor overlay, creating it on first call. |
 | `PANEL_COMPOSER_CSS` | constant |  | The composer's own rules: the input area, the slash menu and the queued-message list. |
 | `ChatPanelComposer` | class | class ChatPanelComposer | The composer: the "/" command menu, the key handling that drives it, the send path and the queued-message list. |
-| `ChatPanelContextMenu` | class | class ChatPanelContextMenu | The context menu of composer buttons: opens on right-click, Menu key, Shift+F10, or a 500 ms long press using the shared `<wa-menu>`. |
+| `ChatPanelContextMenu` | class | class ChatPanelContextMenu | The context menu of composer buttons: opens on right-click, Menu key, Shift+F10, a 500 ms long press, or a 300 ms rest of the mouse on a button with a range, using the shared `<wa-menu>`. The wheel over the button or the menu changes the range. |
 | `ChatPanelElements` | class | class ChatPanelElements | The panel-level plumbing every render depends on: the registry stylesheet and the slash menu (both plain elements, kept across renders), plus the attachment-provider and composer state that keeps the template-bound `<wa-*>` widgets correct. |
 | `ChatPanelFields` | class | class ChatPanelFields | Every instance field of `AgentChatPanel`, moved verbatim out of chat-panel.ts and kept in its original declaration order, so field initialisers still run in exactly the order they used to. |
 | `ChatPanelHistory` | class | class ChatPanelHistory | The session-history dropdown: its open/close lifecycle, the panel element it builds imperatively, and the row actions. |

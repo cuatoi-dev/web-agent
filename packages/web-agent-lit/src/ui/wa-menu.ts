@@ -1,4 +1,6 @@
 import { iconNode } from "./icon-svgs.js";
+import { createRangeColumn, syncRangeColumn, wireRangeColumn } from "./wa-range-column.js";
+import type { WaRangeColumn, WaRangeSpec } from "./types.js";
 import { WaElement } from "./wa-element-base.js";
 import type { WaMenuItem } from "./types.js";
 
@@ -10,6 +12,30 @@ export class WaMenu extends WaElement {
 
   /** Opening moves the focus to the checked row, or to the first one. */
   focusOnOpen = false;
+  /** True while the menu is open without taking the focus (opened by hover). */
+  passive = false;
+  private _range: WaRangeSpec | null = null;
+  private _column: WaRangeColumn | null = null;
+
+  /** A range column beside the rows. Null removes it. */
+  get range(): WaRangeSpec | null { return this._range; }
+  set range(v: WaRangeSpec | null) {
+    this._range = v;
+    if (v !== null) {
+      if (!this._column) {
+        this._column = createRangeColumn();
+        wireRangeColumn(this._column, (type, detail) => this.fire(type, detail));
+      }
+      syncRangeColumn(this._column, v);
+      if (this._list && this._column.el.parentElement !== this._inner) {
+        this._inner!.insertBefore(this._column.el, this._inner!.firstChild);
+      }
+    } else if (this._column) {
+      this._column.el.remove();
+    }
+    this.syncRangeRows();
+    if (this._inner) this.sync();
+  }
 
   get open(): boolean { return this._open; }
   set open(v: boolean) {
@@ -25,6 +51,7 @@ export class WaMenu extends WaElement {
   set items(v: WaMenuItem[]) {
     if (v === this._items) return;
     this._items = v;
+    this.syncRangeRows();
     if (!this._list) return;
     this.renderItems();
     if (!this._open) return;
@@ -56,11 +83,29 @@ export class WaMenu extends WaElement {
     list.style.margin = "0";
     list.style.padding = "0";
     menuEl.append(list);
+    if (this._column) menuEl.insertBefore(this._column.el, list);
     this._list = list;
     this.renderItems();
     return menuEl;
   }
-  protected sync(): void { this._inner!.style.display = this._open ? "block" : "none"; }
+  protected sync(): void {
+    this.styleRange();
+    this._inner!.style.display = this._open ? (this._range ? "flex" : "block") : "none";
+  }
+
+  /** The separator line between the column and the rows shows only when both are there. */
+  private syncRangeRows(): void {
+    this.toggleAttribute("data-range", this._range !== null);
+    this.toggleAttribute("data-range-rows", this._range !== null && this._items.length > 0);
+  }
+
+  /** The range column sits beside the rows with no gap: the container gives up its own padding. */
+  private styleRange(): void {
+    if (!this._inner) return;
+    this._inner.style.padding = this._range ? "0" : "4px 0";
+    this._inner.style.minWidth = this._range ? "0" : "120px";
+    this.toggleAttribute("data-range-rows", this._range !== null && this._items.length > 0);
+  }
 
   private buttons(): HTMLButtonElement[] {
     return Array.from(this._list?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);

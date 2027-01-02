@@ -61,7 +61,7 @@ export type {
   SessionStartPayload,
 } from "./hooks/types.js";
 export { toHookArray } from "./hooks/run-hooks.js";
-export type { AttachmentProvider, AttachmentProviderView, AttachmentChip, ComposerApi } from "./attachments/types.js";
+export type { AttachmentProvider, AttachmentProviderView, AttachmentChip, ComposerApi, ContextRange } from "./attachments/types.js";
 export {
   ATTACHMENT_CHIPS_KEY,
   attachmentChipsMeta,

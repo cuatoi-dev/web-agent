@@ -166,6 +166,108 @@ export const REGISTRY_STYLES = `
   cursor: not-allowed;
 }
 
+/* The range column of the context menu: the value above the slider, the icon below.
+   Tokens: the accent (--wa-action-color-info) and --wa-label-color both measure 3:1 or
+   more against --wa-dropdown-background-color in all three themes (4.19/4.18/4.57 and
+   8.55/6.22/5.56). */
+.wa-attach-range {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-padding-s, 4px);
+  padding: var(--wa-padding-m, 8px) 0;
+  inline-size: 52px;
+  block-size: 132px;
+  box-sizing: border-box;
+  flex: none;
+}
+wa-menu[data-range-rows] .wa-attach-range {
+  border-inline-end: 1px solid var(--wa-dropdown-border-color, #ccc);
+}
+/* The rows of the default menu sit centred beside the column when they are shorter. */
+wa-menu[data-range-rows] ul {
+  align-self: center;
+}
+.wa-range-value {
+  color: var(--wa-dropdown-item-text-color, #000000);
+  font-family: var(--wa-font-family, sans-serif);
+  font-size: var(--wa-font-size-s, 12px);
+  line-height: 1;
+  white-space: nowrap;
+}
+.wa-range-icon {
+  font-size: var(--wa-icon-size-m, 20px);
+  color: var(--wa-dropdown-item-text-color, #000000);
+}
+wa-slider {
+  display: flex;
+  flex: 1 1 92px;
+  min-height: 64px;
+  width: 20px;
+}
+.wa-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  /* Vertical writing mode: inline-size is the height here, so width and height
+     stay physical. The host sizes this input to the height of the column. */
+  width: 20px;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.wa-slider:focus-visible {
+  outline: 2px solid var(--wa-outline-color, #1a73e8);
+  outline-offset: 2px;
+}
+.wa-slider:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.wa-slider::-webkit-slider-runnable-track {
+  width: 4px;
+  height: 100%;
+  border-radius: var(--wa-border-radius-m, 4px);
+  background: linear-gradient(
+    to top,
+    var(--wa-action-color-info, #1a73e8) 0 var(--web-agent-slider-pct, 0%),
+    var(--wa-label-color, #5f6368) var(--web-agent-slider-pct, 0%) 100%
+  );
+}
+.wa-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--wa-action-color-info, #1a73e8);
+  margin-left: -5px;
+}
+.wa-slider::-moz-range-track {
+  width: 4px;
+  height: 100%;
+  border-radius: var(--wa-border-radius-m, 4px);
+  background: var(--wa-label-color, #5f6368);
+}
+.wa-slider::-moz-range-progress {
+  width: 4px;
+  border-radius: var(--wa-border-radius-m, 4px);
+  background: var(--wa-action-color-info, #1a73e8);
+}
+.wa-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--wa-action-color-info, #1a73e8);
+}
+
 .wa-checkbox-label {
   display: inline-flex;
   align-items: center;

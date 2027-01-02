@@ -34,15 +34,13 @@ function setup(
   };
   const voice = createAgentVoice({ kokoro: false, ...options }, {
     getSynthesis: () => (over.noEngine ? null : synthesis),
-    createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
+    createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, volume: 1, onend: null, onerror: null }),
     documentLang: () => over.documentLang ?? "en-US",
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "http://localhost/",
     readManifest: () => ({ stt: [], tts: [], vadFile: null, runtimes: {} }),
-    player: () => {
-      throw new Error("the player is not used by the system voice");
-    },
+    player: () => ({ play: () => Promise.resolve({ kind: "end" as const }), setVolume: () => undefined }),
   });
   const ctx = (sessionId?: string, signal = new AbortController().signal): ToolContext =>
     ({ app: {}, signal, sessionId });

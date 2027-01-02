@@ -107,6 +107,26 @@ a choice in this chat, nothing is added.
 Set `languagePrompt` to a string to replace the text, or to `""` to switch it
 off.
 
+## Volume
+
+The speaker's menu shows a vertical slider from 0 to 100 %, in steps of 5. The
+percent is above the slider and a loudspeaker icon is below it. The menu opens on
+right-click, the Menu key or a long press. It also opens when the mouse rests on the
+speaker for 300 ms.
+
+- Drag the slider, or turn the mouse wheel over the button or the menu. One notch of
+  a mouse wheel (100 px) is one step. A touchpad adds up small movements. Wheel up is
+  louder.
+- With the keyboard, use the arrow keys on the slider.
+- 0 % is silent. The voice stays on and its icon does not change.
+- The value belongs to the chat. It is saved in the chat's preferences under
+  `preferences["voice.volume"]`: at the end of a drag, on each key press, and 300 ms
+  after the last wheel step. A new chat starts with the `volume` option.
+- The loudness is `(volume / 100)^2`, so 50 % is 12 dB less than 100 %.
+- A voice model changes its sentence at once. The system voice reads the volume for
+  each new sentence, because a browser cannot change a sentence that is speaking.
+- While Live runs, the menu shows only the volume. The languages are locked.
+
 ## Options
 
 | Option | Default | Meaning |
@@ -125,6 +145,7 @@ off.
 | `voice` | none | Exact system voice name. An unknown name logs one warning and falls back to the language. |
 | `rate` | `1` | Speech rate for every utterance. Also the speed of the Kitten and Kokoro voices. |
 | `pitch` | `1` | Speech pitch for every utterance of the system voice. |
+| `volume` | `100` | Loudness of a new chat, 0 to 100. The user's choice on the speaker wins. |
 | `maxChars` | `500` | Longest text the `say` tool speaks, in characters. |
 | `sentenceTimeoutMs` | `15000` | Base limit for one sentence of the system voice. The limit grows by 150 ms per character, divided by `rate`. |
 | `labels` | English strings | Replaces any of the button strings. |
@@ -375,6 +396,6 @@ Check the licence before you give the app to others. See `NOTICE` in the package
 - `pocketRuntime()`, from `@cuatoi/web-agent-whisper/pocket`, returns the Pocket Voices `VoiceRuntime` (Vietnamese and Chinese) for the `runtimes` option.
 - `kokoroRuntime()`, from `@cuatoi/web-agent-whisper/kokoro`, returns the Kokoro `VoiceRuntime` for the `runtimes` option.
 - `VoiceRuntime`, `VoiceEngine`, `VoiceModel` and `VoiceContext` describe a voice engine.
-- `AgentVoiceLabels` describes the button strings.
+- `AgentVoiceLabels` describes the button strings, including `volume`, the name of the volume slider.
 - `AgentVoiceErrorInfo` is the object that `onError` receives.
 - `AgentVoiceErrorCode` is `"speech-failed"`, `"timeout"`, or `"voice-load"`.

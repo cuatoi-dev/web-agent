@@ -15,6 +15,8 @@ import { createVoiceSelector } from "./voice-select.js";
 import { createSystemVoice } from "./voice-system.js";
 import type { VoiceRecord } from "./voice.types.js";
 import { createVoiceCache } from "./voice-voices.js";
+import { createVoiceVolume, volumeValue } from "./voice-volume.js";
+import { gainOf } from "./audio-player.js";
 import { hiddenLanguagePrompt, preferredLanguageText } from "./voice-prompt.js";
 import { createVoiceState } from "./voice-state.js";
 
@@ -27,8 +29,14 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   const pitch = options.pitch ?? 1;
   const maxChars = options.maxChars ?? 500;
   const sentenceTimeoutMs = options.sentenceTimeoutMs ?? 15000;
+  const defaultVolume = volumeValue(options.volume, 100);
 
   const state = createVoiceState(defaultOn);
+  const volume = createVoiceVolume(defaultVolume);
+  /** Gives the page player the loudness of the active chat. */
+  function applyVolume(): void {
+    deps.player().setVolume(volume.current());
+  }
   const listeners = new Set<() => void>();
   let activeSpeaker: ActiveSpeaker | null = null;
   // A load asked for by the user (or Live) before models.json was read. Opening a chat never sets this.
@@ -117,6 +125,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     ...(options.voice === undefined ? {} : { voice: options.voice }),
     language: systemLanguage,
     isOn,
+    volume: () => gainOf(volume.current()),
     ...(options.onError === undefined ? {} : { onError: options.onError }),
     onChange: notify,
   });
@@ -124,7 +133,11 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
   const voices = createVoiceCache({
     context: (m) => selector.contextOf(m),
     runtimeOf: (m) => selector.runtimeOf(m),
-    player: () => deps.player(),
+    player: () => {
+      const p = deps.player();
+      p.setVolume(volume.current()); // also for a context made at this first play
+      return p;
+    },
     setTimeout: (fn, ms) => deps.setTimeout(fn, ms),
     clearTimeout: (id) => deps.clearTimeout(id),
     rate,
@@ -287,6 +300,21 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
       if (live) return;
       chooseLanguage(id);
     },
+    contextRange() {
+      return {
+        label: labels.volume,
+        icon: "volume_up",
+        value: volume.current(),
+        min: 0,
+        max: 100,
+        step: 5,
+        format: (v: number) => `${Math.round(v)} %`,
+        set(value, done) {
+          volume.set(value, done);
+          applyVolume();
+        },
+      };
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -296,6 +324,7 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
     attachPreferences(prefs) {
       state.attach(prefs);
       selector.attach(prefs);
+      volume.attach(prefs);
     },
     // Opening a chat loads nothing, also when its voice is on. `say`, a press that turns
     // the voice on, and Live start the load.
@@ -304,6 +333,8 @@ export function createAgentVoice(options: AgentVoiceOptions, deps: AgentVoiceDep
       if (activeSpeaker && activeSpeaker.sessionId !== sessionId) activeSpeaker.stop("dispose");
       loadPending = false;
       state.open(sessionId);
+      volume.open(sessionId);
+      applyVolume();
       notify();
     },
     // Closing the session stops a sentence that is speaking and settles its `say` call as

@@ -36,10 +36,12 @@ export { Component } from "./ui/component.js";
 export { html, svg, render, nothing } from "./ui/template.js";
 
 export { defineUiElements } from "./ui/registry.js";
+export { WaSlider, defineSliderElement } from "./ui/wa-slider.js";
+export { createRangeColumn, syncRangeColumn, wireRangeColumn } from "./ui/wa-range-column.js";
 export { iconNode } from "./ui/icon-svgs.js";
 export type {
   WaButtonVariant, WaMenuItem, WaSelectDetail, WaCheckedChangeDetail,
-  WaValueInputDetail, WaElementEntry,
+  WaValueInputDetail, WaSliderDetail, WaSliderLike, WaRangeColumn, WaRangeSpec, WaElementEntry,
 } from "./ui/types.js";
 export { styles } from "./ui/styles.js";
 

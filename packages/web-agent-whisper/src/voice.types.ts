@@ -133,6 +133,8 @@ export interface SystemVoiceDeps {
   /** The language the system voice speaks when no voice model is chosen. */
   language: () => string;
   isOn(sessionId: string): boolean;
+  /** Loudness of the system voice, 0 to 1, read for each sentence. */
+  volume: () => number;
   onError?: (info: AgentVoiceErrorInfo) => void;
   onChange(): void;
 }
@@ -162,4 +164,16 @@ export interface SayDeps {
   liveReminder(): boolean;
   setTimeout?(fn: () => void, ms: number): ReturnType<typeof setTimeout>;
   clearTimeout?(id: ReturnType<typeof setTimeout>): void;
+}
+
+/** The volume of each chat: in memory per chat, saved in the session preferences
+ *  when the user ends the change. Mirrors `createVoiceState`. */
+export interface VoiceVolume {
+  active(): string;
+  /** The loudness of the active chat, 0-100. */
+  current(): number;
+  /** Applies `value` in the active chat now. `done` true saves it. */
+  set(value: number, done: boolean): void;
+  attach(prefs: SessionPreferences): void;
+  open(sessionId: string): void;
 }

@@ -63,7 +63,7 @@ function setup(over: { hang?: boolean } = {}) {
   const cache = createVoiceCache({
     context: () => CTX,
     runtimeOf: () => runtime,
-    player: () => ({ play: () => Promise.resolve({ kind: "end" as const }) }),
+    player: () => ({ play: () => Promise.resolve({ kind: "end" as const }), setVolume: () => undefined }),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     rate: 1,

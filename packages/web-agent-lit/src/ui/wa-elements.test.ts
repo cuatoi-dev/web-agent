@@ -3,6 +3,7 @@ import { ICON_SVGS, iconNode } from "./icon-svgs.js";
 import { defineUiElements } from "./registry.js";
 import { WaButton, WaIconButton, WaIcon, WaCheckbox, WaProgress, WaWorkingDots } from "./wa-elements.js";
 import { WaMenu } from "./wa-menu.js";
+import { WaSlider } from "./wa-slider.js";
 import { WaTextInput, WaTextArea } from "./wa-text-fields.js";
 
 defineUiElements();
@@ -15,7 +16,7 @@ const mount = <T extends HTMLElement>(tag: string): T => {
 
 describe("default UI elements", () => {
   it("defines every tag in the contract", () => {
-    for (const tag of ["wa-button", "wa-icon-button", "wa-icon", "wa-checkbox", "wa-menu", "wa-text-input", "wa-text-area", "wa-progress", "wa-working-dots"]) {
+    for (const tag of ["wa-button", "wa-icon-button", "wa-icon", "wa-checkbox", "wa-menu", "wa-slider", "wa-text-input", "wa-text-area", "wa-progress", "wa-working-dots"]) {
       expect(customElements.get(tag)).toBeDefined();
     }
     expect(() => defineUiElements()).not.toThrow();
@@ -249,6 +250,24 @@ describe("default UI elements", () => {
     const button = el.querySelector<HTMLButtonElement>("[role=menuitem]")!;
     expect(button.classList.contains("wa-menu-item")).toBe(true);
     expect(button.style.background).toBe("");
+  });
+  it("wa-slider is a vertical range input that fires value-input while changing and value-change at the end", () => {
+    const el = mount<WaSlider>("wa-slider");
+    el.label = "Volume"; el.min = 0; el.max = 100; el.step = 5; el.value = 80;
+    const input = el.querySelector("input")!;
+    expect([input.type, input.getAttribute("aria-orientation"), input.getAttribute("aria-label")]).toEqual(["range", "vertical", "Volume"]);
+    expect([input.min, input.max, input.step, input.value]).toEqual(["0", "100", "5", "80"]);
+    expect(input.style.getPropertyValue("--web-agent-slider-pct")).toBe("80%");
+    const events: Array<[string, number]> = [];
+    el.addEventListener("value-input", (e) => events.push(["input", (e as CustomEvent<{ value: number }>).detail.value]));
+    el.addEventListener("value-change", (e) => events.push(["change", (e as CustomEvent<{ value: number }>).detail.value]));
+    input.value = "45";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(events).toEqual([["input", 45], ["change", 45]]);
+    expect(el.value).toBe(45);
+    el.value = 0;
+    expect(input.style.getPropertyValue("--web-agent-slider-pct")).toBe("0%");
   });
   it("wa-text-input applies type, min, max and fires value-input", () => {
     const el = document.createElement("wa-text-input") as WaTextInput;

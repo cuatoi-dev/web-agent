@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAudioPlayer, RESUME_LIMIT_MS } from "./audio-player.js";
+import { createAudioPlayer, GAIN_RAMP_S, gainOf, RESUME_LIMIT_MS } from "./audio-player.js";
 import { FakeAudioContext, flush } from "./kokoro-fakes.test-helpers.js";
 import type { StopReason } from "./kokoro.types.js";
 
@@ -63,5 +63,38 @@ describe("createAudioPlayer", () => {
     const { ctx, p } = player();
     await expect(p.play(new Float32Array(0), 24000, never)).resolves.toEqual({ kind: "end" });
     expect(ctx.sources).toHaveLength(0);
+  });
+  it("P6 one GainNode sits between every sound and the loudspeaker, made once per context", async () => {
+    const { ctx, p } = player();
+    p.setVolume(50);
+    const a = p.play(new Float32Array([0.1]), 24000, never);
+    await flush();
+    expect(ctx.gains).toHaveLength(1);
+    expect(ctx.gains[0].connected).toBe(ctx.destination);
+    expect(ctx.gains[0].gain.value).toBe(0.25); // made at the loudness in force
+    ctx.sources[0].end();
+    await expect(a).resolves.toEqual({ kind: "end" });
+    const b = p.play(new Float32Array([0.1]), 24000, never);
+    await flush();
+    expect(ctx.gains).toHaveLength(1); // the same gain for the second sound
+    expect(ctx.sources[1].connected).toEqual([ctx.gains[0]]);
+    ctx.sources[1].end();
+    await expect(b).resolves.toEqual({ kind: "end" });
+  });
+  it("P7 setVolume ramps the gain of the playing sound: 50 % is -12 dB and 0 % is silence", async () => {
+    const { ctx, p } = player();
+    const a = p.play(new Float32Array([0.1]), 24000, never);
+    await flush();
+    p.setVolume(50);
+    expect(ctx.gains[0].gain.setTargetAtTime).toHaveBeenLastCalledWith(0.25, 0, GAIN_RAMP_S);
+    p.setVolume(0);
+    expect(ctx.gains[0].gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, GAIN_RAMP_S);
+    p.setVolume(100);
+    expect(ctx.gains[0].gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, GAIN_RAMP_S);
+    ctx.sources[0].end();
+    await expect(a).resolves.toEqual({ kind: "end" });
+  });
+  it("P8 gainOf squares the volume: 50 % is 0.25, 100 % is 1, out-of-range values are clamped", () => {
+    expect([gainOf(100), gainOf(50), gainOf(0), gainOf(150), gainOf(-5)]).toEqual([1, 0.25, 0, 1, 0]);
   });
 });

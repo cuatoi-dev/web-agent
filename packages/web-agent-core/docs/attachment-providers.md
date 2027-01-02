@@ -158,6 +158,44 @@ export const unitsButton: AttachmentProvider = {
   [Session backend](./session-backend.md).
 - A value set before the first chat is ready goes into that chat.
 
+## Add a range
+
+`contextRange()` shows a narrow column beside the entries of the context menu: a
+label, a number, a vertical slider and an icon. The user drags the slider or turns
+the mouse wheel over the button or the menu. A button with a range also opens its
+menu when the mouse rests on it for 300 ms. With no entries, the menu shows only the
+column.
+
+```ts
+let level = 80;
+const volumeButton: AttachmentProvider = {
+  id: "volume",
+  icon: "volume_up",
+  label: "Volume",
+  contextRange: () => ({
+    label: "Volume",
+    icon: "volume_up",
+    value: level,
+    min: 0,
+    max: 100,
+    step: 5,
+    format: (v) => `${v} %`,
+    set: (v, done) => {
+      level = v;
+      if (done) prefs?.set("volume.level", v);
+    },
+  }),
+  pick: () => {},
+  hasPending: () => false,
+  onUserPrompt: () => undefined,
+};
+```
+
+- `set(value, done)` runs at once for every step. `done` is `true` when the user ends
+  the drag, presses a key, or 300 ms after the last wheel step: save the value then.
+- The column shows `format(value)`, else the rounded value, and the icon named by
+  `icon` below the slider.
+
 ## Members
 
 `id`, `label`, `icon`, `pick()`, `hasPending()` and `onUserPrompt` are required. The
@@ -169,6 +207,7 @@ others are optional.
 | `choices()` | Opens a menu instead. The chosen entry's `id` goes to `pick()`. |
 | `contextChoices()` | The entries of the context menu. Each has `id` and `label`, and can have `badge` and `checked`. |
 | `pickContext(id)` | Runs when the user chooses an entry of the context menu |
+| `contextRange()` | A range shown as a column beside the context menu entries, with or without entries. It also makes the button open its menu on hover. |
 | `attachPreferences(prefs)` | Receives the preferences of the active chat, once, before the first `onSessionChange` |
 | `hasPending()` | `true` while there is data for the next message |
 | `onUserPrompt` | Adds that data to the message, then clears it |

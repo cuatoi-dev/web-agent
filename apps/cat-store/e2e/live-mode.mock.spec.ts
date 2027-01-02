@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from './fixtures';
-import { openPanel, submitComposer } from './helpers';
+import { ARTIFACTS_DIR, openPanel, submitComposer } from './helpers';
 import { installFakeSpeech } from './fake-speech';
 import { routeModelsJson } from './models-json-route';
 import {
@@ -20,6 +20,7 @@ const SLOT = 'agent-chat-panel .wa-dictation-slot[data-attachment-slot="whisper-
 const SPEAKER = 'agent-chat-panel .composer-controls wa-icon-button[data-attachment-provider="agent-voice"]';
 const MIC_BTN = 'agent-chat-panel .composer-controls wa-icon-button[data-attachment-provider="whisper-dictation"] > md-icon-button';
 const MENU_ROWS = 'agent-chat-panel .wa-attach-menu md-menu-item:visible';
+const RANGE = 'agent-chat-panel .wa-attach-menu .wa-attach-range';
 const QUEUE_ROW = 'agent-chat-panel .wa-queue-item .wa-queue-text';
 const USER_BUBBLE = 'agent-message-view .user .content';
 const ASSISTANT_BUBBLE = 'agent-message-view .assistant .content';
@@ -205,8 +206,13 @@ test('4. stop paths end the microphone track and restore the speaker', async ({ 
   await live.click();
   await expect(live).toHaveAttribute('data-state', LOADED, { timeout: 90_000 });
   await expect(speaker).toHaveAttribute('title', 'Turn off agent voice');
+  // During Live the speaker's menu opens with the volume column only: no language rows.
   await speaker.click({ button: 'right' });
   await expect(page.locator(MENU_ROWS)).toHaveCount(0);
+  await expect(page.locator(RANGE)).toBeVisible();
+  fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(ARTIFACTS_DIR, 'speaker-volume-live-only.png') });
+  await page.keyboard.press('Escape');
   await live.click();
   await expect(live).toHaveAttribute('data-state', 'off');
   await allEnded();

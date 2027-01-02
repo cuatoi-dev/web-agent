@@ -37,22 +37,35 @@ export class FakeSource {
   onended: (() => void) | null = null;
   started = false;
   stopped = false;
-  connect(): void {}
+  connected: unknown[] = [];
+  connect(destination?: unknown): void { this.connected.push(destination); }
   start(): void { this.started = true; }
   stop(): void { this.stopped = true; }
   /** The sound reached its end. */
   end(): void { this.onended?.(); }
 }
 
+export class FakeGain {
+  gain = {
+    value: 1,
+    setTargetAtTime: vi.fn((target: number) => { this.gain.value = target; }),
+  };
+  connected: unknown = null;
+  connect(destination: unknown): void { this.connected = destination; }
+}
+
 export class FakeAudioContext {
   state = "running";
   destination = {};
+  currentTime = 0;
+  gains: FakeGain[] = [];
   sources: FakeSource[] = [];
   /** Set to a never-settling promise for a blocked context. */
   resumeWith: Promise<void> | null = null;
   resume = vi.fn((): Promise<void> => this.resumeWith ?? Promise.resolve().then(() => { this.state = "running"; }));
   createBuffer(_channels: number, length: number, sampleRate: number): FakeBuffer { return new FakeBuffer(length, sampleRate); }
   createBufferSource(): FakeSource { const s = new FakeSource(); this.sources.push(s); return s; }
+  createGain(): FakeGain { const g = new FakeGain(); this.gains.push(g); return g; }
 }
 
 export class FakeCache implements CacheLike {

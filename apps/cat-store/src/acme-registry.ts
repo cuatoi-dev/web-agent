@@ -106,6 +106,22 @@ export const ACME_PANEL_MD_STYLES = `
       --md-menu-item-label-text-color: var(--wa-label-color, #888888);
       --md-menu-item-disabled-opacity: 1;
     }
+    /* The volume column of the speaker menu. It is slotted into Material's menu
+       surface, so absolute placement takes the surface itself as its containing
+       block: the start edge of the surface, its full height. The rows move right
+       by the column width so they clear it. A menu with no rows takes its height
+       from the column itself. */
+    agent-chat-panel wa-menu.wa-attach-menu[data-range] md-menu-item {
+      --md-menu-item-leading-space: 64px;
+    }
+    agent-chat-panel wa-menu.wa-attach-menu[data-range-rows] .wa-attach-range {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: 52px;
+      block-size: auto;
+      z-index: 1;
+    }
     /* Empty-session prompt suggestions. AcmeButton renders an
        md-outlined-button; outer CSS cannot reach into Material's shadow DOM,
        so shape and colours use Material's supported custom properties and

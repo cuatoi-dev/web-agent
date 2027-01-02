@@ -125,13 +125,24 @@ export interface AudioSourceLike {
   stop(): void;
 }
 
+/** The part of a GainNode the player uses — a fake in unit tests. */
+export interface GainLike {
+  readonly gain: {
+    value: number;
+    setTargetAtTime(target: number, startTime: number, timeConstant: number): void;
+  };
+  connect(destination: unknown): void;
+}
+
 /** The part of an AudioContext the player uses — a fake in unit tests. */
 export interface AudioContextLike {
   readonly state: string;
   readonly destination: unknown;
+  readonly currentTime: number;
   resume(): Promise<void>;
   createBuffer(numberOfChannels: number, length: number, sampleRate: number): AudioBufferLike;
   createBufferSource(): AudioSourceLike;
+  createGain(): GainLike;
 }
 
 export type PlayOutcome = { kind: "end" } | { kind: "stop"; reason: StopReason } | { kind: "blocked" };
@@ -145,6 +156,8 @@ export type PlayStart =
 export interface AudioPlayer {
   /** Plays mono samples until their end, or until `stopped` resolves. */
   play(samples: Float32Array, sampleRate: number, stopped: Promise<StopReason>): Promise<PlayOutcome>;
+  /** Sets the loudness, 0-100, for this and every later `play`, also while a sound plays. */
+  setVolume(percent: number): void;
 }
 
 /** What the player needs — fakes in unit tests. */

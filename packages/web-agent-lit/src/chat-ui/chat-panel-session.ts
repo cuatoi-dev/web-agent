@@ -110,7 +110,9 @@ export abstract class ChatPanelSession extends ChatPanelContextMenu {
     if (!oldState || oldState.activeSessionId !== s.activeSessionId) {
       this._forceScrollToBottom = true;
       this._atBottom = true;                 // the new session opens at its bottom
-      if (this._attachMenuHost !== null) this._closeAttachMenu(); // its rows describe the old chat
+      // Its rows describe the old chat. Nothing is saved: the provider may already be on the new chat.
+      this._attachRangeDirty = false;
+      if (this._attachMenuFor !== null) this._closeAttachMenu();
       const newMeta = s.sessions.find(x => x.id === s.activeSessionId);
       this._manualTitle = newMeta?.titleManual ?? false;
       const turnCount = s.messages ? s.messages.filter(m => m.role === "assistant").length : 0;

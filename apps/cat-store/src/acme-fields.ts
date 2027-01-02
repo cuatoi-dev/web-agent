@@ -4,6 +4,8 @@ import "@material/web/textfield/outlined-text-field.js";
 import { AcmeElement } from "./acme-element-base";
 import { iconNode } from "./acme-icon-svgs";
 import type { WaMenuItem } from "@cuatoi/web-agent-lit";
+import { createRangeColumn, syncRangeColumn, wireRangeColumn } from "@cuatoi/web-agent-lit/ui/wa-range-column";
+import type { WaRangeColumn, WaRangeSpec } from "@cuatoi/web-agent-lit";
 import type { MaterialField, MdMenuInternal, MdMenuItemInternal } from "./acme-fields.types";
 
 /** Newline count plus one — the number of lines the text occupies when it
@@ -21,6 +23,8 @@ export class AcmeMenu extends AcmeElement {
   private _open = false;
   private _items: WaMenuItem[] = [];
   private _attached = false;
+  private _range: WaRangeSpec | null = null;
+  private _column: WaRangeColumn | null = null;
   get open() { return this._open; }
   set open(v: boolean) {
     this._open = !!v;
@@ -29,10 +33,47 @@ export class AcmeMenu extends AcmeElement {
   }
   /** Opening moves the focus to the checked row, or to the first one. */
   focusOnOpen = false;
+  /** True while the menu is open without taking the focus (opened by hover). */
+  passive = false;
+  /** A range column beside the rows. Null removes it. */
+  get range() { return this._range; }
+  set range(v: WaRangeSpec | null) {
+    this._range = v;
+    if (v !== null) {
+      if (!this._column) {
+        this._column = createRangeColumn();
+        wireRangeColumn(this._column, (type, detail) => this.fire(type, detail));
+        // md-menu calls preventDefault() on every arrow key that reaches it while it has rows,
+        // which would stop the slider's own step. Escape does not depend on this: it is read on the document.
+        this._column.el.addEventListener("keydown", (e) => e.stopPropagation());
+      }
+      syncRangeColumn(this._column, v);
+      if (this._inner && this._column.el.parentElement !== this._inner) {
+        this._inner.insertBefore(this._column.el, this._inner.firstChild);
+      }
+    } else if (this._column) {
+      this._column.el.remove();
+    }
+    this.toggleAttribute("data-range", v !== null);
+    this.toggleAttribute("data-range-rows", v !== null && this._items.length > 0);
+    this.styleRange();
+    if (this._inner) this.sync();
+  }
+  /** A menu that shows only the column has no Material minimum width and no item padding. */
+  private styleRange(): void {
+    const md = this._inner;
+    if (!md) return;
+    const only = this._range !== null && this._items.length === 0;
+    md.style.minWidth = only ? "0" : "";
+    md.style.setProperty("--md-menu-top-space", only ? "0px" : "");
+    md.style.setProperty("--md-menu-bottom-space", only ? "0px" : "");
+  }
   get items() { return this._items; }
   set items(v: WaMenuItem[]) {
     if (v === this._items) return;
     this._items = v;
+    this.toggleAttribute("data-range-rows", this._range !== null && this._items.length > 0);
+    this.styleRange();
     if (!this._inner) return;
     this.renderItems();
     if (!this._open) return;
@@ -78,15 +119,18 @@ export class AcmeMenu extends AcmeElement {
       const anchor = this.anchor();
       if (anchor) md.anchorElement = anchor;
       // A context menu is usable at once, and the panel returns the focus itself.
-      md.quick = this.focusOnOpen;
-      md.skipRestoreFocus = this.focusOnOpen;
-      md.defaultFocus = this.focusOnOpen ? "none" : "first-item";
+      // A passive menu (opened by hover) takes no focus and gives none back.
+      const noFocus = this.focusOnOpen || this.passive;
+      md.quick = noFocus;
+      md.skipRestoreFocus = noFocus;
+      md.defaultFocus = noFocus ? "none" : "first-item";
     }
     md.open = this._open;
   }
   private focusChoice(): void {
     if (!this.focusOnOpen || !this._open) return;
-    const rows = Array.from(this._inner!.children) as MdMenuItemInternal[];
+    // The range column is a child too: rows are the md-menu-item children only.
+    const rows = (Array.from(this._inner!.children) as MdMenuItemInternal[]).filter((row) => row.hasAttribute("md-menu-item"));
     const target = rows.find((row, i) => !row.disabled && this._items[i].checked) ?? rows.find((row) => !row.disabled);
     if (!target) return;
     // md-menu moves with the arrow keys from the row that has tabIndex 0.
@@ -149,6 +193,7 @@ export class AcmeMenu extends AcmeElement {
       return mi;
     });
     this._inner!.replaceChildren(...items);
+    if (this._column) this._inner!.insertBefore(this._column.el, this._inner!.firstChild);
   }
   private attach(): void {
     if (this._attached) return;

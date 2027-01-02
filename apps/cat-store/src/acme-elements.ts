@@ -6,6 +6,7 @@ import "@material/web/progress/linear-progress.js";
 import { AcmeElement } from "./acme-element-base";
 import { iconNode } from "./acme-icon-svgs";
 import { AcmeMenu, AcmeTextInput, AcmeTextArea } from "./acme-fields";
+import { WaSlider } from "@cuatoi/web-agent-lit/ui/wa-slider";
 import type { WaButtonVariant, WaElementEntry } from "@cuatoi/web-agent-lit";
 
 /** Removes the `<md-ripple>` a Material button or checkbox renders into its
@@ -272,4 +273,7 @@ export const ACME_ELEMENTS: readonly WaElementEntry[] = [
   ["wa-menu", AcmeMenu], ["wa-text-input", AcmeTextInput],
   ["wa-text-area", AcmeTextArea], ["wa-progress", AcmeProgress],
   ["wa-working-dots", AcmeWorkingDots],
+  // Material Web 2.4.1 has no vertical slider (md-slider is horizontal only), so
+  // cat-store takes the library's own slider. Its colours come from the theme tokens.
+  ["wa-slider", WaSlider],
 ];

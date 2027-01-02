@@ -1,16 +1,33 @@
-import type { AudioContextLike, AudioPlayer, AudioPlayerDeps, PlayOutcome, PlayStart, StopReason } from "./kokoro.types.js";
+import type { AudioContextLike, AudioPlayer, AudioPlayerDeps, GainLike, PlayOutcome, PlayStart, StopReason } from "./kokoro.types.js";
 
 /** `play` returns "blocked" when the audio context has not started after this long. */
 export const RESUME_LIMIT_MS = 5000;
+/** Time constant of a loudness change: 15 ms reaches the new level in about 70 ms, without a click. */
+export const GAIN_RAMP_S = 0.015;
 
-/** The page-wide player: one AudioContext, made at the first play and kept. */
+/** The loudness for a player: (percent/100)^2, so 50 % is -12 dB. */
+export function gainOf(percent: number): number {
+  const v = Math.min(100, Math.max(0, percent)) / 100;
+  return v * v;
+}
+
+/** The page-wide player: one AudioContext, made at the first play and kept, and one
+ *  GainNode between every sound and the loudspeaker. */
 export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
   let context: AudioContextLike | null | undefined;
+  let gain: GainLike | null = null;
+  let volume = 100;
 
   function started(stopped: Promise<StopReason>): Promise<PlayStart> {
     if (context === undefined) context = deps.createContext();
     const ctx = context;
     if (!ctx) return Promise.resolve({ kind: "context", context: null });
+    if (gain === null) {
+      // A new context starts at the loudness in force now.
+      gain = ctx.createGain();
+      gain.gain.value = gainOf(volume);
+      gain.connect(ctx.destination);
+    }
     if (ctx.state === "running") return Promise.resolve({ kind: "context", context: ctx });
     return new Promise<PlayStart>((resolve) => {
       let done = false;
@@ -40,7 +57,7 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
       buffer.copyToChannel(samples, 0);
       const source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.connect(ctx.destination);
+      source.connect(gain ?? ctx.destination);
       return new Promise<PlayOutcome>((resolve) => {
         let done = false;
         source.onended = () => {
@@ -57,6 +74,16 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
         });
         source.start();
       });
+    },
+    setVolume(percent: number): void {
+      volume = percent;
+      if (!context || !gain) return;
+      const next = gainOf(percent);
+      if (typeof gain.gain.setTargetAtTime === "function") {
+        gain.gain.setTargetAtTime(next, context.currentTime, GAIN_RAMP_S);
+      } else {
+        gain.gain.value = next;
+      }
     },
   };
 }

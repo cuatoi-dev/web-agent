@@ -1,6 +1,6 @@
 import { REGISTRY_STYLES } from "../ui/registry-styles.js";
 import { html } from "../ui/template.js";
-import type { WaSelectDetail } from "../ui/types.js";
+import type { WaMenuItem, WaSelectDetail } from "../ui/types.js";
 import {
   type AttachmentProvider,
   type ComposerApi,
@@ -8,6 +8,8 @@ import {
   imageAttachmentProvider,
 } from "@cuatoi/web-agent-core";
 import { ChatPanelState } from "./chat-panel-state.js";
+
+import type { WaRangeSpec } from "../ui/types.js";
 import { slotShowsContent } from "./prompt-suggestions.js";
 
 /** The panel-level plumbing every render depends on: the registry stylesheet
@@ -132,7 +134,8 @@ export abstract class ChatPanelElements extends ChatPanelState {
       el.id = `${this._attachAnchorPrefix}-${p.id}`;
       el.setAttribute("data-attachment-provider", p.id);
       el.setAttribute("aria-label", label);
-      if (tooltip !== undefined) el.setAttribute("title", tooltip);
+      const title = this._attachMenuFor === p.id ? undefined : tooltip;
+      if (title !== undefined) el.setAttribute("title", title);
       else el.removeAttribute("title");
       if ("disabled" in el) (el as HTMLButtonElement).disabled = disabled;
       else el.toggleAttribute("disabled", disabled);
@@ -143,6 +146,8 @@ export abstract class ChatPanelElements extends ChatPanelState {
       return html`${el}`;
     }
     const icon = v.icon ?? p.icon;
+    // An open menu covers the button: the browser's own tooltip would sit on it.
+    const title = this._attachMenuFor === p.id ? "" : (tooltip ?? "");
     return html`<wa-icon-button
       id=${`${this._attachAnchorPrefix}-${p.id}`}
       data-attachment-provider=${p.id}
@@ -151,7 +156,7 @@ export abstract class ChatPanelElements extends ChatPanelState {
       .icon=${icon}
       .label=${label}
       .disabled=${disabled}
-      title=${tooltip ?? ""}
+      title=${title}
       @press=${() => this._onProviderPress(p)}
     ></wa-icon-button>`;
   }
@@ -164,11 +169,19 @@ export abstract class ChatPanelElements extends ChatPanelState {
       void p.pick();
       return;
     }
-    if (this._attachMenuFor === p.id) {
+    if (this._attachMenuFor === p.id && !this._attachMenuContext) {
       this._closeAttachMenu();
       return;
     }
+    this._saveRange();
+    this._clearHoverWait();
+    this._clearHoverClose();
+    this._clearWheelSettle();
     this._attachMenuFor = p.id;
+    this._attachMenuContext = false;
+    this._attachMenuHover = false;
+    this._attachMenuHost = null;
+    this._attachMenuRange = null;
     this._attachMenuItems = choices.map((c) => ({ id: c.id, label: c.label }));
     this.requestUpdate();
   }
@@ -177,7 +190,7 @@ export abstract class ChatPanelElements extends ChatPanelState {
    *  user's action. */
   protected _onAttachMenuSelect(choiceId: string): void {
     const p = this._resolveProviders().find((x) => x.id === this._attachMenuFor);
-    const isContextMenu = this._attachMenuHost !== null;
+    const isContextMenu = this._attachMenuContext;
     this._closeAttachMenu();
     if (!p) return;
     if (isContextMenu) p.pickContext?.(choiceId);
@@ -185,11 +198,18 @@ export abstract class ChatPanelElements extends ChatPanelState {
   }
 
   protected _closeAttachMenu(): void {
+    this._saveRange();
+    this._clearHoverWait();
+    this._clearHoverClose();
+    this._clearWheelSettle();
     if (this._attachMenuFor === null) return;
     const host = this._attachMenuHost;
     this._attachMenuFor = null;
     this._attachMenuItems = [];
     this._attachMenuHost = null;
+    this._attachMenuContext = false;
+    this._attachMenuHover = false;
+    this._attachMenuRange = null;
     this.requestUpdate();
     if (host) this._focusProviderButton(host);
   }
@@ -209,6 +229,88 @@ export abstract class ChatPanelElements extends ChatPanelState {
     }, 0);
   }
 
+  /** The range column of `p` now, or null. `format` is bound to the object it came from. */
+  protected _rangeSpecOf(p: AttachmentProvider): WaRangeSpec | null {
+    const r = p.contextRange?.();
+    if (!r) return null;
+    return {
+      label: r.label,
+      value: r.value,
+      min: r.min,
+      max: r.max,
+      step: r.step,
+      ...(r.icon ? { icon: r.icon } : {}),
+      ...(r.format ? { format: (v: number) => r.format!(v) } : {}),
+    };
+  }
+
+  /** Applies a range value at once and redraws the column; `done` saves it. */
+  protected _setRangeValue(value: number, done: boolean): void {
+    const range = this._attachMenuRange;
+    const provider = this._resolveProviders().find((x) => x.id === this._attachMenuFor);
+    const r = provider?.contextRange?.();
+    if (!range || !r) return;
+    this._attachRangeDirty = !done;
+    const stepped = Math.min(range.max, Math.max(range.min, Math.round((value - range.min) / range.step) * range.step + range.min));
+    this._attachMenuRange = { ...range, value: stepped };
+    r.set(stepped, done);
+    const menu = this.querySelector<HTMLElement & { range: WaRangeSpec | null }>("wa-menu.wa-attach-menu");
+    if (menu) menu.range = this._attachMenuRange;
+  }
+
+  /** Re-reads the open menu's rows and range after its provider notified a change. */
+  protected _refreshAttachMenu(provider: AttachmentProvider): void {
+    if (this._attachMenuFor !== provider.id) return;
+    const choices = provider.contextChoices?.() ?? [];
+    const rows = choices.map((c) => ({ id: c.id, label: c.label, badge: c.badge, checked: c.checked }));
+    if (rows.length === 0 && provider.contextRange === undefined) {
+      this._closeAttachMenu();
+      return;
+    }
+    if (!sameItems(this._attachMenuItems, rows)) this._attachMenuItems = rows;
+    const range = this._rangeSpecOf(provider);
+    const old = this._attachMenuRange;
+    if (range === null ? old !== null : old === null || old.label !== range.label || old.min !== range.min || old.max !== range.max || old.step !== range.step || old.value !== range.value || old.icon !== range.icon) {
+      this._attachMenuRange = range;
+    }
+    this.requestUpdate();
+  }
+
+  /** Saves a change that was applied but not yet saved, before its menu goes away. */
+  protected _saveRange(): void {
+    if (this._attachRangeDirty && this._attachMenuFor !== null && this._attachMenuRange) {
+      this._setRangeValue(this._attachMenuRange.value, true);
+    }
+    this._attachRangeDirty = false;
+  }
+
+  protected _setWheelSettle(): void {
+    // Only the timer: the part of a wheel movement that is not yet a step stays counted.
+    if (this._wheelSettleTimer !== null) clearTimeout(this._wheelSettleTimer);
+    this._wheelSettleTimer = setTimeout(() => {
+      this._wheelSettleTimer = null;
+      this._wheelAcc = 0;
+      if (this._attachMenuRange && this._attachMenuFor !== null) this._setRangeValue(this._attachMenuRange.value, true);
+    }, 300);
+  }
+
+  protected _clearHoverWait(): void {
+    if (this._hoverWaitTimer !== null) clearTimeout(this._hoverWaitTimer);
+    this._hoverWaitTimer = null;
+    this._hoverWaitHost = null;
+  }
+
+  protected _clearHoverClose(): void {
+    if (this._hoverCloseTimer !== null) clearTimeout(this._hoverCloseTimer);
+    this._hoverCloseTimer = null;
+  }
+
+  protected _clearWheelSettle(): void {
+    if (this._wheelSettleTimer !== null) clearTimeout(this._wheelSettleTimer);
+    this._wheelSettleTimer = null;
+    this._wheelAcc = 0;
+  }
+
   /** The one choices menu, anchored to the pressed provider's button.
    *  `anchor-id` is bound FIRST: lit commits bindings in template order, and
    *  cat-store's AcmeMenu resolves its anchor in the `open` setter. */
@@ -221,9 +323,13 @@ export abstract class ChatPanelElements extends ChatPanelState {
       anchor-id=${anchor}
       class="wa-attach-menu"
       .focusOnOpen=${this._attachMenuHost !== null}
+      .passive=${this._attachMenuHover}
+      .range=${this._attachMenuRange}
       .items=${this._attachMenuItems}
       .open=${this._attachMenuFor !== null}
       @select=${(e: CustomEvent<WaSelectDetail>) => { e.stopPropagation(); this._onAttachMenuSelect(e.detail.id); }}
+      @range-input=${(e: CustomEvent<{ value: number }>) => { e.stopPropagation(); this._setRangeValue(e.detail.value, false); }}
+      @range-change=${(e: CustomEvent<{ value: number }>) => { e.stopPropagation(); this._setRangeValue(e.detail.value, true); }}
       @request-close=${() => this._closeAttachMenu()}
     ></wa-menu>`;
   }
@@ -275,7 +381,8 @@ export abstract class ChatPanelElements extends ChatPanelState {
     this._attachmentUnsubs = providers.flatMap((p) => {
       const un = p.subscribe?.(() => {
         this._updateSendButtonState();
-        this.requestUpdate();
+        if (this._attachMenuFor === p.id) this._refreshAttachMenu(p);
+        else this.requestUpdate();
       });
       return un ? [un] : [];
     });
@@ -377,4 +484,10 @@ export abstract class ChatPanelElements extends ChatPanelState {
   protected _showStopButton(): boolean {
     return (this.running || this.compacting) && !this._hasContent();
   }
+}
+
+/** Same rows: same order, ids, labels, badges and checks. */
+function sameItems(a: WaMenuItem[], b: WaMenuItem[]): boolean {
+  return a.length === b.length
+    && a.every((x, i) => x.id === b[i].id && x.label === b[i].label && x.badge === b[i].badge && x.checked === b[i].checked);
 }

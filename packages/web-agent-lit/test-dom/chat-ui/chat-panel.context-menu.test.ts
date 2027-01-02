@@ -325,3 +325,278 @@ describe("AgentChatPanel — composer context menu", () => {
     expect(values.get("k")).toBe("new");
   });
 });
+
+describe("AgentChatPanel — speaker volume: hover menu, range column and wheel", () => {
+  let panel: AgentChatPanel;
+
+  type Range = { label: string; icon?: string; value: number; min: number; max: number; step: number; set: ReturnType<typeof vi.fn> };
+  function makeRange(value = 100): Range {
+    const range: Range = { label: "Volume", icon: "volume_up", value, min: 0, max: 100, step: 5, set: vi.fn((v: number) => { range.value = v; }) };
+    return range;
+  }
+  async function mount(providers: AttachmentProvider[], session = makeSession().session) {
+    panel = document.createElement("agent-chat-panel");
+    panel.session = session;
+    panel.imageInput = false;
+    panel.attachmentProviders = providers;
+    document.body.appendChild(panel);
+    await panel.updateComplete;
+  }
+  const host = (id: string) => panel.querySelector<HTMLElement>(`.composer-controls [data-attachment-provider="${id}"]`)!;
+  const inner = (id: string) => host(id).querySelector("button")!;
+  const menu = () => panel.querySelector<HTMLElement & { open: boolean }>("wa-menu.wa-attach-menu")!;
+  async function fire(target: Element, e: Event) {
+    target.dispatchEvent(e);
+    await panel.updateComplete;
+    return e;
+  }
+  const over = (target: Element) => fire(target, pointer("pointerover", { pointerType: "mouse" }));
+  const out = (target: Element, to: Node = document.body) => {
+    const e = pointer("pointerout", { pointerType: "mouse" });
+    Object.defineProperty(e, "relatedTarget", { value: to });
+    return fire(target, e);
+  };
+  const wheel = (target: Element, deltaY: number, deltaMode = 0) =>
+    fire(target, Object.assign(new WheelEvent("wheel", { bubbles: true, composed: true, cancelable: true, deltaY, deltaMode }), {}));
+
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }); });
+  afterEach(() => { panel.remove(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it("H1 the mouse rests 300 ms on a range button: the menu opens without the focus; a quick pass opens nothing", async () => {
+    const range = makeRange();
+    const p = makeProvider("v", { contextRange: () => range, view: () => ({ tooltip: "Turn on agent voice" }) });
+    await mount([p.provider]);
+    const box = inner("v");
+    box.focus();
+    expect(host("v").getAttribute("title")).toBe("Turn on agent voice");
+    await over(box);
+    vi.advanceTimersByTime(299);
+    await panel.updateComplete;
+    expect(menu().open).toBe(false);
+    vi.advanceTimersByTime(1);
+    await panel.updateComplete;
+    expect(menu().open).toBe(true);
+    expect(range.label).toBe("Volume");
+    expect(menu().querySelector(".wa-attach-range")).toBeTruthy();
+    expect(document.activeElement).toBe(box); // the focus did not move into the menu
+    expect(host("v").getAttribute("title")).toBeNull(); // the tooltip is gone while the menu is over the button
+    // out and in within 300 ms: nothing opens
+    await out(box);
+    vi.advanceTimersByTime(300);
+    await panel.updateComplete;
+    expect(menu().open).toBe(false);
+    expect(host("v").getAttribute("title")).toBe("Turn on agent voice");
+    await over(box);
+    vi.advanceTimersByTime(100);
+    await out(box);
+    vi.advanceTimersByTime(500);
+    await panel.updateComplete;
+    expect(menu().open).toBe(false);
+  });
+
+  it("H2 the menu stays open while the mouse is on it or the button, and closes 300 ms after it left both", async () => {
+    const p = makeProvider("v", { contextRange: () => makeRange() });
+    await mount([p.provider]);
+    await over(inner("v"));
+    vi.advanceTimersByTime(300);
+    await panel.updateComplete;
+    expect(menu().open).toBe(true);
+    // into the menu
+    await out(inner("v"), menu());
+    await over(menu());
+    vi.advanceTimersByTime(1000);
+    await panel.updateComplete;
+    expect(menu().open).toBe(true);
+    // out of the panel
+    await out(menu(), document.body);
+    vi.advanceTimersByTime(299);
+    await panel.updateComplete;
+    expect(menu().open).toBe(true);
+    vi.advanceTimersByTime(1);
+    await panel.updateComplete;
+    expect(menu().open).toBe(false);
+  });
+
+  it("H3 the wheel over the menu or the button steps by 5 per 100 px, keeps the chat still, and saves 300 ms after the last step", async () => {
+    const range = makeRange();
+    const p = makeProvider("v", { contextRange: () => range });
+    await mount([p.provider]);
+    await over(inner("v"));
+    vi.advanceTimersByTime(300);
+    await panel.updateComplete;
+    const consumed = await wheel(menu(), 100);
+    expect(consumed.defaultPrevented).toBe(true);
+    expect(range.set.mock.calls).toEqual([[95, false]]);
+    expect(range.value).toBe(95);
+    vi.advanceTimersByTime(300);
+    expect(range.set.mock.calls).toEqual([[95, false], [95, true]]);
+    // wheel up over the button
+    await wheel(inner("v"), -100);
+    expect(range.value).toBe(100);
+    // a touchpad: 20 small steps make one step of 5
+    await wheel(menu(), 100); // settle first
+    vi.advanceTimersByTime(300);
+    const before = range.value;
+    for (let i = 0; i < 20; i++) await wheel(menu(), 5);
+    expect(range.value).toBe(before - 5);
+    // a wheel elsewhere is not stopped
+    const elsewhere = await wheel(panel.querySelector(".messages-list")!, 100);
+    expect(elsewhere.defaultPrevented).toBe(false);
+  });
+
+  it("H4 a press on the button closes the hover menu and picks at once; a right-click opens the menu with the focus on the checked row", async () => {
+    const p = makeProvider("v", { contextRange: () => makeRange() });
+    await mount([p.provider]);
+    await over(inner("v"));
+    vi.advanceTimersByTime(300);
+    await panel.updateComplete;
+    expect(menu().open).toBe(true);
+    inner("v").click();
+    await panel.updateComplete;
+    expect(menu().open).toBe(false);
+    expect(p.pick).toHaveBeenCalledTimes(1);
+    // right-click: a context menu takes the focus and Escape gives it back
+    await fire(inner("v"), new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }));
+    expect(menu().open).toBe(true);
+    expect(document.activeElement).toBe(menu().querySelectorAll("button")[1]); // the checked row (Vietnamese)
+    await fire(menu().querySelectorAll("button")[1], new KeyboardEvent("keydown", { bubbles: true, composed: true, key: "Escape" }));
+    expect(menu().open).toBe(false);
+    expect(document.activeElement).toBe(inner("v"));
+  });
+
+  it("H5 a button without a range does not open on hover; a range with no rows still opens", async () => {
+    const plain = makeProvider("m");
+    const only = makeProvider("v", { contextChoices: () => [], contextRange: () => makeRange() });
+    await mount([plain.provider, only.provider]);
+    await over(inner("m"));
+    vi.advanceTimersByTime(500);
+    await panel.updateComplete;
+    expect(menu().open).toBe(false);
+    await over(inner("v"));
+    vi.advanceTimersByTime(300);
+    await panel.updateComplete;
+    expect(menu().open).toBe(true);
+    expect(menu().querySelectorAll(".wa-attach-range")).toHaveLength(1);
+  });
+
+  async function openByHover(id = "v") {
+    await over(inner(id));
+    vi.advanceTimersByTime(300);
+    await panel.updateComplete;
+    expect(menu().open).toBe(true);
+  }
+  const doneCalls = (range: Range) => range.set.mock.calls.filter((c) => c[1] === true);
+
+  it("H6 a wheel step followed by Escape, or by a press on the button, within 300 ms is saved once with the last value", async () => {
+    const range = makeRange();
+    const p = makeProvider("v", { contextRange: () => range });
+    await mount([p.provider]);
+    await openByHover();
+    await wheel(menu(), 100);
+    expect(doneCalls(range)).toHaveLength(0);
+    vi.advanceTimersByTime(100);
+    document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, composed: true, key: "Escape" }));
+    await panel.updateComplete;
+    expect(menu().open).toBe(false);
+    expect(doneCalls(range)).toEqual([[95, true]]);
+    vi.advanceTimersByTime(1000); // the wheel timer is gone: no second save
+    expect(doneCalls(range)).toHaveLength(1);
+
+    await openByHover();
+    await wheel(menu(), 100);
+    inner("v").click();
+    await panel.updateComplete;
+    expect(doneCalls(range)).toEqual([[95, true], [90, true]]);
+    vi.advanceTimersByTime(1000);
+    expect(doneCalls(range)).toHaveLength(2);
+  });
+
+  it("H7 a slider value-input without value-change, then the menu closes: saved once", async () => {
+    const range = makeRange();
+    const p = makeProvider("v", { contextRange: () => range });
+    await mount([p.provider]);
+    await openByHover();
+    const slider = menu().querySelector("wa-slider")!;
+    slider.dispatchEvent(new CustomEvent("value-input", { bubbles: true, detail: { value: 60 } }));
+    expect(range.set.mock.calls).toEqual([[60, false]]);
+    document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, composed: true, key: "Escape" }));
+    await panel.updateComplete;
+    expect(range.set.mock.calls).toEqual([[60, false], [60, true]]);
+  });
+
+  it("H8 a wheel step followed by a chat change within 300 ms is not saved into the new chat", async () => {
+    const range = makeRange();
+    const p = makeProvider("v", { contextRange: () => range });
+    const s = makeSession();
+    await mount([p.provider], s.session);
+    await openByHover();
+    await wheel(menu(), 100);
+    s.emit({ running: true }); // the first emit mutates the initial state object, as in M11
+    await panel.updateComplete;
+    s.emit({ activeSessionId: "s2" });
+    await panel.updateComplete;
+    expect(menu().open).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(doneCalls(range)).toHaveLength(0);
+  });
+
+  it("H9 two wheel events of 150 px make three steps: the rest of a movement is kept", async () => {
+    const range = makeRange();
+    const p = makeProvider("v", { contextRange: () => range });
+    await mount([p.provider]);
+    await openByHover();
+    await wheel(menu(), 150);
+    await wheel(menu(), 150);
+    expect(range.value).toBe(85);
+  });
+
+  const press = async (id = "v") => {
+    await fire(inner(id), pointer("pointerdown", { pointerType: "mouse" }));
+    inner(id).click();
+    await panel.updateComplete;
+  };
+  async function restWithMoves(id: string, ms: number) {
+    for (let t = 0; t < ms; t += 100) {
+      await over(inner(id)); // the browser sends pointerover again, for example when the icon is redrawn
+      vi.advanceTimersByTime(100);
+      await panel.updateComplete;
+    }
+  }
+
+  it("H10 a press soon after the pointer came cancels the hover: no menu while the pointer stays, pick once, the tooltip stays", async () => {
+    const p = makeProvider("v", { contextRange: () => makeRange(), view: () => ({ tooltip: "Turn on agent voice" }) });
+    await mount([p.provider]);
+    await over(inner("v"));
+    vi.advanceTimersByTime(100);
+    await press();
+    await restWithMoves("v", 600);
+    expect(menu().open).toBe(false);
+    expect(p.pick).toHaveBeenCalledTimes(1);
+    expect(host("v").getAttribute("title")).toBe("Turn on agent voice");
+  });
+
+  it("H11 after a press the pointer leaves, comes back and rests 300 ms: the menu opens", async () => {
+    const p = makeProvider("v", { contextRange: () => makeRange() });
+    await mount([p.provider]);
+    await over(inner("v"));
+    await press();
+    await restWithMoves("v", 600);
+    expect(menu().open).toBe(false);
+    await out(inner("v"));
+    await over(inner("v"));
+    vi.advanceTimersByTime(300);
+    await panel.updateComplete;
+    expect(menu().open).toBe(true);
+  });
+
+  it("H12 a press while the hover menu is open closes it, and it stays closed while the pointer stays", async () => {
+    const p = makeProvider("v", { contextRange: () => makeRange() });
+    await mount([p.provider]);
+    await openByHover();
+    await press();
+    expect(menu().open).toBe(false);
+    await restWithMoves("v", 600);
+    expect(menu().open).toBe(false);
+    expect(p.pick).toHaveBeenCalledTimes(1);
+  });
+});

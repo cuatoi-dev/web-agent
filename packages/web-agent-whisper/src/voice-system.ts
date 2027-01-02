@@ -85,6 +85,7 @@ export function createSystemVoice(deps: SystemVoiceDeps): SystemVoice {
       utt.lang = voice.lang;
       utt.rate = deps.rate;
       utt.pitch = deps.pitch;
+      utt.volume = deps.volume();
       let settled = false;
       let timer: ReturnType<typeof setTimeout> | null = null;
 

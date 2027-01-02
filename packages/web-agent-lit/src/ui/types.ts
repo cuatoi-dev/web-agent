@@ -23,5 +23,42 @@ export interface WaCheckedChangeDetail { checked: boolean; }
 /** `detail` of `value-input` from `<wa-text-input>` and `<wa-text-area>`. */
 export interface WaValueInputDetail { value: string; }
 
+/** `detail` of `value-input` and `value-change` from `<wa-slider>`. */
+export interface WaSliderDetail { value: number; }
+
 /** A tag name and the class a registry registers under it. */
 export type WaElementEntry = readonly [tag: string, cls: CustomElementConstructor];
+
+/** What a menu's range column shows. The composer builds it from `contextRange()`. */
+export interface WaRangeSpec {
+  /** Accessible name of the slider, for example "Volume". */
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  /** Registry icon name below the slider, for example "volume_up". */
+  icon?: string;
+  /** Text above the slider. Default: the rounded value. */
+  format?: (value: number) => string;
+}
+
+/** The part of `<wa-slider>` a range column uses. */
+export interface WaSliderLike extends HTMLElement {
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  label: string;
+  disabled: boolean;
+}
+
+export interface WaRangeColumn {
+  /** The column element: the number, the slider and the icon. */
+  el: HTMLDivElement;
+  output: HTMLOutputElement;
+  slider: WaSliderLike;
+  icon: HTMLSpanElement;
+  /** Last icon name drawn, so an unchanged icon is not redrawn. */
+  drawnIcon: string;
+}

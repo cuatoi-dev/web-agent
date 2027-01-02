@@ -395,4 +395,16 @@ describe("wa-tokens.css", () => {
     }
     expect(failures, failures.join("\n")).toEqual([]);
   });
+
+  // 14. The volume slider of the composer menu draws its filled part and thumb in
+  // --wa-action-color-info and its empty track in --wa-label-color. Both must reach
+  // 3:1 against the menu surface (WCAG 1.4.11, non-text contrast) in every theme.
+  it("the volume slider colours meet 3:1 against the menu surface in every theme", () => {
+    for (const b of blocks) {
+      const d = b.decls;
+      const surface = d.get("--wa-dropdown-background-color")!;
+      expect(contrastRatio(surface, d.get("--wa-action-color-info")!), b.theme).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(surface, d.get("--wa-label-color")!), b.theme).toBeGreaterThanOrEqual(3);
+    }
+  });
 });

@@ -1,6 +1,7 @@
 import { WaElement } from "./wa-element-base.js";
 import { iconNode } from "./icon-svgs.js";
 import { WaMenu } from "./wa-menu.js";
+import { WaSlider } from "./wa-slider.js";
 import { WaTextInput, WaTextArea } from "./wa-text-fields.js";
 import type { WaButtonVariant, WaElementEntry } from "./types.js";
 
@@ -238,6 +239,7 @@ export const DEFAULT_ELEMENTS: readonly WaElementEntry[] = [
   ["wa-icon", WaIcon],
   ["wa-checkbox", WaCheckbox],
   ["wa-menu", WaMenu],
+  ["wa-slider", WaSlider],
   ["wa-text-input", WaTextInput],
   ["wa-text-area", WaTextArea],
   ["wa-progress", WaProgress],

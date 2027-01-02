@@ -165,6 +165,7 @@ Set `endpointType: "mock"` to run a session against a script instead of a model.
 | `ComposerApi` | type | | The composer operations (`insertText`, `getText`, `appendText`, `replaceEnd`, `submit`) a provider receives through `attachComposer`. |
 | `ConfirmInteractionDetail` | type | | Payload passed to `AgentConfig.confirmInteraction`. See [Configuration](./configuration.md). |
 | `ContextConfig` | type | | Context window and compaction threshold options. See [Configuration](./configuration.md). |
+| `ContextRange` | type | | A range, such as a volume slider, that an attachment provider's `contextRange()` returns for the button's context menu. See [Attachment providers](./attachment-providers.md). |
 | `CueKind` | type | | Kind identifier for an agent cursor cue. See [Agent cursor](./action-cue.md). |
 | `CuesConfig` | type | | Configuration for the agent cursor. See [Agent cursor](./action-cue.md). |
 | `CustomToolDef` | type | | Definition of a host-provided or built-in tool. See [Custom tools](./custom-tool.md). |

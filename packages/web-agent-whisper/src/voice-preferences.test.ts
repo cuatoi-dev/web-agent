@@ -47,7 +47,7 @@ function loadPage(store: SessionStore, defaultOn = false) {
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "https://shop.test/",
     readManifest: () => ({ stt: [], tts: [KOKORO_MODEL], vadFile: null, runtimes: {} }),
-    player: () => { throw new Error("nothing is played here"); },
+    player: () => ({ play: () => Promise.resolve({ kind: "end" as const }), setVolume: () => undefined }),
   });
   const session = createAgentSession({
     persist: true, sessionStore: store, model: "test-model", endpointType: "anthropic",

@@ -138,13 +138,13 @@ function setup(
   const onError = vi.fn();
   const voice = createAgentVoice({ onError, ...options, runtimes: options.runtimes ?? [runtime] }, {
     getSynthesis: () => synthesis,
-    createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
+    createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, volume: 1, onend: null, onerror: null }),
     documentLang: () => over.documentLang ?? "en-US",
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "https://shop.test/app/",
     readManifest: () => (over.manifest === undefined ? manifest(over.tts ?? [EN, VI]) : over.manifest),
-    player: () => ({ play: (samples, sampleRate) => { played.push({ samples, sampleRate }); return Promise.resolve({ kind: "end" }); } }),
+    player: () => ({ play: (samples, sampleRate) => { played.push({ samples, sampleRate }); return Promise.resolve({ kind: "end" }); }, setVolume: () => undefined }),
   });
   voice.toggle.attachPreferences?.(prefs);
   voice.toggle.onSessionChange?.("A");
@@ -242,7 +242,7 @@ describe("voice languages: badge and menu", () => {
       clearTimeout: (id) => clearTimeout(id),
       baseURI: () => "https://shop.test/",
       readManifest: () => manifest([{ ...EN, runtime: "kitten" }]),
-      player: () => { throw new Error("not used"); },
+      player: () => ({ play: () => Promise.resolve({ kind: "end" as const }), setVolume: () => undefined }),
     });
     expect(String(warn.mock.calls[0]?.[0])).toContain('models.json has voice models for the runtime "kitten"');
     expect(String(warn.mock.calls[0]?.[0])).toContain("import { kittenRuntime } from \"@cuatoi/web-agent-whisper/kitten\"");
@@ -433,7 +433,7 @@ describe("voice languages: at most two voices", () => {
     const cache2 = createVoiceCache({
       context: () => ({ modelUrl: "https://s.test/m/", wasmUrl: "https://s.test/o/" }),
       runtimeOf: () => runtime,
-      player: () => ({ play: () => Promise.resolve({ kind: "end" }) }),
+      player: () => ({ play: () => Promise.resolve({ kind: "end" }), setVolume: () => undefined }),
       rate: 1,
       onChange: () => undefined,
     });
@@ -599,7 +599,7 @@ describe("voice languages: chat change and the system voice", () => {
     const cache = createVoiceCache({
       context: () => ({ modelUrl: "https://s.test/m/", wasmUrl: "https://s.test/o/" }),
       runtimeOf: () => runtime,
-      player: () => ({ play }),
+      player: () => ({ play, setVolume: () => undefined }),
       setTimeout: (fn, ms) => setTimeout(fn, ms),
       clearTimeout: (id) => clearTimeout(id),
       rate: 1,
@@ -688,13 +688,13 @@ describe("voice languages: chat change and the system voice", () => {
     const readUrls: string[] = [];
     const baseDeps = {
       getSynthesis: () => null,
-      createUtterance: (text: string) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
+      createUtterance: (text: string) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, volume: 1, onend: null, onerror: null }),
       documentLang: () => "en-US",
       setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
       clearTimeout: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
       baseURI: () => "https://shop.test/cat-store/",
       readManifest: (url: string) => { readUrls.push(url); return manifest([]); },
-      player: () => ({ play: () => Promise.resolve({ kind: "end" as const }) }),
+      player: () => ({ play: () => Promise.resolve({ kind: "end" as const }), setVolume: () => undefined }),
     };
     createAgentVoice({ kokoro: { baseUrl: "web-agent-whisper/" } }, baseDeps);
     createAgentVoice({ kokoro: { modelUrl: "custom/models/" } }, baseDeps);

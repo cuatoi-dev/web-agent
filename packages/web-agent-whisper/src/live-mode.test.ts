@@ -107,13 +107,13 @@ function setup(
   };
   const voice = createAgentVoice({ kokoro: false }, {
     getSynthesis: () => (over.noEngine ? null : synthesis),
-    createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
+    createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, volume: 1, onend: null, onerror: null }),
     documentLang: () => "en-US",
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),
     baseURI: () => "https://shop.test/",
     readManifest: () => ({ stt: [], tts: [], vadFile: null, runtimes: {} }),
-    player: () => { throw new Error("the system voice is used here"); },
+    player: () => ({ play: () => Promise.resolve({ kind: "end" as const }), setVolume: () => undefined }),
   });
   if (!over.noChat) voice.toggle.onSessionChange?.("s1");
 

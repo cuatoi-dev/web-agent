@@ -22,6 +22,7 @@ import { generativeUiRenderer } from "../ui-blocks/renderer/generative-ui-render
 import { createConfirmScrim } from "./confirm-scrim.js";
 import type { ChatSuggestion, HostStore, PanelAppContext, PanelMenuItemDef, SendOutcome, ToolPhraseDef } from "./types.js";
 import type { WaMenuItem } from "../ui/types.js";
+import type { WaRangeSpec } from "../ui/types.js";
 
 /** Numbers each panel, so its attachment buttons get ids that are
  *  unique in a document holding several panels (the side panel holds one
@@ -141,13 +142,32 @@ export abstract class ChatPanelFields extends Component {
   /** The phrase map `_toolPhrases()` returns while `_cachedPhraseSource` still
    *  matches the session's tool list. */
   protected _cachedToolPhrases: Map<string, ToolPhraseDef> | undefined = undefined;
-  /** Id of the provider whose `choices()` menu is open, or null. */
+  /** Id of the provider whose menu is open, or null. */
   protected _attachMenuFor: string | null = null;
   /** The open menu's rows, built once per open so `<wa-menu>` keeps them. */
   protected _attachMenuItems: WaMenuItem[] = [];
-  /** The button whose context menu is open. Null while the menu is closed or
-   *  shows `choices()`. The focus returns here when the menu closes. */
+  /** The button whose context menu is open. Null while the menu is closed, shows
+   *  `choices()`, or was opened by hover. The focus returns here when the menu closes. */
   protected _attachMenuHost: HTMLElement | null = null;
+  /** True while the open menu is a context menu: hover, right-click, key or long press. */
+  protected _attachMenuContext = false;
+  /** True while the open menu was opened by resting the mouse on the button. */
+  protected _attachMenuHover = false;
+  /** The range column of the open menu, from the provider's `contextRange()`. */
+  protected _attachMenuRange: WaRangeSpec | null = null;
+  /** The button the mouse rests on while the 300 ms open timer runs. */
+  protected _hoverWaitHost: HTMLElement | null = null;
+  protected _hoverWaitTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The range button the mouse pressed and has not left since: hover does not open its menu. */
+  protected _hoverPressedHost: HTMLElement | null = null;
+  /** The 300 ms close timer of a hover-opened menu. */
+  protected _hoverCloseTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The 300 ms save timer after the last wheel step. */
+  protected _wheelSettleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Wheel distance not yet turned into a step of the range. */
+  protected _wheelAcc = 0;
+  /** True while a range change was applied but not yet saved (`done`). */
+  protected _attachRangeDirty = false;
   /** Prefix of this panel's attachment button ids: `wa-attach-<n>`. */
   protected readonly _attachAnchorPrefix = `wa-attach-${++attachAnchorSeq}`;
 

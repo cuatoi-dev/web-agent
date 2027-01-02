@@ -46,7 +46,7 @@ function setup(options: AgentVoiceOptions = { kokoro: true }, p = page(), over: 
   const runtimes = options.kokoro === false ? [] : [createKokoroRuntime(p.kokoro)];
   const voice = createAgentVoice({ onError, ...options, runtimes }, {
     getSynthesis: () => synthesis,
-    createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, onend: null, onerror: null }),
+    createUtterance: (text) => ({ text, voice: null, lang: "", rate: 1, pitch: 1, volume: 1, onend: null, onerror: null }),
     documentLang: () => "en-US",
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id),

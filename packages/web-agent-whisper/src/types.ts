@@ -134,6 +134,8 @@ export interface AgentVoiceLabels {
   unavailable: string;
   /** Label and tooltip while the voice is on and the Kokoro model loads. Contains `{pct}`. */
   loading: string;
+  /** Accessible name of the volume slider. */
+  volume: string;
 }
 
 /** Settings of one voice model, by model id in the `voices` option. */
@@ -172,6 +174,8 @@ export interface AgentVoiceOptions {
   rate?: number;
   /** Speech pitch for every utterance of the system voice. Default 1. */
   pitch?: number;
+  /** Loudness of a new chat, 0 to 100. Default 100. */
+  volume?: number;
   /** Longest text the say tool speaks, in characters. Default 500. */
   maxChars?: number;
   /** Base limit for one sentence of the system voice, in milliseconds. Default 15000. */
@@ -345,6 +349,8 @@ export interface SpeechUtteranceLike {
   lang: string;
   rate: number;
   pitch: number;
+  /** Loudness, 0 to 1. A change counts for the next sentence. */
+  volume: number;
   onend: (() => void) | null;
   onerror: ((ev: SpeechErrorEventLike) => void) | null;
 }
