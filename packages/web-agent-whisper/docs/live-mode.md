@@ -97,7 +97,7 @@ options are optional.
 | `pauseMs` | `500` | After a pause this long, Live transcribes what you said so far, in milliseconds. |
 | `sendAfterMs` | `2000` | After this much silence, Live sends the message, in milliseconds. If it is smaller than `pauseMs`, Live raises it to `pauseMs` and logs one warning. |
 | `idleTimeoutMs` | `300000` | Live turns off after this long with no speech, in milliseconds. `0` means never. |
-| `prompt` | The default instructions | Replaces the instructions that Live adds to each message. `""` adds none. |
+| `prompt` | The default instructions | Replaces the instructions that Live adds to each message. `""` adds none and turns the Live reminder off. |
 | `labels` | English strings | Replaces any button string. Missing keys keep the default. |
 | `onError` | none | Called with `{ code, message }` when a piece of speech cannot be turned into text. `code` is `"transcribe-failed"`. |
 
@@ -145,9 +145,35 @@ that you send while Live is on, spoken or typed. The agent reads them. The
 transcript, the input box, the queued rows and the chat bubbles do not show them.
 With Live off, no message has them.
 
-The default instructions tell the agent that the user is talking by voice, that
-more words can arrive while it works, and that it should use the `say` tool
-often. Replace them with `prompt`. Set `prompt: ""` to add none.
+The default instructions tell the agent that the user is talking by voice and
+that more words can arrive while it works. With them, the agent speaks with the
+`say` tool like this:
+
+- Before it starts, it says a short acknowledgement, for example "On it." It
+  does not repeat your request.
+- At the end, it says the result in one or two sentences. The written reply
+  still has all the detail.
+- When it needs you to choose, it asks by voice.
+- For a question that needs no tool, such as "hello", it says only the answer.
+
+Replace the instructions with `prompt`. Set `prompt: ""` to add none.
+
+### The Live reminder
+
+While Live runs, the agent can work through many tools before it speaks. After
+4 tool calls without a `say`, Live adds one line to the result of the 4th call:
+a note for the agent to say in one short sentence what it does next. The agent
+then gives a short progress update, for example "I found the order. Now I'm
+matching its items to the catalog." A `say` and each new message start the
+count again. A failed tool does not get the note.
+
+- The note is for the agent. The chat bubbles and the tool rows do not show it.
+  It is saved with that tool's result in the chat, and the debug log shows it.
+  A tool with its own `renderer` gets the result with the note at the end.
+- There is no note when Live is off, when the voice is off, or when `prompt`
+  is `""`.
+- Each `say` holds the agent's work until the sentence is spoken, so a progress
+  update adds a few seconds to a long request.
 
 ## Headphones
 

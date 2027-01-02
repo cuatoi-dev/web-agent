@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanTranscript } from "./audio-utils.js";
-import { DEFAULT_LIVE_LABELS, DEFAULT_LIVE_PROMPT } from "./labels.js";
+import { DEFAULT_LIVE_LABELS, DEFAULT_LIVE_PROMPT, LIVE_REMINDER_TEXT } from "./labels.js";
 import { dictationLinks, voiceLinks } from "./links.js";
 import { createLiveMode } from "./live-mode.js";
 import { createDictationProvider } from "./provider.js";
@@ -997,5 +997,65 @@ describe("liveMode", () => {
     await flush();
     expect(s.composer.submit).not.toHaveBeenCalled();
     expect(s.composer.text).toBe("hello edited");
+  });
+
+  it("43. the Live reminder works only while Live runs", async () => {
+    const post = (s: ReturnType<typeof setup>, name: string) =>
+      s.voice.toolProvider.hooks!.onPostTool!({ name, input: {}, outcome: { content: "r" } }) as
+        | { outcome?: { content: string } }
+        | undefined;
+    const s = setup();
+    for (let i = 0; i < 4; i++) expect(post(s, "q")?.outcome).toBeUndefined();
+    await s.live.pick();
+    await flush();
+    expect(post(s, "q")?.outcome).toBeUndefined();
+    expect(post(s, "q")?.outcome).toBeUndefined();
+    expect(post(s, "q")?.outcome).toBeUndefined();
+    expect(post(s, "q")?.outcome?.content.endsWith(LIVE_REMINDER_TEXT)).toBe(true);
+    await s.live.pick();
+    await flush();
+    for (let i = 0; i < 4; i++) expect(post(s, "q")?.outcome).toBeUndefined();
+  });
+
+  it('44. prompt "" turns the Live reminder off', async () => {
+    const post = (s: ReturnType<typeof setup>, name: string) =>
+      s.voice.toolProvider.hooks!.onPostTool!({ name, input: {}, outcome: { content: "r" } }) as
+        | { outcome?: { content: string } }
+        | undefined;
+    const s = setup({ prompt: "" });
+    await s.live.pick();
+    await flush();
+    for (let i = 0; i < 4; i++) expect(post(s, "q")?.outcome).toBeUndefined();
+  });
+
+  it("45. the voice off during Live turns the reminder off", async () => {
+    const post = (s: ReturnType<typeof setup>, name: string) =>
+      s.voice.toolProvider.hooks!.onPostTool!({ name, input: {}, outcome: { content: "r" } }) as
+        | { outcome?: { content: string } }
+        | undefined;
+    const s = setup();
+    await s.live.pick();
+    await flush();
+    s.voice.setOn("s1", false);
+    expect(s.voice.isOn("s1")).toBe(false);
+    for (let i = 0; i < 4; i++) expect(post(s, "q")?.outcome).toBeUndefined();
+  });
+
+  it("46. a new message starts the count again", async () => {
+    const post = (s: ReturnType<typeof setup>, name: string) =>
+      s.voice.toolProvider.hooks!.onPostTool!({ name, input: {}, outcome: { content: "r" } }) as
+        | { outcome?: { content: string } }
+        | undefined;
+    const s = setup();
+    await s.live.pick();
+    await flush();
+    for (let i = 0; i < 3; i++) expect(post(s, "q")?.outcome).toBeUndefined();
+    expect(
+      s.voice.toolProvider.hooks!.onUserPrompt!({ parts: [{ type: "text", text: "next" }] } as never),
+    ).toBeUndefined();
+    expect(post(s, "q")?.outcome).toBeUndefined();
+    expect(post(s, "q")?.outcome).toBeUndefined();
+    expect(post(s, "q")?.outcome).toBeUndefined();
+    expect(post(s, "q")?.outcome?.content.endsWith(LIVE_REMINDER_TEXT)).toBe(true);
   });
 });

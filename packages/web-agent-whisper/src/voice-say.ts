@@ -5,6 +5,7 @@ import { englishName } from "./voice-prompt.js";
 import type { SpeechGate, SayDeps, VoiceLoadEnd, VoiceRecord } from "./voice.types.js";
 import { createSpeechGate } from "./voice-gate.js";
 import { enterSpeechQueue } from "./voice-queue.js";
+import { createLiveReminder } from "./live-reminder.js";
 import {
   SAY_DESCRIPTION, stopResult, STOPPED_TEXT, UNAVAILABLE_TEXT, unknownModelText, VOICE_OFF_TEXT,
 } from "./voice-texts.js";
@@ -183,6 +184,7 @@ export function createSay(deps: SayDeps): {
   }
 
   const plain = makeDef(false);
+  const reminder = createLiveReminder(() => deps.liveReminder());
   const provider: ToolProvider = {
     name: "agent-voice",
     label: "Agent voice",
@@ -190,6 +192,14 @@ export function createSay(deps: SayDeps): {
     load: async () => {
       await waitManifest();
       return [makeDef(true)];
+    },
+    hooks: {
+      // A new user message starts a new count.
+      onUserPrompt: () => {
+        reminder.reset();
+        return undefined;
+      },
+      onPostTool: (payload) => reminder.onPostTool(payload),
     },
   };
   return { plain, provider };

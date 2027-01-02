@@ -247,7 +247,7 @@ export function createLiveMode(options: LiveModeOptions, deps: LiveDeps): Attach
     }
     me.capture = capture;
     me.micOpen = true;
-    deps.voice.hold(me.sessionId); // no system voice: go on
+    deps.voice.hold(me.sessionId, prompt !== ""); // no system voice: go on
     deps.dictation.setBlocked(true);
     armIdle(me); // the idle time starts at the start of Live
     const observer = deps.createResizeObserver(() => {

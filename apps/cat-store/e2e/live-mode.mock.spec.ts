@@ -147,7 +147,7 @@ test('3. hidden: the request has the instructions; the transcript and the queue 
 
   for (const row of queued) {
     expect(row).not.toContain('# Live conversation');
-    expect(row).not.toContain('Use the say tool often');
+    expect(row).not.toContain('Talk like a helpful person on the phone');
   }
 
   await releaseHold(page);
@@ -156,7 +156,7 @@ test('3. hidden: the request has the instructions; the transcript and the queue 
 
   for (const bubble of await page.locator(USER_BUBBLE).allTextContents()) {
     expect(bubble).not.toContain('# Live conversation');
-    expect(bubble).not.toContain('Use the say tool often');
+    expect(bubble).not.toContain('Talk like a helpful person on the phone');
   }
 
   const lastUser = (req: Array<{ role: string; text: string }>): string =>
@@ -166,7 +166,7 @@ test('3. hidden: the request has the instructions; the transcript and the queue 
   expect(spoken).toBeDefined();
   const spokenText = lastUser(spoken!);
   expect(spokenText).toContain('# Live conversation');
-  expect(spokenText).toContain('Use the say tool often');
+  expect(spokenText).toContain('Talk like a helpful person on the phone');
   expect(spokenText).toContain('Hand typed message');
 
   // With Live off, a typed message carries no instructions.

@@ -34,8 +34,11 @@ export interface DictationLink {
 
 /** What Live needs from the agent voice. Registered in `links.ts`. */
 export interface VoiceLink {
-  /** Turns the voice on for the time of Live. The user's saved choice does not change. */
-  hold(sessionId: string): void;
+  /**
+   * Turns the voice on for the time of Live. The user's saved choice does not change.
+   * `remind`: Live has instructions (`prompt` is not ""), so the Live reminder is on. Default false.
+   */
+  hold(sessionId: string, remind?: boolean): void;
   /** Live ended: the user's choice counts again. */
   release(sessionId: string): void;
 }

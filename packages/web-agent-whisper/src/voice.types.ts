@@ -158,6 +158,8 @@ export interface SayDeps {
   isOn(sessionId: string): boolean;
   active(): string;
   setActive(speaker: ActiveSpeaker | null): void;
+  /** True while Live runs with instructions and the voice is on for the active chat. */
+  liveReminder(): boolean;
   setTimeout?(fn: () => void, ms: number): ReturnType<typeof setTimeout>;
   clearTimeout?(id: ReturnType<typeof setTimeout>): void;
 }
