@@ -11,6 +11,8 @@ const TINYASR = "tinyasr_file_new"; // src/tinyasr/wasm.ts, only in the TinyASR 
 const KOKORO_LIB = "Expected string or TextSplitterStream"; // kokoro-js 1.2.1, dist/kokoro.js
 const KITTEN_WORKER = "web-agent-whisper-kitten"; // src/kitten/worker-core.ts, only in the Kitten worker
 const KITTEN_FILE = "voices_en.npz"; // src/kitten/worker-core.ts, only in the Kitten worker
+const POCKET_WORKER = "web-agent-whisper-pocket"; // src/pocket/worker-core.ts, only in the Pocket worker
+const POCKET_GLOBAL = "TinyVocaG2P"; // src/pocket/worker-core.ts, only in the Pocket worker
 const ESPEAK = /\bespeak\b|espeak-ng/i; // phonemizer's eSpeak NG data and code (word boundary avoids Transformers.js WeSpeaker)
 let failed = 0;
 
@@ -34,6 +36,7 @@ check(
 check(!dict.some((x) => /phonemizer/i.test(x.text) || ESPEAK.test(x.text)), "dictation-only: no file contains 'phonemizer' or 'espeak'");
 check(!dict.some((x) => x.text.includes(TINYASR)), "dictation-only: no file contains the TinyASR engine calls");
 check(!dict.some((x) => x.text.includes(KITTEN_WORKER) || x.text.includes(KITTEN_FILE)), "dictation-only: no file contains Kitten code");
+check(!dict.some((x) => x.text.includes(POCKET_WORKER) || x.text.includes(POCKET_GLOBAL)), "dictation-only: no file contains Pocket code");
 
 // 2. The Kokoro worker's first file has the guard and no library; the library is in another file.
 const all = files(path.join(here, "dist"));
@@ -56,5 +59,15 @@ const noKitten = files(path.join(here, "dist-no-kitten"));
 check(noKitten.some((x) => x.text.includes(GUARD)), "no-kitten: the Kokoro worker is built (positive control)");
 check(!noKitten.some((x) => x.text.includes(KITTEN_WORKER) || x.text.includes(KITTEN_FILE)), "no-kitten: no file contains Kitten code");
 check(!noKitten.some((x) => x.text.includes(TINYASR)), "no-kitten: no file contains the TinyASR engine calls");
+check(!noKitten.some((x) => x.text.includes(POCKET_WORKER) || x.text.includes(POCKET_GLOBAL)), "no-kitten: no file contains Pocket code");
+
+// 6. The Pocket worker: one file holds the guard and the Pocket handler.
+const pocket = all.filter((x) => x.text.includes(GUARD) && x.text.includes(POCKET_WORKER) && x.text.includes(POCKET_GLOBAL));
+check(pocket.length === 1, `dist: exactly one file has the guard and the Pocket worker (${pocket.map((x) => x.f).join(", ")})`);
+
+// 7. A build without the /pocket entry holds no Pocket code.
+const noPocket = files(path.join(here, "dist-no-pocket"));
+check(noPocket.some((x) => x.text.includes(GUARD)), "no-pocket: the workers are built (positive control)");
+check(!noPocket.some((x) => x.text.includes(POCKET_WORKER) || x.text.includes(POCKET_GLOBAL)), "no-pocket: no file contains Pocket code");
 
 process.exit(failed ? 1 : 0);

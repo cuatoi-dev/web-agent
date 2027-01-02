@@ -286,16 +286,17 @@ describe("voice languages: speaking", () => {
   });
 
   it("with two voices the provider's say has the enum and the id: language description; sayTool never has model", async () => {
-    const s = setup({}, { tts: [EN, VI] });
+    const s = setup({}, { tts: [EN, VI, ZH] });
     const tools = await s.voice.toolProvider.load();
     expect(tools).toHaveLength(1);
     const def = tools[0];
     expect(def.name).toBe("say");
     const { tools: built } = buildTools({ app: {} } as ToolContext, [def]);
     const props = (built[0].input_schema as { properties: Record<string, { enum?: string[]; description?: string }> }).properties;
-    expect(props.model.enum).toEqual(["kitten-nano-en", "pocket-vi"]);
+    expect(props.model.enum).toEqual(["kitten-nano-en", "pocket-vi", "pocket-zh"]);
     expect(props.model.description).toContain("kitten-nano-en: English");
-    expect(props.model.description).toContain("pocket-vi: Vietnamese");
+    expect(props.model.description).toContain("pocket-vi: Vietnamese,");
+    expect(props.model.description).toContain("pocket-zh: Chinese (write names and terms in Chinese where a common Chinese word exists, and numbers in the usual Chinese way)");
     const plain = buildTools({ app: {} } as ToolContext, [s.voice.sayTool]);
     expect((plain.tools[0].input_schema as { properties: Record<string, unknown> }).properties.model).toBeUndefined();
   });
@@ -564,6 +565,40 @@ describe("voice languages: chat change and the system voice", () => {
   it("englishName gives the English name of a language code", () => {
     expect(englishName("vi")).toBe("Vietnamese");
     expect(englishName("zh")).toBe("Chinese");
+  });
+
+  it("skips empty audio pieces without calling the player, and speaks the next piece", async () => {
+    const play = vi.fn(() => Promise.resolve({ kind: "end" as const }));
+    const runtime: VoiceRuntime = {
+      id: "fake",
+      createVoice: () => ({
+        load: () => Promise.resolve(),
+        make: (sentence) =>
+          Promise.resolve({ samples: sentence === "!!!" ? new Float32Array(0) : new Float32Array([0.5]), sampleRate: 24000 }),
+        dispose: () => undefined,
+      }),
+    };
+    const cache = createVoiceCache({
+      context: () => ({ modelUrl: "https://s.test/m/", wasmUrl: "https://s.test/o/" }),
+      runtimeOf: () => runtime,
+      player: () => ({ play }),
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id),
+      rate: 1,
+      onChange: () => undefined,
+    });
+    const rec = cache.acquire(VI);
+    await cache.load(rec);
+    const gate = {
+      signal: new AbortController().signal,
+      stopped: new Promise<never>(() => undefined),
+      reason: () => undefined,
+      onStop: () => () => undefined,
+      close: () => undefined,
+    };
+    const out = await cache.speak(rec, "!!! Xin chào.", "vi", gate);
+    expect(out).toEqual(OK);
+    expect(play).toHaveBeenCalledTimes(1);
   });
 
   it("press before models.json is read starts exactly one load after it finishes", async () => {

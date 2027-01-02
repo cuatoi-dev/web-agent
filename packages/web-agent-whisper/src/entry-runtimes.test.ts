@@ -36,11 +36,11 @@ describe("runtime entries", () => {
     globalThis.Uint8Array = origUint8Array;
   });
 
-  it("the `.` entry reaches no kokoro-js, no TinyASR, no Kokoro and no Kitten file", async () => {
+  it("the `.` entry reaches no kokoro-js, no TinyASR, no Kokoro, no Kitten and no Pocket file", async () => {
     const g = await graphOf("./index.ts");
     expect(g.packages.filter((p) => p.startsWith("kokoro-js"))).toEqual([]);
     expect(
-      g.files.filter((f) => f.startsWith("tinyasr") || f.startsWith("kitten") || f.startsWith("kokoro")),
+      g.files.filter((f) => f.startsWith("tinyasr") || f.startsWith("kitten") || f.startsWith("kokoro") || f.startsWith("pocket")),
     ).toEqual([]);
   }, 30_000);
 
@@ -49,5 +49,6 @@ describe("runtime entries", () => {
     expect((await graphOf("./kokoro.ts")).files).toContain("kokoro-engine.ts");
     expect((await graphOf("./tinyasr/index.ts")).files).toContain(path.join("tinyasr", "engine.ts"));
     expect((await graphOf("./kitten/index.ts")).files).toContain(path.join("kitten", "engine.ts"));
+    expect((await graphOf("./pocket/index.ts")).files).toContain(path.join("pocket", "engine.ts"));
   }, 30_000);
 });

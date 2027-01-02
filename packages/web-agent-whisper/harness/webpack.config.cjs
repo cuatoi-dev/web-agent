@@ -27,7 +27,13 @@ const noKitten = {
   entry: { main: path.join(__dirname, "no-kitten.mjs") },
   output: { path: path.join(__dirname, "dist-no-kitten"), publicPath: "/", clean: true },
 };
-const configs = [main, dictationOnly, noKitten];
+const noPocket = {
+  ...shared,
+  name: "no-pocket",
+  entry: { main: path.join(__dirname, "no-pocket.mjs") },
+  output: { path: path.join(__dirname, "dist-no-pocket"), publicPath: "/", clean: true },
+};
+const configs = [main, dictationOnly, noKitten, noPocket];
 // WHISPER_HARNESS_NO_GUARD=1 also builds the page with a guard that allows everything (proxy proof only).
 if (process.env.WHISPER_HARNESS_NO_GUARD === "1") {
   configs.push({

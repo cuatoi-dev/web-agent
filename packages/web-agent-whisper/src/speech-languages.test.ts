@@ -69,7 +69,8 @@ describe("speech languages", () => {
     ]);
     expect(voiceRuntimeHints([kitten], new Set())[0]).toContain("npm install kokoro-js@1.2.1");
     expect(voiceRuntimeHints([kokoro], new Set())[0]).toContain('import { kokoroRuntime } from "@cuatoi/web-agent-whisper/kokoro"');
-    expect(voiceRuntimeHints([pocket], new Set())[0]).toContain('Pass a runtime with the id "pocket"');
+    expect(voiceRuntimeHints([pocket], new Set())[0]).toContain('import { pocketRuntime } from "@cuatoi/web-agent-whisper/pocket"');
+    expect(voiceRuntimeHints([pocket], new Set())[0]).not.toContain("kokoro-js");
     expect(voiceRuntimeHints([kitten], new Set(["kitten"]))).toEqual([]);
   });
   it("names the import for a TinyASR model without the runtime, once per runtime", () => {

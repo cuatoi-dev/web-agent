@@ -1173,7 +1173,7 @@
       "languages": [
         "zh"
       ],
-      "licence": "Apache-2.0",
+      "licence": "Apache-2.0 (CC BY-SA 4.0 and Unicode data in g2p.js)",
       "files": [
         {
           "role": "model",

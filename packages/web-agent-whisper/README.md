@@ -10,10 +10,12 @@ Voice dictation and agent speech for the web-agent chat composer.
   button. Dictation never sends the message, and no audio leaves the page.
 - **Agent voice (`agentVoice`)** — adds a speaker button, a language menu on the
   speaker and a `say` tool that speaks short updates with the Kitten TTS 2 model
-  (English, about 23 MB) when you pass `kittenRuntime()`, or with Kokoro (about
-  326 MB) when you pass `kokoroRuntime()`. The agent answers in the language the
-  user chose on the speaker. The browser's `speechSynthesis` engine speaks
-  without a runtime, or when a voice model cannot load.
+  (English, about 23 MB) when you pass `kittenRuntime()`, with Pocket Voices
+  (Vietnamese and Chinese, about 14 MB per language) when you pass
+  `pocketRuntime()`, or with Kokoro (about 326 MB) when you pass
+  `kokoroRuntime()`. The agent answers in the language the user chose on the
+  speaker. The browser's `speechSynthesis` engine speaks without a runtime, or
+  when a voice model cannot load.
 - **Live mode (`liveMode`)** — adds a button for a spoken conversation. It uses
   the dictation model and Silero speech detection, turns the agent voice on, and
   adds short instructions for the agent. A pause sends what the user said.
@@ -78,10 +80,12 @@ panel.attachmentProviders = [whisperDictation({ baseUrl: "/web-agent-whisper/" }
 panel.toolProviders = [voice.toolProvider]; // the say tool with the `model` parameter
 ```
 
-With `kittenRuntime()` the voice uses Kitten (English). `kokoroRuntime()` from
-`@cuatoi/web-agent-whisper/kokoro` uses Kokoro instead, for a fast computer.
-Without a runtime, the voice uses the browser's `speechSynthesis` engine only. A
-build without the `/kitten` import holds no Kitten code, and a build without
+With `kittenRuntime()` the voice uses Kitten (English). `pocketRuntime()` from
+`@cuatoi/web-agent-whisper/pocket` adds Vietnamese and Chinese without
+`kokoro-js`. `kokoroRuntime()` from `@cuatoi/web-agent-whisper/kokoro` uses
+Kokoro instead, for a fast computer. Without a runtime, the voice uses the
+browser's `speechSynthesis` engine only. A build without `/kitten` holds no
+Kitten code, a build without `/pocket` holds no Pocket code, and a build without
 `/kokoro` holds no `kokoro-js` code.
 
 Add live mode, a spoken conversation with the agent. One button turns on the

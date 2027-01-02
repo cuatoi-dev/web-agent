@@ -88,6 +88,26 @@ describe("createKittenHandler", () => {
     expect((damaged.posted.find((m) => m.type === "error") as { message: string }).message).toContain("not a zip file");
   });
 
+  it("applies the fixed speaker gain and keeps a loud piece below 0.98", async () => {
+    const h = harness({ sampleValue: 0.5 }, await voicesNpz());
+    await h.handle({ ...LOAD });
+    await h.handle({ type: "speak", id: 1, text: "hi", speed: 1 });
+    const audio = h.posted.find((m) => m.type === "audio") as { samples: Float32Array };
+    expect(audio.samples[0]).toBeCloseTo(0.235); // serena factor 0.47 on 0.5
+
+    const d = harness({ sampleValue: 0.4 }, await voicesNpz());
+    await d.handle({ ...LOAD, speaker: "danny" });
+    await d.handle({ type: "speak", id: 2, text: "hi", speed: 1 });
+    const dannyAudio = d.posted.find((m) => m.type === "audio") as { samples: Float32Array };
+    expect(dannyAudio.samples[0]).toBeCloseTo(0.412); // danny factor 1.03 on 0.4
+
+    const loud = harness({ sampleValue: 1 }, await voicesNpz());
+    await loud.handle({ ...LOAD, speaker: "danny" });
+    await loud.handle({ type: "speak", id: 3, text: "hi", speed: 1 });
+    const loudAudio = loud.posted.find((m) => m.type === "audio") as { samples: Float32Array };
+    expect(Math.max(...Array.from(loudAudio.samples, Math.abs))).toBeCloseTo(0.98);
+  });
+
   it("a speak error carries its id and says nothing else; speak before load fails", async () => {
     const h = harness({ failRun: "boom" }, await voicesNpz());
     await h.handle({ type: "speak", id: 1, text: "hi", speed: 1 });

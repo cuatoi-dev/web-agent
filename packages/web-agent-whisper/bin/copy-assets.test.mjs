@@ -924,6 +924,8 @@ test("CLI: list-models, --json, duplicate ids, conflict errors, and --stt none -
   assert.equal(rows.length, 45);
   assert.equal(rows.find((r) => r.id === "kitten-nano-en").notes.includes("GPL-3.0"), true);
   assert.match(rows.find((r) => r.id === "pocket-vi").licence, /CMUdict/);
+  assert.match(rows.find((r) => r.id === "pocket-zh").licence, /CC BY-SA 4\.0/);
+  assert.match(rows.find((r) => r.id === "pocket-zh").licence, /Unicode data/);
   assert.ok(rows.find((r) => r.id === "whisper-base.en").bytes > 70_000_000);
   assert.ok(rows.find((r) => r.id === "kokoro-v1.0").bytes > 300_000_000);
 

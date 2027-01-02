@@ -119,6 +119,17 @@ size and sha256 hash.
    tables from OpenCC (https://github.com/BYVoid/OpenCC), licensed under the
    Apache License, Version 2.0.
 
+   The Chinese file g2p.js embeds a lexicon derived from dragonmapper v0.3.0
+   (https://github.com/tsroten/dragonmapper, MIT License,
+   https://github.com/tsroten/dragonmapper/blob/master/LICENSE.txt). Its
+   character and word tables come from Unicode Unihan
+   (https://www.unicode.org/charts/unihan.html, Unicode License v3,
+   https://www.unicode.org/license.txt) and CC-CEDICT (https://cc-cedict.org/,
+   CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/). Tone
+   sandhi rules are inspired by PaddleSpeech
+   (https://github.com/PaddlePaddle/PaddleSpeech, Apache License, Version 2.0,
+   https://www.apache.org/licenses/LICENSE-2.0).
+
 The MIT License text below applies to items 2 and 3:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

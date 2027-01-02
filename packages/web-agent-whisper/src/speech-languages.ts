@@ -119,6 +119,10 @@ export function voiceRuntimeHints(models: readonly SttModel[], runtimeIds: Reado
       return `${what}Install it with "npm install kokoro-js@1.2.1" and add it: import { ${id}Runtime } from `
         + `"@cuatoi/web-agent-whisper/${id}"; agentVoice({ runtimes: [${id}Runtime()] }).`;
     }
+    if (id === "pocket") {
+      return `${what}Add it: import { pocketRuntime } from "@cuatoi/web-agent-whisper/pocket"; `
+        + "agentVoice({ runtimes: [pocketRuntime()] }).";
+    }
     return `${what}Pass a runtime with the id "${id}" in the \`runtimes\` option.`;
   });
 }

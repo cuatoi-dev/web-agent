@@ -11,10 +11,12 @@ agent writes and speaks in that language.
 
 The default voice is Kitten TTS 2 nano: English, about 23 MB. It needs
 `kittenRuntime()` from `@cuatoi/web-agent-whisper/kitten` and the package
-`kokoro-js` (`npm install kokoro-js@1.2.1`). Kokoro is the other voice, for a
-fast computer: `kokoroRuntime()` from `@cuatoi/web-agent-whisper/kokoro`. The
-browser's own speech engine (the system voice) speaks when no voice runtime is
-given, or when a voice model cannot load.
+`kokoro-js` (`npm install kokoro-js@1.2.1`). Pocket Voices adds Vietnamese and
+Mandarin Chinese, about 14 MB per language, with `pocketRuntime()` from
+`@cuatoi/web-agent-whisper/pocket` and no extra npm package. Kokoro is the
+other voice, for a fast computer: `kokoroRuntime()` from
+`@cuatoi/web-agent-whisper/kokoro`. The browser's own speech engine (the system
+voice) speaks when no voice runtime is given, or when a voice model cannot load.
 
 ## Add the voice to a chat panel
 
@@ -118,7 +120,7 @@ off.
 | `languagePrompt` | the preferred-language text | Replaces the hidden text. `""` adds none. |
 | `voices` | none | Settings of one voice model by its id, for example `{ "kitten-nano-en": { speaker: "danny" } }`. |
 | `kokoro` | `true` | `false` turns Kokoro off even when `runtimes` holds `kokoroRuntime()`. `true` or `{ baseUrl?, modelUrl?, wasmUrl?, voice? }` sets Kokoro's folders and voice. |
-| `runtimes` | none | Voice engines. `[kittenRuntime()]` adds Kitten, `[kokoroRuntime()]` adds Kokoro. Without one, the system voice speaks. |
+| `runtimes` | none | Voice engines. `[kittenRuntime()]` adds Kitten, `[pocketRuntime()]` adds Pocket Voices (Vietnamese and Chinese), `[kokoroRuntime()]` adds Kokoro. Without one, the system voice speaks. |
 | `lang` | the document language, then `"en-US"` | Language tag used to pick the system voice when no voice model is chosen, for example `"en-US"`. |
 | `voice` | none | Exact system voice name. An unknown name logs one warning and falls back to the language. |
 | `rate` | `1` | Speech rate for every utterance. Also the speed of the Kitten and Kokoro voices. |
@@ -155,6 +157,47 @@ const voice = agentVoice({
 - **One thread.** Kitten needs no cross-origin isolation headers.
 - **English only.** Kitten speaks English. Vietnamese and Chinese voices come
   from Pocket Voices.
+
+## The Pocket voices
+
+```ts
+import { agentVoice } from "@cuatoi/web-agent-whisper";
+import { pocketRuntime } from "@cuatoi/web-agent-whisper/pocket";
+
+const voice = agentVoice({
+  runtimes: [pocketRuntime()],
+  voices: {
+    "pocket-vi": { speaker: "male" }, // the default is "female"
+    "pocket-zh": { speaker: "male-1" }, // the default is "female-2"
+  },
+});
+```
+
+- **Size.** Each language model is about 14 MB, plus its JavaScript text-rule
+  files. No extra npm package is needed (`kokoro-js` is not used).
+- **Speakers.** `pocket-vi` (v0.2.3) has `female` (default) and `male`.
+  `pocket-zh` has `female-2` (default) and `male-1`.
+- **Integrity.** The worker checks the sha256 of each text-rule file against
+  `models.json` before it loads the file with `import()` from the same address.
+  A changed file is refused and the system voice speaks instead.
+- **Browser cache.** Files are cached in `web-agent-whisper-pocket`, one copy of
+  each file. A new sha256 in `models.json` loads the new file.
+- **Security policy and threads.** Works with
+  `script-src 'self' 'wasm-unsafe-eval'` and `worker-src 'self'`, with no
+  requests to another server and one thread (no cross-origin isolation headers
+  needed).
+- **Vietnamese dates.** The runtime rewrites `ngày d/m` (for example
+  `ngày 15/1`) to `ngày d tháng m` before calling `g2p.js`.
+- **Chinese mixed English.** The Chinese voice spells English words letter by
+  letter. When `pocket-zh` is listed, the `say` tool's `model` description asks
+  the agent to write names and terms in Chinese where a common Chinese word
+  exists, and numbers in the usual Chinese way.
+- **Voice notes.** Both voices are computer-made. The Vietnamese voice uses a
+  northern accent. No native speaker has checked the Chinese voices yet. Do not
+  use either voice to imitate a person.
+- **Loudness.** Kitten and the Pocket voices apply a fixed gain per speaker so
+  they play at about the same level (near -20 dBFS mean speech level). Kokoro
+  stays as it is.
 
 ## The Kokoro voice
 
@@ -326,6 +369,7 @@ Check the licence before you give the app to others. See `NOTICE` in the package
 - `VoiceModelOptions` describes one entry of the `voices` option.
 - `AgentVoiceKokoroOptions` describes the `kokoro` object option.
 - `kittenRuntime()`, from `@cuatoi/web-agent-whisper/kitten`, returns the Kitten `VoiceRuntime` for the `runtimes` option.
+- `pocketRuntime()`, from `@cuatoi/web-agent-whisper/pocket`, returns the Pocket Voices `VoiceRuntime` (Vietnamese and Chinese) for the `runtimes` option.
 - `kokoroRuntime()`, from `@cuatoi/web-agent-whisper/kokoro`, returns the Kokoro `VoiceRuntime` for the `runtimes` option.
 - `VoiceRuntime`, `VoiceEngine`, `VoiceModel` and `VoiceContext` describe a voice engine.
 - `AgentVoiceLabels` describes the button strings.

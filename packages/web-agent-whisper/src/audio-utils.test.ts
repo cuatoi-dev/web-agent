@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTranscript, folderUrl, formatElapsed, isSilent, overallPercent, shortenSilences } from "./audio-utils.js";
+import { applyGain, cleanTranscript, folderUrl, formatElapsed, isSilent, limitPeak, overallPercent, shortenSilences } from "./audio-utils.js";
 
 describe("isSilent", () => {
   it("is true for digital silence", () => expect(isSilent(new Float32Array(16000))).toBe(true));
@@ -8,6 +8,24 @@ describe("isSilent", () => {
   it("is false for speech-level audio", () => expect(isSilent(new Float32Array(16000).fill(0.2))).toBe(false));
   it("skips non-finite samples", () => expect(isSilent(Float32Array.from([NaN, Infinity, 0.3, -0.3]))).toBe(false));
   it("is true for an empty recording", () => expect(isSilent(new Float32Array(0))).toBe(true));
+});
+
+describe("applyGain and limitPeak", () => {
+  it("applies the fixed factor to every sample", () => {
+    const g = applyGain(new Float32Array([0.25, -0.25]), 1.4);
+    expect(g[0]).toBeCloseTo(0.35);
+    expect(g[1]).toBeCloseTo(-0.35);
+  });
+  it("keeps a loud piece below 0.98 after the factor", () => {
+    const low = limitPeak(new Float32Array([1, -1, 0.2]));
+    expect(Math.max(...Array.from(low, Math.abs))).toBeCloseTo(0.98);
+    expect(low[2] / low[0]).toBeCloseTo(0.2);
+    const loud = applyGain(new Float32Array([0.9, -0.9, 0.2]), 1.9);
+    expect(Math.max(...Array.from(loud, Math.abs))).toBeCloseTo(0.98);
+    expect(loud[2] / loud[0]).toBeCloseTo(0.2 / 0.9);
+    const quiet = applyGain(new Float32Array([0.1, -0.1]), 0.47);
+    expect(quiet[0]).toBeCloseTo(0.047);
+  });
 });
 
 describe("cleanTranscript", () => {

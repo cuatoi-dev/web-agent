@@ -1,6 +1,34 @@
 /** RMS below this (-60 dBFS) counts as silence (refine finding 6). */
 export const SILENCE_RMS = 0.001;
 
+/** Peak ceiling shared by the voice engines: a louder sample than this would clip a 16-bit output. */
+export const PEAK_CEILING = 0.98;
+
+/** Soft peak limiter to prevent 16-bit DAC clipping when a model peaks above `ceiling`. */
+export function limitPeak(audio: Float32Array, ceiling = PEAK_CEILING): Float32Array {
+  let peak = 0;
+  for (let i = 0; i < audio.length; i++) {
+    const a = Math.abs(audio[i]);
+    if (a > peak) peak = a;
+  }
+  if (peak > ceiling && peak > 0) {
+    const f = ceiling / peak;
+    for (let i = 0; i < audio.length; i++) audio[i] *= f;
+  }
+  return audio;
+}
+
+/**
+ * Applies a fixed linear gain to finished samples in place, then limits the peak to `ceiling` (0.98).
+ * The gain levels the voices against each other; nothing is measured while the page runs.
+ */
+export function applyGain(audio: Float32Array, gain: number, ceiling = PEAK_CEILING): Float32Array {
+  if (gain !== 1) {
+    for (let i = 0; i < audio.length; i++) audio[i] *= gain;
+  }
+  return limitPeak(audio, ceiling);
+}
+
 /** True when the recording holds no audible sound. Non-finite samples are skipped. */
 export function isSilent(audio: Float32Array): boolean {
   let sum = 0;

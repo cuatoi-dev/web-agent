@@ -24,7 +24,12 @@ export function createSay(deps: SayDeps): {
     const models = deps.selector.models();
     if (models.length < 2) return SAY_INPUT_SCHEMA;
     const ids = models.map((m) => m.id) as [string, ...string[]];
-    const list = models.map((m) => `${m.id}: ${englishName(m.languages[0] ?? "en")}`).join(", ");
+    const list = models.map((m) => {
+      const lang = englishName(m.languages[0] ?? "en");
+      return m.id === "pocket-zh"
+        ? `${m.id}: ${lang} (write names and terms in Chinese where a common Chinese word exists, and numbers in the usual Chinese way)`
+        : `${m.id}: ${lang}`;
+    }).join(", ");
     return z.object({
       text: z.string(),
       model: z.enum(ids).optional().describe(`Voice model. One of: ${list}.`),

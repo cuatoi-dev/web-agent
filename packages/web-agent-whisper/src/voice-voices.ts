@@ -160,6 +160,7 @@ export function createVoiceCache(deps: VoiceCacheDeps): VoiceCache {
           return reason === undefined ? pieceFailed(got.error) : stopResult(reason);
         }
         next = i + 1 < pieces.length ? ask(pieces[i + 1]) : null;
+        if (got.piece.samples.length === 0) continue; // no sound in this piece (for example punctuation only)
         const played = await deps.player().play(got.piece.samples, got.piece.sampleRate, gate.stopped);
         if (played.kind === "end") continue;
         abort.abort(); // stop making the next piece

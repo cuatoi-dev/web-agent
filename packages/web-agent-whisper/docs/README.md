@@ -28,7 +28,7 @@ pause.
 | Page | What it covers |
 |---|---|
 | [Getting started with dictation](./dictation-setup.md) | Install, copy the model files to your web server, set the response headers, add the button, the webpack setting, the Content Security Policy, offline networks and common problems |
-| [Agent voice](./agent-voice.md) | The `say` tool, the speaker button, the voice languages and the preferred-language text, the Kitten and Kokoro voices, the system voice, every option and the exported names |
+| [Agent voice](./agent-voice.md) | The `say` tool, the speaker button, the voice languages and the preferred-language text, the Kitten, Pocket and Kokoro voices, the system voice, every option and the exported names |
 | [Live voice conversation](./live-mode.md) | One button for a spoken conversation: setup, button states, every option, the pause send, stop cases, headphones, privacy and common problems |
 | [Dictation options and API](./dictation-options.md) | Every option, label and error code, what each state looks like, and the exported names |
 | [Dictation and Live in several languages](./languages.md) | The TinyASR runtime, the language menu on the microphone, the voice language and the preferred-language text, `words`, the console messages and your own speech engine |

@@ -3,6 +3,7 @@ import { agentVoice, liveMode, whisperDictation } from "../dist/index.js";
 import { tinyasrRuntime } from "../dist/tinyasr/index.js";
 import { kittenRuntime } from "../dist/kitten/index.js";
 import { kokoroRuntime } from "../dist/kokoro.js";
+import { pocketRuntime } from "../dist/pocket/index.js";
 
 const q = new URLSearchParams(location.search);
 if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
@@ -16,6 +17,7 @@ const labels = q.get("labels") === "fr" ? { dictate: "Dicter", stop: "Arrêter l
 function voiceOption() {
   const runtimes = [];
   if (q.get("kitten") !== "0") runtimes.push(kittenRuntime());
+  if (q.get("pocket") !== "0" && q.get("testvoices") !== "1") runtimes.push(pocketRuntime());
   if (q.get("kokoro") === "1" && q.get("kokoro-runtime") !== "0") runtimes.push(kokoroRuntime());
   if (q.get("testvoices") === "1") {
     window.__made = window.__made || [];
@@ -48,6 +50,8 @@ function voiceOption() {
   if (q.get("voice-languages")) o.languages = q.get("voice-languages").split(",");
   if (q.get("voice-lang")) o.language = q.get("voice-lang");
   if (q.get("voice-speaker")) o.voices = { "kitten-nano-en": { speaker: q.get("voice-speaker") } };
+  if (q.get("pocket-vi-speaker")) o.voices = { ...(o.voices ?? {}), "pocket-vi": { speaker: q.get("pocket-vi-speaker") } };
+  if (q.get("pocket-zh-speaker")) o.voices = { ...(o.voices ?? {}), "pocket-zh": { speaker: q.get("pocket-zh-speaker") } };
   if (q.get("voice-base")) o.baseUrl = q.get("voice-base");
   if (q.get("language-prompt") !== null) o.languagePrompt = q.get("language-prompt");
   return o;

@@ -1,4 +1,4 @@
-import { overallPercent } from "../audio-utils.js";
+import { applyGain, overallPercent } from "../audio-utils.js";
 import { cachedFetch } from "../cached-fetch.js";
 import { wasmPaths } from "../kokoro-model.js";
 import type { CacheSlot, KokoroTensorLike } from "../kokoro.types.js";
@@ -14,6 +14,14 @@ export const KITTEN_CACHE: CacheSlot = { name: "web-agent-whisper-kitten", perFi
 const PHONEME_VOICE = "af_heart";
 /** The output rate of the Kitten model. */
 export const KITTEN_RATE = 24000;
+/**
+ * Fixed linear gain per speaker to bring Kitten to about -20 dBFS mean speech level like the other voices.
+ * Measured once (serena is about 6.8 dB louder than danny); no measuring while the page runs.
+ */
+export const KITTEN_SPEAKER_GAIN: Readonly<Record<string, number>> = {
+  serena: 0.47,
+  danny: 1.03,
+};
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -25,10 +33,10 @@ function message(e: unknown): string {
  * symbol conversion are Kitten's.
  */
 export function createKittenHandler(deps: KittenWorkerDeps): (msg: KittenRequest) => Promise<void> {
-  let loaded: Promise<{ tts: KittenTtsLike }> | null = null;
+  let loaded: Promise<{ tts: KittenTtsLike; speaker: string }> | null = null;
   let chain: Promise<void> = Promise.resolve();
 
-  async function load(msg: Extract<KittenRequest, { type: "load" }>): Promise<{ tts: KittenTtsLike }> {
+  async function load(msg: Extract<KittenRequest, { type: "load" }>): Promise<{ tts: KittenTtsLike; speaker: string }> {
     deps.allow(msg.modelUrl);
     deps.allow(msg.wasmUrl);
     const base = `${msg.modelUrl}${msg.dir}/`;
@@ -98,7 +106,7 @@ export function createKittenHandler(deps: KittenWorkerDeps): (msg: KittenRequest
       });
       return { audio: new Float32Array(out.waveform.data as Float32Array), sampling_rate: KITTEN_RATE };
     };
-    return { tts };
+    return { tts, speaker: msg.speaker };
   }
 
   return async (msg) => {
@@ -116,9 +124,10 @@ export function createKittenHandler(deps: KittenWorkerDeps): (msg: KittenRequest
     const run = chain.then(async () => {
       try {
         if (!loaded) throw new Error("not loaded");
-        const { tts } = await loaded;
+        const { tts, speaker } = await loaded;
         const out = await tts.generate(msg.text, { voice: PHONEME_VOICE, speed: msg.speed });
         const samples = new Float32Array(out.audio); // own buffer, so it can be transferred
+        applyGain(samples, KITTEN_SPEAKER_GAIN[speaker] ?? 1);
         deps.post({ type: "audio", id: msg.id, samples, sampleRate: out.sampling_rate }, [samples.buffer]);
       } catch (e) {
         deps.post({ type: "error", kind: "speak", id: msg.id, message: message(e) });

@@ -113,6 +113,7 @@ export function fakeLibs(over: {
   outputNames?: string[];
   tokenize?: (text: string) => number[];
   sampleCount?: number;
+  sampleValue?: number;
   failRun?: string;
 } = {}) {
   const fed: Array<Record<string, { data: unknown; dims: readonly number[] }>> = [];
@@ -148,7 +149,7 @@ export function fakeLibs(over: {
             fed.push(feeds as never);
             if (over.failRun) return Promise.reject(new Error(over.failRun));
             const n = over.sampleCount ?? 4;
-            return Promise.resolve({ waveform: { type: "float32", data: new Float32Array(n).fill(0.5), dims: [1, n] } });
+            return Promise.resolve({ waveform: { type: "float32", data: new Float32Array(n).fill(over.sampleValue ?? 0.5), dims: [1, n] } });
           },
           release: () => Promise.resolve(),
         }),

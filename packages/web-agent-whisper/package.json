@@ -65,6 +65,11 @@
       "import": "./dist/kitten/index.js",
       "default": "./dist/kitten/index.js"
     },
+    "./pocket": {
+      "types": "./dist/pocket/index.d.ts",
+      "import": "./dist/pocket/index.js",
+      "default": "./dist/pocket/index.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
